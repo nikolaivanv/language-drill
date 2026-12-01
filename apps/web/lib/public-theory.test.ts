@@ -18,6 +18,8 @@ import {
   countTopicWords,
   clampToSnippet,
   topicMetaDescription,
+  TOPIC_REVALIDATE_SECONDS,
+  LIST_REVALIDATE_SECONDS,
 } from './public-theory';
 
 const TOPIC = {
@@ -55,7 +57,7 @@ afterEach(() => {
 
 describe('fetchPublicTopic', () => {
   it('returns a rendered topic and its envelope', async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse(TOPIC));
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse(TOPIC));
     const { topic, envelope } = await fetchPublicTopic('ES', 'a2-ser-vs-estar');
     expect(topic.title).toBe('Ser vs estar');
     expect(topic.sections[0].id).toBe('short');
@@ -95,13 +97,56 @@ describe('fetchPublicTopic', () => {
     await expect(fetchPublicTopic('ES', 'a2-ser-vs-estar')).rejects.toThrow();
   });
 
-  it('requests the public endpoint with an hour of ISR', async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse(TOPIC));
+  it('requests the topic with a week of ISR and the list with a day', async () => {
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse(TOPIC));
     await fetchPublicTopic('ES', 'a2-ser-vs-estar');
-    expect(vi.mocked(fetch).mock.calls[0][0]).toBe(
-      'https://api.test/public/theory/ES/a2-ser-vs-estar',
-    );
-    expect(vi.mocked(fetch).mock.calls[0][1]).toMatchObject({ next: { revalidate: 3600 } });
+    const calls = vi.mocked(fetch).mock.calls;
+    const topicCall = calls.find(([url]) => url === 'https://api.test/public/theory/ES/a2-ser-vs-estar');
+    const listCall = calls.find(([url]) => url === 'https://api.test/public/theory/ES');
+    expect(topicCall?.[1]).toMatchObject({ next: { revalidate: TOPIC_REVALIDATE_SECONDS } });
+    expect(listCall?.[1]).toMatchObject({ next: { revalidate: LIST_REVALIDATE_SECONDS } });
+    // Every miss wakes the production database; an hour kept it awake 74% of
+    // the time. Guard against a quiet regression back toward that.
+    expect(TOPIC_REVALIDATE_SECONDS).toBeGreaterThanOrEqual(7 * 24 * 3600);
+    expect(LIST_REVALIDATE_SECONDS).toBeGreaterThanOrEqual(24 * 3600);
+  });
+
+  describe('slug gate against the cached hub list', () => {
+    const LIST = {
+      topics: [
+        { id: 'a2-ser-vs-estar', title: 'Ser vs estar', cefr: 'A2', subtitle: 'Two verbs.', category: 'pairs', order: 7, hasConjugationDrill: true },
+      ],
+    };
+    function routeFetch(listResponse: () => Response | Promise<Response>) {
+      vi.mocked(fetch).mockImplementation(async (input) =>
+        String(input) === 'https://api.test/public/theory/ES' ? listResponse() : jsonResponse(TOPIC),
+      );
+    }
+    const topicFetched = () =>
+      vi.mocked(fetch).mock.calls.some(([url]) => String(url).startsWith('https://api.test/public/theory/ES/'));
+
+    it('404s an unlisted slug without fetching the topic', async () => {
+      // `/spanish/grammar/null` from crawlers: a 404 render is never cached,
+      // so each one used to reach the database.
+      routeFetch(() => jsonResponse(LIST));
+      await expect(fetchPublicTopic('ES', 'null')).rejects.toThrow('NEXT_NOT_FOUND');
+      expect(topicFetched()).toBe(false);
+    });
+
+    it('fetches a listed slug', async () => {
+      routeFetch(() => jsonResponse(LIST));
+      const { topic } = await fetchPublicTopic('ES', 'a2-ser-vs-estar');
+      expect(topic.title).toBe('Ser vs estar');
+      expect(topicFetched()).toBe(true);
+    });
+
+    it('falls through to the topic fetch when the list is unavailable', async () => {
+      // A list outage must not 404 every live topic page.
+      routeFetch(() => jsonResponse({ code: 'INTERNAL_ERROR' }, 500));
+      const { topic } = await fetchPublicTopic('ES', 'a2-ser-vs-estar');
+      expect(topic.title).toBe('Ser vs estar');
+      expect(notFound).not.toHaveBeenCalled();
+    });
   });
 
   it('throws when no API base URL is configured', async () => {
@@ -191,7 +236,7 @@ describe('countTopicWords', () => {
 
 describe('fetchPublicTopic reading time', () => {
   it('never reports less than a minute', async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse(TOPIC));
+    vi.mocked(fetch).mockImplementation(async () => jsonResponse(TOPIC));
     const { readingMinutes } = await fetchPublicTopic('ES', 'a2-ser-vs-estar');
     expect(readingMinutes).toBe(1);
   });

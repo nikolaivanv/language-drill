@@ -30,7 +30,22 @@ import type { TheoryTopic } from '../components/theory/types';
  * and that is expensive to undo.
  */
 
-const REVALIDATE_SECONDS = 3600;
+/**
+ * How long a fetched topic / topic list stays in Next's Data Cache.
+ *
+ * Every cache miss here is a Lambda call that wakes the Neon compute, and the
+ * readers of this surface are overwhelmingly crawlers walking all ~312 topics
+ * around the clock. At the original 1-hour window that kept the production
+ * database awake in ~74% of all 5-minute windows (Nov 2026) and exhausted the
+ * free-plan compute quota, which took the signed-in app down with it. Theory
+ * content only changes on a manual repair, so a stale page costs nothing.
+ *
+ * Topics are held for a week. The list is held for a day: it gates which slugs
+ * are fetched at all (see `fetchPublicTopic`), so it is the one that decides
+ * how soon a newly approved topic becomes reachable.
+ */
+export const TOPIC_REVALIDATE_SECONDS = 7 * 24 * 3600;
+export const LIST_REVALIDATE_SECONDS = 24 * 3600;
 
 function apiBase(): string {
   const base = process.env.NEXT_PUBLIC_API_URL;
@@ -42,9 +57,16 @@ function apiBase(): string {
   return base;
 }
 
-async function getJson(path: string, onNotFound: 'notFound' | 'throw'): Promise<unknown> {
+async function getJson(
+  path: string,
+  onNotFound: 'notFound' | 'throw',
+  revalidate: number,
+): Promise<unknown> {
   const url = `${apiBase()}${path}`;
-  const res = await fetch(url, { next: { revalidate: REVALIDATE_SECONDS } });
+  // The explicit `revalidate` is what keeps this cached on the `force-dynamic`
+  // index pages and sitemap: Next only downgrades a fetch to no-store under
+  // `force-dynamic` when the fetch itself carries no cache config.
+  const res = await fetch(url, { next: { revalidate } });
 
   // A 404 is a genuine "this topic does not exist." A 400 VALIDATION_ERROR
   // means the topicId failed the API's slug-shape check — reachable from a
@@ -66,7 +88,7 @@ async function getJson(path: string, onNotFound: 'notFound' | 'throw'): Promise<
 export async function fetchPublicTopicList(
   lang: PublicLanguage,
 ): Promise<PublicTopicSummary[]> {
-  const body = await getJson(`/public/theory/${lang}`, 'throw');
+  const body = await getJson(`/public/theory/${lang}`, 'throw', LIST_REVALIDATE_SECONDS);
   return PublicTopicListResponseSchema.parse(body).topics;
 }
 
@@ -79,9 +101,18 @@ export async function fetchPublicTopic(
   readingMinutes: number;
   metaDescription: string;
 }> {
+  // A slug the (cached) hub list does not carry is answered 404 without
+  // touching the API. A 404 render is never cached, so without this every
+  // crawler hit on a dead URL (`/spanish/grammar/null` was ~120 a day) became
+  // a database query. If the list itself cannot be loaded, fall through to the
+  // topic fetch and its own error policy rather than 404 a live page.
+  const known = await fetchPublicTopicList(lang).catch(() => null);
+  if (known && !known.some((t) => t.id === topicId)) notFound();
+
   const body = await getJson(
     `/public/theory/${lang}/${encodeURIComponent(topicId)}`,
     'notFound',
+    TOPIC_REVALIDATE_SECONDS,
   );
   // Envelope first (cheap, and it is what this surface added), then the article
   // through its one canonical validator.
