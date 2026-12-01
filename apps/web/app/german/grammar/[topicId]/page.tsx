@@ -4,7 +4,9 @@ import { fetchPublicTopic } from '../../../../lib/public-theory';
 import { grammarTopicHref } from '../../../../lib/public-paths';
 import { publicPageMetadata } from '../../../../lib/public-metadata';
 
-export const revalidate = 3600;
+// One week — must stay a literal for Next, and should match
+// `TOPIC_REVALIDATE_SECONDS` in `lib/public-theory.ts` (see why there).
+export const revalidate = 604800;
 
 export async function generateMetadata({
   params,

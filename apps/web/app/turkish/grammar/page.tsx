@@ -3,11 +3,11 @@ import { GrammarIndex } from '../../../components/public/grammar/grammar-index';
 import { publicPageMetadata } from '../../../lib/public-metadata';
 
 // `next build` must not call the live API — see `GrammarIndex` / F2 in the
-// final-fix findings. `force-dynamic` forces every fetch in this page to
-// `{ cache: 'no-store' }`, which supersedes (and makes misleading) a
-// page-level `revalidate` export, so that is intentionally absent here: the
-// per-fetch `next: { revalidate: 3600 }` in `lib/public-theory.ts` is dead
-// under this setting, not a second cache layer.
+// final-fix findings — so this page renders at request time. The topic-list
+// fetch inside it is still served from Next's Data Cache: `force-dynamic` only
+// downgrades fetches that carry no cache config of their own, and
+// `lib/public-theory.ts` passes an explicit `revalidate`. A page-level
+// `revalidate` export would be ignored here, so there is none.
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = publicPageMetadata({
