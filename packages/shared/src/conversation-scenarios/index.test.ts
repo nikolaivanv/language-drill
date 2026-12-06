@@ -11,6 +11,26 @@ import {
 
 const es = scenariosFor(Language.ES);
 
+// cuando/al + a verb of serving, bringing, giving, handing over, showing,
+// checking, looking up or looking at (conjugated or infinitive, optional
+// clitics), on a line with no «…» example of what the character says.
+const NON_VERBAL_VERB =
+  '(?:(?:sirv|serv(?!ici)|traig|tray|entreg|ense[ñn]|muestr|mostr|comprueb|comprob|busqu|busc|mir(?!ador))\\p{L}*|traer\\p{L}*|des|dar\\p{L}*)';
+const NON_VERBAL_TRIGGER = new RegExp(
+  `(?<!\\p{L})(?:cuando|al)\\s+(?:(?:le|les|te|se|lo|la|los|las)\\s+){0,2}${NON_VERBAL_VERB}(?!\\p{L})`,
+  'iu',
+);
+function isNonVerbalTrigger(fact: string): boolean {
+  return NON_VERBAL_TRIGGER.test(fact) && !fact.includes('«');
+}
+
+function judgesAgainstLearnerFacts(doneWhenEn: string): boolean {
+  return (
+    /learner's (list|needs|facts|constraints)|on their list/i.test(doneWhenEn) &&
+    !doneWhenEn.includes('judge-only facts')
+  );
+}
+
 describe('conversation scenarios', () => {
   it('has 8 ES scenarios: A2×2, B1×4, B2×2', () => {
     expect(es).toHaveLength(8);
@@ -64,23 +84,62 @@ describe('conversation scenarios', () => {
   });
 
   // The interlocutor only speaks, so an event that is not said never happens:
-  // a twist keyed to serving, showing or seeing something must be phrased as
-  // something the character says at a defined moment (smoke run 2026-12-07:
-  // "Cuando sirvas el pedido…" never fired and fix-order became unreachable).
+  // a twist keyed to serving, showing or checking something must be phrased as
+  // something the character says at a defined moment, with a «…» example line
+  // (smoke run 2026-12-07: "Cuando sirvas el pedido…" never fired and
+  // fix-order became unreachable). Guards the defect class, not the old phrases.
   it('no interlocutorFacts line is triggered by a non-verbal event', () => {
-    const nonVerbal = [/^cuando sirvas/i, /\btrae por error\b/i, /\bsi se ven\b/i, /\bcuando (le |te )?(entregues|ense[ñn]es|mires)\b/i];
     for (const s of CONVERSATION_SCENARIOS) {
       for (const v of s.variants) {
         for (const fact of v.interlocutorFacts) {
-          for (const re of nonVerbal) expect(fact, `${s.key}/${v.id}: ${fact}`).not.toMatch(re);
+          expect(isNonVerbalTrigger(fact), `${s.key}/${v.id}: ${fact}`).toBe(false);
         }
       }
     }
   });
 
+  it('the non-verbal guard bites on the pre-fix lines and likely new phrasings', () => {
+    for (const bad of [
+      'Cuando sirvas el pedido, trae por error un cortado en lugar del café con leche. Si el cliente te lo dice, pide perdón y cámbialo.',
+      'Cuando le des la cuenta, cóbrale de más.',
+      'Al servir los cafés, olvida el descafeinado.',
+      'Cuando traigas el pedido, falta el cruasán.',
+      'Cuando compruebes el tique, verás que es de otra tienda.',
+      'Cuando busques la reserva, no la encuentras.',
+      'Al comprobarlo, ves que la fecha no coincide.',
+      'Cuando te enseñe el móvil, acéptalo.',
+      'Cuando mires el horario, el tren ya ha salido.',
+    ]) {
+      expect(isNonVerbalTrigger(bad), bad).toBe(true);
+    }
+    // A defined spoken moment with a «…» example line is the sanctioned form.
+    expect(
+      isNonVerbalTrigger('Si el cliente te lo da, dilo al comprobarlo («Sí, aquí está: camisa de algodón, talla M.»).'),
+    ).toBe(false);
+    expect(isNonVerbalTrigger('Si te preguntan cuándo des la vuelta, dilo.')).toBe(false);
+    expect(isNonVerbalTrigger('Sube al mirador y pregunta al servicio de información.')).toBe(false);
+  });
+
   // The interlocutor never sees learnerFactsEn, so a goal judged against the
   // learner's own list/needs/route must have that target in every variant's
   // interlocutorFacts as a judge-only line.
+  it("no goal is judged against the learner's own facts unless they are mirrored as judge-only facts", () => {
+    for (const s of CONVERSATION_SCENARIOS) {
+      for (const g of s.goals) {
+        expect(judgesAgainstLearnerFacts(g.doneWhenEn), `${s.key}/${g.id}: ${g.doneWhenEn}`).toBe(false);
+      }
+    }
+    // The four pre-fix criteria from the 2026-12-07 smoke run would have failed.
+    for (const bad of [
+      'The waiter has confirmed every item the learner wanted (each drink and each food item on their list).',
+      "The clerk has confirmed the destination, the day and train, and the ticket type (one-way or return, and for how many people) that match the learner's needs.",
+      "A reservation is confirmed with the number of people, the day and a time that fits the learner's constraints.",
+      "The tourist has repeated back or explicitly confirmed the main steps of a correct route that matches the learner's facts.",
+    ]) {
+      expect(judgesAgainstLearnerFacts(bad), bad).toBe(true);
+    }
+  });
+
   it("goals judged against the learner's needs have a judge-only line in every variant", () => {
     for (const s of CONVERSATION_SCENARIOS) {
       if (!s.goals.some((g) => /judge-only facts/.test(g.doneWhenEn))) continue;
