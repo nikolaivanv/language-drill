@@ -48,6 +48,17 @@ import type { TheoryTopic } from '../components/theory/types';
 export const TOPIC_REVALIDATE_SECONDS = 7 * 24 * 3600;
 export const LIST_REVALIDATE_SECONDS = 24 * 3600;
 
+/**
+ * Part of the topic list's Data Cache key. That cache outlives deployments, and
+ * the list gates which slugs render at all — so after a slug is renamed or a
+ * topic removed in the database, a stale list 404s the new slug for up to a
+ * day. Bump this in the PR that ships alongside such a data change.
+ *
+ * History: 2 — `b1-comparatives-superlatives` → `a2-comparatives-superlatives`
+ * (2026-12-07).
+ */
+export const LIST_CACHE_VERSION = 2;
+
 function apiBase(): string {
   const base = process.env.NEXT_PUBLIC_API_URL;
   if (!base) {
@@ -89,11 +100,11 @@ async function getJson(
 export async function fetchPublicTopicList(
   lang: PublicLanguage,
 ): Promise<PublicTopicSummary[]> {
-  // `taxonomy` is ignored by the API; it is here to change the Data Cache key
-  // whenever the shared category taxonomy changes (that cache outlives
-  // deployments — see `THEORY_TAXONOMY_FINGERPRINT`).
+  // `v` and `taxonomy` are ignored by the API; they change the Data Cache key
+  // when slugs change (`LIST_CACHE_VERSION`) or the shared category taxonomy
+  // does (`THEORY_TAXONOMY_FINGERPRINT`). That cache outlives deployments.
   const body = await getJson(
-    `/public/theory/${lang}?taxonomy=${THEORY_TAXONOMY_FINGERPRINT}`,
+    `/public/theory/${lang}?v=${LIST_CACHE_VERSION}&taxonomy=${THEORY_TAXONOMY_FINGERPRINT}`,
     'throw',
     LIST_REVALIDATE_SECONDS,
   );

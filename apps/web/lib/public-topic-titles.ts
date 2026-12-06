@@ -67,6 +67,9 @@ const SEARCH_TITLES: Record<PublicLanguage, Record<string, string>> = {
     'a2-reflexive-verbs': 'Spanish reflexive verbs',
     'a2-mente-adverbs': 'Spanish adverbs ending in -mente',
     'a1-gustar-basic': 'Gustar and verbs like gustar in Spanish',
+    // Two points, two searches: comparing two things vs. ranking/extremes.
+    'a2-comparatives-superlatives': 'Spanish comparatives: más que, tan como, mejor, peor',
+    'b1-superlatives-comparisons': 'Spanish superlatives: el más… de and -ísimo',
     // Questions, linking words, clauses
     'a1-interrogatives': 'Spanish question words (qué, quién, dónde…)',
     'a1-negation-tampoco': 'Spanish negation: no, también and tampoco',
