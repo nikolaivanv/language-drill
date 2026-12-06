@@ -19,7 +19,7 @@ export const esB1BookTable: ConversationScenario = {
       id: 'booking',
       descriptionEn: 'Book a table at a time that works for your group',
       doneWhenEn:
-        'A reservation is confirmed with the number of people, the day and a time that fits the learner\'s constraints.',
+        "A reservation is confirmed with the number of people, the day and a time that fits the learner's constraints (given in the host's judge-only facts).",
     },
     {
       id: 'request',
@@ -42,6 +42,7 @@ export const esB1BookTable: ConversationScenario = {
         'One of your friends is coeliac (cannot eat gluten).',
       ],
       interlocutorFacts: [
+        '(Solo para ti, no lo digas) El cliente quiere mesa para 6 personas este sábado hacia las 21:30, pero le vale un poco antes o un poco después, así que las 20:30 o las 22:15 cumplen. Úsalo solo para juzgar el objetivo «booking».',
         'El sábado a las 21:30 está todo completo. Hay mesa a las 20:30 o a las 22:15.',
         'En la terraza caben mesas de hasta 6 personas, así que sí es posible.',
         'Tienen pan y pasta sin gluten, y la mayoría de los platos se pueden adaptar; hay que avisar al camarero al llegar.',
@@ -55,6 +56,7 @@ export const esB1BookTable: ConversationScenario = {
         'One of your guests is vegan.',
       ],
       interlocutorFacts: [
+        '(Solo para ti, no lo digas) El cliente quiere mesa para 3 personas el jueves a las 14:00. Úsalo solo para juzgar el objetivo «booking».',
         'El jueves a las 14:00 hay mesa.',
         'La mesa más tranquila es la del fondo, junto a la ventana; se la puedes reservar.',
         'El menú del día cuesta 16 € y tiene una opción vegana: crema de verduras y arroz con verduras.',
@@ -68,6 +70,7 @@ export const esB1BookTable: ConversationScenario = {
         'You need a high chair and space for a pushchair.',
       ],
       interlocutorFacts: [
+        '(Solo para ti, no lo digas) El cliente quiere mesa para el domingo a mediodía para 4 adultos y un bebé, a cualquier hora entre las 13:30 y las 15:00, así que las 13:30 o las 15:00 cumplen. Úsalo solo para juzgar el objetivo «booking».',
         'El domingo a las 14:00 está completo; hay mesa a las 13:30 o a las 15:00.',
         'Tienen dos tronas.',
         'El carrito puede quedarse junto a la mesa solo en la mesa grande del salón, no en la terraza.',

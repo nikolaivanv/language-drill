@@ -63,6 +63,45 @@ describe('conversation scenarios', () => {
     }
   });
 
+  // The interlocutor only speaks, so an event that is not said never happens:
+  // a twist keyed to serving, showing or seeing something must be phrased as
+  // something the character says at a defined moment (smoke run 2026-12-07:
+  // "Cuando sirvas el pedido…" never fired and fix-order became unreachable).
+  it('no interlocutorFacts line is triggered by a non-verbal event', () => {
+    const nonVerbal = [/^cuando sirvas/i, /\btrae por error\b/i, /\bsi se ven\b/i, /\bcuando (le |te )?(entregues|ense[ñn]es|mires)\b/i];
+    for (const s of CONVERSATION_SCENARIOS) {
+      for (const v of s.variants) {
+        for (const fact of v.interlocutorFacts) {
+          for (const re of nonVerbal) expect(fact, `${s.key}/${v.id}: ${fact}`).not.toMatch(re);
+        }
+      }
+    }
+  });
+
+  // The interlocutor never sees learnerFactsEn, so a goal judged against the
+  // learner's own list/needs/route must have that target in every variant's
+  // interlocutorFacts as a judge-only line.
+  it("goals judged against the learner's needs have a judge-only line in every variant", () => {
+    for (const s of CONVERSATION_SCENARIOS) {
+      if (!s.goals.some((g) => /judge-only facts/.test(g.doneWhenEn))) continue;
+      for (const v of s.variants) {
+        expect(
+          v.interlocutorFacts.some((f) => f.startsWith('(Solo para ti, no lo digas)')),
+          `${s.key}/${v.id}`,
+        ).toBe(true);
+      }
+    }
+    const judged = CONVERSATION_SCENARIOS.filter((s) =>
+      s.goals.some((g) => /judge-only facts/.test(g.doneWhenEn)),
+    ).map((s) => s.key);
+    expect(judged).toEqual([
+      'es-a2-cafe-order',
+      'es-a2-train-ticket',
+      'es-b1-book-table',
+      'es-b2-give-directions',
+    ]);
+  });
+
   it('exactly one scenario is a role reversal', () => {
     const reversals = CONVERSATION_SCENARIOS.filter((s) =>
       /lost tourist/i.test(s.interlocutor.roleEn),

@@ -56,7 +56,7 @@ export const esB1ReturnItem: ConversationScenario = {
         'You would prefer the same headphones again.',
       ],
       interlocutorFacts: [
-        'Sin tique, aceptas el movimiento del banco en el móvil si se ven la fecha, la tienda y el importe.',
+        'Sin tique, aceptas el pago que aparece en la app del banco del móvil, siempre que salgan la fecha, la tienda y el importe. Si el cliente te lo enseña, di en voz alta lo que compruebas («Sí, aquí pone la fecha, la tienda y el importe.») y acéptalo.',
         'Ese modelo está agotado. Puedes ofrecer otro modelo parecido que cuesta 5 € más (el cliente paga la diferencia) o un vale por el importe completo.',
         'También se pueden mandar a reparar con la garantía, pero tardan entre dos y tres semanas.',
         'El cambio por otro modelo o el vale se hacen en el momento.',
@@ -70,7 +70,7 @@ export const esB1ReturnItem: ConversationScenario = {
         'You want the same shirt in the same size and colour.',
       ],
       interlocutorFacts: [
-        'Para cambiar una prenda hace falta el tique; si no lo tiene, puedes buscar la compra con la tarjeta con la que pagó.',
+        'Para cambiar una prenda hace falta el tique. Si el cliente te lo da, dilo al comprobarlo («Sí, aquí está: camisa de algodón, talla M.»); si no lo tiene, puedes buscar la compra con la tarjeta con la que pagó y decir lo que encuentras.',
         'Quedan camisas del mismo modelo y color en talla M.',
         'El cambio se hace en el momento, en este mostrador.',
         'Si prefiere el dinero, se devuelve por el mismo medio de pago, en efectivo al momento o en la tarjeta en 3 a 5 días laborables.',

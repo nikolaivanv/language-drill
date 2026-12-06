@@ -119,6 +119,15 @@ describe("conversation interlocutor system prompt", () => {
     expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain("when you are the one who needs something");
   });
 
+  it("makes scene actions happen through speech and keeps judge-only facts unsaid", () => {
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain(
+      "Things that happen in the scene happen through what you say",
+    );
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain("never a stage direction");
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain('"(Solo para ti, no lo digas)"');
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain("Use it only to decide goalsCompleted");
+  });
+
   it("names the tool and stays generic (no scenario specifics)", () => {
     expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain(CONVERSATION_INTERLOCUTOR_TOOL_NAME);
     expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).not.toContain("Carmen");
