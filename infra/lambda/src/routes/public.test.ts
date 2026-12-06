@@ -540,11 +540,11 @@ describe('GET /public/theory/:lang/:topicId', () => {
     expect(vi.mocked(fetchQuickCheck)).toHaveBeenCalledWith('ES', 'es-a2-ser-vs-estar');
   });
 
-  // Reproduces the one production row where the two id spaces disagree:
-  // `b1-comparatives-superlatives`'s column is `es-a2-comparatives-superlatives`
-  // but its stale `content_json.id` is `es-b1-comparatives-superlatives`. All
-  // 64 approved exercises for that point are keyed under the COLUMN value, so
-  // the column must win for both the drill flag and the quick check.
+  // Reproduces a production row where the two id spaces disagreed (repaired
+  // 2026-12-07, now `a2-comparatives-superlatives`): the column was
+  // `es-a2-comparatives-superlatives` but the stale `content_json.id` was
+  // `es-b1-comparatives-superlatives`. Exercises are keyed under the COLUMN
+  // value, so the column must win for both the drill flag and the quick check.
   it('uses the grammar_point_key COLUMN over a stale content_json.id', async () => {
     vi.mocked(fetchApprovedTopicContent).mockResolvedValue({
       id: 'row-uuid',

@@ -13,6 +13,14 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: '/try/conjugation', destination: '/try/forms', permanent: true },
+      // The A2 comparatives page kept the B1 address it had before its point was
+      // re-leveled (2026-07-06). Its row now carries the slug its key implies;
+      // the old URL is indexed, so it moves rather than 404s.
+      {
+        source: '/spanish/grammar/b1-comparatives-superlatives',
+        destination: '/spanish/grammar/a2-comparatives-superlatives',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {

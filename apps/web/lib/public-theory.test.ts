@@ -20,12 +20,13 @@ import {
   topicMetaDescription,
   TOPIC_REVALIDATE_SECONDS,
   LIST_REVALIDATE_SECONDS,
+  LIST_CACHE_VERSION,
 } from './public-theory';
 import { THEORY_TAXONOMY_FINGERPRINT } from '@language-drill/shared';
 
 // The list URL carries the taxonomy fingerprint as a Data Cache key (that
 // cache outlives deployments, and the list is where categories come from).
-const LIST_URL = `https://api.test/public/theory/ES?taxonomy=${THEORY_TAXONOMY_FINGERPRINT}`;
+const LIST_URL = `https://api.test/public/theory/ES?v=${LIST_CACHE_VERSION}&taxonomy=${THEORY_TAXONOMY_FINGERPRINT}`;
 
 const TOPIC = {
   id: 'es-a2-ser-vs-estar',
