@@ -5,6 +5,7 @@ import {
   TodayIcon,
   DrillIcon,
   ReadIcon,
+  TalkIcon,
   ReviewIcon,
   TheoryIcon,
   ProgressIcon,
@@ -19,13 +20,14 @@ export interface NavDestination {
 }
 
 // Single source of nav truth, shared by the desktop rail (`NavItems`) and the
-// mobile tab-bar. `review` (spaced practice) and `theory` (reference) sit
+// mobile tab-bar. `talk` (conversation practice) follows `read`. `review` (spaced practice) and `theory` (reference) sit
 // between `read` and `progress`. Vocab coverage is not a top-level destination
 // — it lives as the `words` tab inside `/progress` (a mastery lens).
 export const NAV_DESTINATIONS: NavDestination[] = [
   { href: '/home', label: 'today', icon: <TodayIcon /> },
   { href: '/drill', label: 'drill', icon: <DrillIcon /> },
   { href: '/read', label: 'read', icon: <ReadIcon /> },
+  { href: '/conversation', label: 'talk', icon: <TalkIcon /> },
   { href: '/review', label: 'review', icon: <ReviewIcon /> },
   { href: '/theory', label: 'theory', icon: <TheoryIcon /> },
   { href: '/progress', label: 'progress', icon: <ProgressIcon /> },

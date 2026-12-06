@@ -134,7 +134,7 @@ describe('isPublicRoute', () => {
     // The authenticated dashboard (route group `(dashboard)`) and the admin
     // panel (route group `(admin)`) — every page beneath either requires an
     // account, so their first URL segments are protected by design.
-    'admin', 'drill', 'fluency', 'home', 'practice', 'progress', 'read',
+    'admin', 'conversation', 'drill', 'fluency', 'home', 'practice', 'progress', 'read',
     'review', 'settings', 'theory', 'vocab',
   ]);
 

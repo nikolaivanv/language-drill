@@ -78,3 +78,12 @@ export function TheoryIcon() {
     </svg>
   );
 }
+
+export function TalkIcon() {
+  // Speech bubble — matches the "talk" label.
+  return (
+    <svg {...SHARED_PROPS} aria-hidden="true">
+      <path d="M2.5 3.5h11a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8l-3 2.5v-2.5H2.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z" />
+    </svg>
+  );
+}
