@@ -37,7 +37,17 @@ export default withSentryConfig(nextConfig, {
   // survives a `--webpack` build.
   webpack: { treeshake: { removeDebugLogging: true } },
   // Route Sentry envelopes (errors + replay) through a same-origin tunnel so
-  // ad-blockers can't drop them. `true` generates a randomized route per build
-  // (harder to pattern-match than a fixed path). Runs as a Vercel function.
-  tunnelRoute: true,
+  // ad-blockers can't drop them. Runs as a Vercel function.
+  //
+  // A FIXED path, not `true`. `true` generates a random route per build, which
+  // `proxy.ts` cannot exclude from its matcher — so Clerk's `auth.protect()`
+  // ran on it and 404'd every envelope from a signed-out visitor
+  // (protect-rewrite), i.e. no browser errors from any public page ever
+  // reached Sentry. Search Console showed it too: Googlebot's page renders
+  // fired these random paths and ~11% of all crawl requests were 404s on
+  // them. Sentry's own docs prescribe a fixed path + matcher exclusion when
+  // middleware blocks session-less requests. `/monitoring` is excluded in
+  // `proxy.ts`'s matcher and disallowed in `app/robots.ts` — keep all three
+  // in step.
+  tunnelRoute: '/monitoring',
 });

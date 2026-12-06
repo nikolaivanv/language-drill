@@ -1,9 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { track } from '../../../../lib/analytics/track';
 import { PracticeRail } from '../practice-rail';
-import { TopicPager, GrammarTopic, type PagerNeighbour } from '../grammar-topic';
+import {
+  TopicPager,
+  GrammarTopic,
+  LevelTopicList,
+  sameLevelTopics,
+  type PagerNeighbour,
+} from '../grammar-topic';
 import { TopicBreadcrumbs } from '../topic-breadcrumbs';
 import { fetchPublicTopic, fetchPublicTopicList } from '../../../../lib/public-theory';
 
@@ -143,8 +149,9 @@ describe('GrammarTopic', () => {
     render(await GrammarTopic({ lang: 'ES', topicId: 'a2-ser-vs-estar' }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Ser vs estar' })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: /more in this level/i })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Imperfect/ })).toBeInTheDocument();
+    const pager = screen.getByRole('navigation', { name: /more in this level/i });
+    expect(within(pager).getByRole('link', { name: /Imperfect/ })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'More A2 Spanish grammar' })).toBeInTheDocument();
   });
 
   it('degrades to no pager (and still renders the article) when the list fetch fails', async () => {
@@ -155,5 +162,41 @@ describe('GrammarTopic', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Ser vs estar' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: /more in this level/i })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: /more a2 spanish grammar/i })).toBeNull();
+  });
+});
+
+describe('sameLevelTopics', () => {
+  it('keeps one level, in curriculum order with null orders last', () => {
+    const topics = [
+      ...TOPIC_LIST,
+      { id: 'b1-subj', title: 'Subjunctive', cefr: 'B1', subtitle: 'x', category: 'moods', order: 0, hasConjugationDrill: false },
+      { id: 'a2-aaa', title: 'Aaa unordered', cefr: 'A2', subtitle: 'x', category: 'x', order: null, hasConjugationDrill: false },
+    ];
+    expect(sameLevelTopics(topics, 'A2').map((t) => t.id)).toEqual([
+      'a2-imperfect', 'a2-ser-vs-estar', 'a2-dop', 'a2-aaa',
+    ]);
+  });
+});
+
+describe('LevelTopicList', () => {
+  // The crawl-path list: every OTHER topic at the level, as plain links, plus
+  // the hub anchored at the level.
+  it('links every other topic at the level, not the current one', () => {
+    render(<LevelTopicList lang="ES" cefr="A2" currentId="a2-ser-vs-estar" topics={TOPIC_LIST} />);
+    const nav = screen.getByRole('navigation', { name: 'More A2 Spanish grammar' });
+    const hrefs = within(nav).getAllByRole('link').map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual([
+      '/spanish/grammar#a2',
+      '/spanish/grammar/a2-imperfect',
+      '/spanish/grammar/a2-dop',
+    ]);
+  });
+
+  it('renders nothing when the topic is alone at its level', () => {
+    const { container } = render(
+      <LevelTopicList lang="ES" cefr="A2" currentId="a2-imperfect" topics={TOPIC_LIST.slice(0, 1)} />,
+    );
+    expect(container.querySelector('nav')).toBeNull();
   });
 });

@@ -16,7 +16,19 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/admin', '/api', '/ingest', '/onboarding', '/sign-in', '/sign-up', '/theory'],
+      // `/monitoring` is the Sentry tunnel (see `tunnelRoute` in
+      // next.config.ts). Googlebot's renderer otherwise POSTs page errors
+      // through it while rendering, spending crawl requests on telemetry.
+      disallow: [
+        '/admin',
+        '/api',
+        '/ingest',
+        '/monitoring',
+        '/onboarding',
+        '/sign-in',
+        '/sign-up',
+        '/theory',
+      ],
     },
     sitemap: 'https://www.langdrill.app/sitemap.xml',
   };
