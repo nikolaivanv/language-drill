@@ -10,7 +10,8 @@ export type MeteredEventType =
   | 'phrase_tts'
   | 'text_generation'
   | 'writing_helper'
-  | 'translation_word_hint';
+  | 'translation_word_hint'
+  | 'conversation';
 
 export type Plan = 'free' | 'boosted';
 
@@ -25,6 +26,9 @@ export const BASE_DAILY_LIMITS: Record<MeteredEventType, number> = {
   text_generation: 20,
   writing_helper: 50,
   translation_word_hint: 50,
+  // One event per started conversation session (POST /conversations); turns
+  // are not metered, maxLearnerTurns bounds a session's cost.
+  conversation: 5,
 };
 
 export const BOOST_MULTIPLIER = 10;
