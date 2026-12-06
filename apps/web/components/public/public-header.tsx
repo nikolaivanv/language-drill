@@ -42,6 +42,26 @@ const NATIVE_NAME: Record<PublicLanguage, string> = {
   TR: LANGUAGE_NATIVE_NAMES[Language.TR],
 };
 
+/**
+ * The app icon (`app/icon.svg`, also the favicon Google shows beside search
+ * results) as the header's mark, so the tab, the result and the page share one
+ * symbol. Drawn in CSS rather than inlining the SVG: the SVG's `<text>` would
+ * render the "d" in whatever serif the OS has, while here it uses the site's
+ * own display face. Fixed colours, not theme tokens — it is a logo, and the
+ * favicon does not flip with the theme either.
+ */
+function BrandMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="relative inline-flex h-[30px] w-[30px] shrink-0 items-start justify-center rounded-[7px] bg-[#1a1612] pt-[1px] ring-1 ring-rule font-display text-[20px] leading-[22px] font-medium text-[#faf7f1]"
+    >
+      d
+      <span className="absolute bottom-[5px] left-1/2 h-[3px] w-[13px] -translate-x-1/2 rounded-full bg-[#c96442]" />
+    </span>
+  );
+}
+
 export interface PublicHeaderProps {
   /** Rendered as the current language in the rail. Omit on pages with no language. */
   activeLanguage?: PublicLanguage;
@@ -64,9 +84,10 @@ export function PublicHeader({
     >
       <Link
         href="/"
-        aria-label="drill — home"
-        className="font-display text-[22px] font-semibold tracking-[-0.5px] text-ink no-underline"
+        aria-label="LangDrill — home"
+        className="flex items-center gap-s-2 font-display text-[22px] font-semibold tracking-[-0.5px] text-ink no-underline"
       >
+        <BrandMark />
         drill
       </Link>
 

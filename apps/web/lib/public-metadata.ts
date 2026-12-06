@@ -1,6 +1,13 @@
 import type { Metadata } from 'next';
 
-export const SITE_NAME = 'drill';
+/**
+ * The site name Google shows above every search result. Must match the home
+ * page's WebSite structured data (`app/page.tsx`), `og:site_name` and the root
+ * title template — Google picks the name from those signals together and falls
+ * back to the bare domain when they disagree or the name is generic (it showed
+ * "langdrill.app" while this was "drill"). The on-page wordmark stays "drill".
+ */
+export const SITE_NAME = 'LangDrill';
 
 /** The shared-link card rendered by `app/opengraph-image.tsx`. */
 export const OG_IMAGE = {
@@ -22,7 +29,7 @@ export const OG_IMAGE = {
  * the root `app/opengraph-image.tsx` only to routes that set no `openGraph` of
  * their own, so every page built here would otherwise ship without one.
  *
- * `title` goes through the root `title.template` (`%s · drill`); pass
+ * `title` goes through the root `title.template` (`%s · LangDrill`); pass
  * `absoluteTitle` for a page whose title already carries the brand. `og:title`
  * is always the bare title — `og:site_name` carries the brand there.
  */

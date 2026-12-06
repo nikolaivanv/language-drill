@@ -50,7 +50,7 @@ export function PublicResourceLinks({ className }: { className?: string }) {
 
 export function DBrand() {
   return (
-    <Link href="/" style={{ textDecoration: 'none' }} aria-label="drill — home">
+    <Link href="/" style={{ textDecoration: 'none' }} aria-label="LangDrill — home">
       <span
         style={{
           display: 'inline-flex',

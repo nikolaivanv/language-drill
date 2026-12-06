@@ -21,11 +21,16 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://www.langdrill.app'),
   // The template applies to child segments only — `app/page.tsx` shares this
   // segment, so the home page's own title is used as-is.
-  title: { default: 'drill', template: '%s · drill' },
+  //
+  // `LangDrill`, not the `drill` wordmark: Google builds the site name it shows
+  // above results from the home page's WebSite structured data, og:site_name
+  // and titles, and "drill" alone is a generic word — it fell back to the bare
+  // domain. All three must agree; see `SITE_NAME` in lib/public-metadata.ts.
+  title: { default: 'LangDrill', template: '%s · LangDrill' },
   description: 'AI-powered language learning for active production practice',
   // Fallback for routes that don't set their own (the signed-in app). Public
   // pages build theirs via `publicPageMetadata` — see why in that helper.
-  openGraph: { type: 'website', siteName: 'drill', locale: 'en' },
+  openGraph: { type: 'website', siteName: 'LangDrill', locale: 'en' },
   twitter: { card: 'summary_large_image' },
 };
 
