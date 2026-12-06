@@ -54,8 +54,10 @@ export const config = {
     // signed-out visitor (x-clerk-auth-reason: protect-rewrite) — the script
     // loaded (`.js` is excluded below) but no event ever reached PostHog.
     // Skipped rather than listed in `isPublicRoute` because Clerk has no
-    // business running on analytics traffic at all.
-    '/((?!_next|ingest/|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
+    // business running on analytics traffic at all. `monitoring` (the Sentry
+    // tunnel, `tunnelRoute` in next.config.ts) is skipped for the same reason
+    // and failed the same way: a signed-out visitor's error envelopes 404'd.
+    '/((?!_next|ingest/|monitoring(?:/|$|\\?)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
     // Always run for API routes
     '/(api|trpc)(.*)',
   ],

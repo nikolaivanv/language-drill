@@ -76,6 +76,26 @@ describe('isPublicRoute', () => {
     }
   });
 
+  // Same failure as /ingest, observed via Search Console: with
+  // `tunnelRoute: true` the Sentry tunnel got a random path per build, the
+  // matcher could not skip it, and Clerk 404'd every envelope a signed-out
+  // visitor sent. The tunnel is now fixed at `/monitoring` (next.config.ts).
+  it('does not run Clerk on the Sentry tunnel', () => {
+    for (const url of [
+      '/monitoring',
+      '/monitoring?o=4506639125250048&p=4511407345106944&r=us',
+      '/monitoring/',
+    ]) {
+      expect(unstable_doesMiddlewareMatch({ config, url }), url).toBe(false);
+    }
+  });
+
+  it('still runs Clerk on a sibling of /monitoring', () => {
+    for (const url of ['/monitoringx', '/monitoring-dashboard']) {
+      expect(unstable_doesMiddlewareMatch({ config, url }), url).toBe(true);
+    }
+  });
+
   it('still runs Clerk on pages and on a sibling of /ingest', () => {
     for (const url of ['/home', '/spanish/grammar', '/ingestion']) {
       expect(unstable_doesMiddlewareMatch({ config, url }), url).toBe(true);
@@ -256,8 +276,8 @@ describe('isPublicRoute', () => {
     // Pins exactly which files this exempts, so a reader never has to run the
     // parser themselves — and so a NEW metadata file landing in an already-
     // excluded extension (safe) or a matcher change that stops excluding one
-    // of these two (not safe) both show up as a diff here, not a silent pass.
-    expect(exemptByMatcher).toEqual(['apple-icon.png', 'icon.svg']);
+    // of these (not safe) both show up as a diff here, not a silent pass.
+    expect(exemptByMatcher).toEqual(['apple-icon.png', 'favicon.ico', 'icon.svg']);
 
     const checked = metadataFiles.filter((name) => !matcherSkipsFile(name));
     expect(checked.length).toBeGreaterThan(0);
