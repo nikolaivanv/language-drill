@@ -601,3 +601,18 @@ export {
   parseInterlocutorReply,
   type InterlocutorReply,
 } from "./conversation-interlocutor.js";
+export {
+  CONVERSATION_HINTS_PROMPT_VERSION,
+  CONVERSATION_HINTS_SYSTEM_PROMPT,
+  CONVERSATION_HINTS_TOOL_NAME,
+  buildHintsUserPrompt,
+  type HintsPromptArgs,
+} from "./conversation-hints-prompts.js";
+export {
+  CONVERSATION_HINTS_MODEL,
+  CONVERSATION_HINTS_TOOL,
+  generateHintLadder,
+  parseHintLadder,
+  type HintIntent,
+  type HintLadder,
+} from "./conversation-hints.js";

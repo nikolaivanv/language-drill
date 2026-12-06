@@ -15,6 +15,8 @@ export type {
   ConversationRegister,
   ConversationScenario,
   ConversationVariant,
+  HintIntent,
+  HintLadder,
 } from './types';
 
 export const CONVERSATION_SCENARIOS: readonly ConversationScenario[] = Object.freeze([

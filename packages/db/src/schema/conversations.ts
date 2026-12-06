@@ -9,13 +9,9 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { users } from './users';
+import type { HintLadder } from '@language-drill/shared';
 
-/**
- * A hint ladder as stored on a row. Structural placeholder: the canonical
- * `HintLadder` type lands in `@language-drill/shared` with the hints task.
- */
-type StoredHintLadder = unknown;
+import { users } from './users';
 
 export type ConversationGoalsState = Record<string, { done: boolean; turnIdx: number | null }>;
 
@@ -36,7 +32,7 @@ export const conversationSessions = pgTable(
     // The debrief tool output, verbatim.
     debrief: jsonb('debrief').$type<unknown>(),
     // Hint ladder for the learner turn not yet sent (keeps /hints idempotent per turn).
-    pendingHints: jsonb('pending_hints').$type<{ turnIdx: number; ladder: StoredHintLadder }>(),
+    pendingHints: jsonb('pending_hints').$type<{ turnIdx: number; ladder: HintLadder }>(),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     endedAt: timestamp('ended_at', { withTimezone: true }),
   },
@@ -62,7 +58,7 @@ export const conversationTurns = pgTable(
     inputMode: text('input_mode'), // text | voice (learner only)
     // Learner turns: the generated ladder + highest level revealed.
     hints: jsonb('hints').$type<{
-      ladder: StoredHintLadder;
+      ladder: HintLadder;
       level: 1 | 2 | 3 | 4;
       intentIndex: number | null;
     }>(),

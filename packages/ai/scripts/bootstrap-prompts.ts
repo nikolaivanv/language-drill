@@ -42,6 +42,8 @@ import {
   ANNOTATE_SYSTEM_PROMPT_VERSION,
   BRAINSTORM_SYSTEM_PROMPT,
   BRAINSTORM_PROMPT_VERSION,
+  CONVERSATION_HINTS_PROMPT_VERSION,
+  CONVERSATION_HINTS_SYSTEM_PROMPT,
   CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
   CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT,
   DICTATION_EVAL_PROMPT_VERSION,
@@ -247,6 +249,14 @@ export const PROMPTS: readonly PromptManifestEntry[] = [
     text: CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT,
     version: CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
     surface: "conversation-interlocutor",
+  },
+  {
+    // Runtime fetches this via getPromptOrFallback("conversation-hints-system-prompt", …)
+    // in conversation-hints.ts — the name MUST match that registry key.
+    name: "conversation-hints-system-prompt",
+    text: CONVERSATION_HINTS_SYSTEM_PROMPT,
+    version: CONVERSATION_HINTS_PROMPT_VERSION,
+    surface: "conversation-hints",
   },
 ];
 

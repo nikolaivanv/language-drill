@@ -80,7 +80,7 @@ export type InterlocutorPromptArgs = {
 };
 
 /** One line per turn: a turn's own newlines must not open a fake speaker line. */
-function oneLine(text: string): string {
+export function oneLine(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 

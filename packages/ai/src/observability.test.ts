@@ -30,6 +30,7 @@ import { VALIDATION_TOOL_NAME } from "./validate.js";
 import { WORD_HINT_TOOL_NAME } from "./word-hint.js";
 import { FREE_WRITING_DEDUP_TOOL_NAME } from "./free-writing-dedup-prompts.js";
 import { CONVERSATION_INTERLOCUTOR_TOOL_NAME } from "./conversation-interlocutor-prompts.js";
+import { CONVERSATION_HINTS_TOOL_NAME } from "./conversation-hints-prompts.js";
 import {
   __resetForTests,
   createObservedClaudeClient,
@@ -1364,6 +1365,7 @@ describe("TOOL_NAME_TO_FEATURE", () => {
     [THEORY_VALIDATION_TOOL_NAME, "validate-theory"],
     [WORD_HINT_TOOL_NAME, "word-hint"],
     [CONVERSATION_INTERLOCUTOR_TOOL_NAME, "conversation-interlocutor"],
+    [CONVERSATION_HINTS_TOOL_NAME, "conversation-hints"],
   ];
 
   it("contains every tool name with the correct feature", () => {

@@ -55,6 +55,22 @@ export interface ConversationScenario {
   complicationEn?: string;
 }
 
+/** One thing the learner could say next, revealed in four hint levels. */
+export interface HintIntent {
+  /** Level 1: the intent in English, 3-8 words. */
+  en: string;
+  /** Level 2: Spanish lemmas or short chunks with English glosses (max 5). */
+  vocab: Array<{ term: string; glossEn: string }>;
+  /** Level 3: a sentence frame with 1-2 `___` gaps. */
+  frame: string;
+  /** Level 4: the full model sentence. */
+  model: string;
+}
+
+export interface HintLadder {
+  intents: HintIntent[];
+}
+
 export const ES = 'ES' as Language.ES;
 export const A2 = 'A2' as CefrLevel.A2;
 export const B1 = 'B1' as CefrLevel.B1;
