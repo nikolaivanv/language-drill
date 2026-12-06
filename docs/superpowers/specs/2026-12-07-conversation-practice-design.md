@@ -191,6 +191,9 @@ conversation_sessions
   goals_state jsonb      -- { [goalId]: { done: bool, turnIdx: int|null } }
   hints_used int
   debrief jsonb null     -- the debrief tool output, verbatim
+  pending_hints jsonb null -- hint ladder generated for the learner turn not yet
+                         --   sent; lets /hints stay idempotent per turn, then moves
+                         --   onto that learner turn's `hints` when it is sent
   started_at, ended_at timestamptz
   index (user_id, language, started_at)
 
@@ -204,6 +207,9 @@ conversation_turns
   asr_confidence real null
   audio_key text null    -- S3 key of the learner's raw clip (Phase 2)
   hints jsonb null       -- the generated hint ladder + highest level revealed
+  meta jsonb null        -- interlocutor turns: { clarification, goalsCompleted } from
+                         --   the tool output; the debrief ranks `breakdown` issues
+                         --   by which learner turns drew a clarification
   created_at timestamptz
 ```
 

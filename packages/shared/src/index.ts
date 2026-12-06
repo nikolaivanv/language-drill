@@ -713,3 +713,9 @@ export { grammarPointFingerprint } from "./grammar-point-fingerprint";
 // ---------------------------------------------------------------------------
 
 export * from "./public-levels";
+
+// ---------------------------------------------------------------------------
+// Conversation practice — hand-authored goal-driven scenarios
+// ---------------------------------------------------------------------------
+
+export * from "./conversation-scenarios";
