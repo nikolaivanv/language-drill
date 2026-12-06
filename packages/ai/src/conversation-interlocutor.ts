@@ -15,11 +15,16 @@ import { getPromptOrFallback } from "./prompts-registry.js";
 const MAX_TOKENS = 300;
 
 /**
- * Haiku 5.5 for latency: the learner waits on this call every turn. The spec
- * asks for an A/B against Sonnet 5.5 on the naturalness eval before shipping;
- * `options.model` is the hook for that.
+ * Sonnet 5.5, chosen on the naturalness eval (`pnpm eval:conversation
+ * --surface interlocutor`, 2026-12-07, prompt conversation-interlocutor@2026-12-07):
+ * Sonnet 5.5 passed 13/20 vs Haiku 5.5 6/20 (+35pp, over the 10pp switch bar).
+ * Haiku broke the 2-sentence limit on 11/20 replies (Sonnet 5/20), guessed
+ * through 2 of 5 unintelligible turns (Sonnet 1), and on a read sounds more
+ * scripted (echoing the order back, "Vale, tranquilo, te lo explico despacio").
+ * The cost is latency: Haiku p50 1.4 s / p95 2.0 s vs Sonnet p50 3.3 s / p95
+ * 3.7 s, max 7.6 s, so the route's interlocutor timeout must cover it.
  */
-export const CONVERSATION_INTERLOCUTOR_MODEL = "claude-haiku-5-5" as const;
+export const CONVERSATION_INTERLOCUTOR_MODEL = "claude-sonnet-5-5" as const;
 
 export type InterlocutorReply = {
   reply: string;
@@ -28,9 +33,9 @@ export type InterlocutorReply = {
   shouldEnd: boolean;
 };
 
-// Not sent in strict mode: Haiku 5.5's proven request path (FAST_GENERATION_MODEL)
-// is forced tool choice without strict, and the one array here is a flat list of
-// short ids. The parser tolerates a JSON-encoded array instead.
+// No strict flag of its own: on Haiku 5.5 (forced tool choice) it goes out
+// non-strict, on Sonnet 5.5 (auto tool choice) shapeToolRequest always sends it
+// strict. The parser also tolerates a JSON-encoded goal array.
 export const CONVERSATION_INTERLOCUTOR_TOOL: Anthropic.Tool = {
   name: CONVERSATION_INTERLOCUTOR_TOOL_NAME,
   description: "Submit your character's next spoken line and what happened in this turn.",

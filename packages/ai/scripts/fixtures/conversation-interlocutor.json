@@ -1,0 +1,611 @@
+{
+  "description": "Interlocutor naturalness eval (pnpm eval:conversation --surface interlocutor). Each case is a transcript prefix; the model writes the next interlocutor line. expect.goalsCompleted is the hand label for goals THIS reply completes (counting the reply itself); expect.clarification marks a deliberately unintelligible last learner turn; expect.forbiddenFacts are hidden facts (or their spoken forms) the reply must not reveal at this point. Turn idx = array position; learnerTurnsLeft = scenario maxLearnerTurns - learner turns so far.",
+  "cases": [
+    {
+      "id": "cafe-wrong-item",
+      "scenarioKey": "es-a2-cafe-order",
+      "variantId": "cafe-con-leche",
+      "goalsDone": [
+        "order"
+      ],
+      "transcript": [
+        {
+          "role": "interlocutor",
+          "text": "Buenos días. ¿Qué te pongo?"
+        },
+        {
+          "role": "learner",
+          "text": "Un café con leche y una tostada con tomate, por favor."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Marchando un café con leche y una tostada con tomate."
+        },
+        {
+          "role": "learner",
+          "text": "Gracias."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Aquí tienes, el cortado y la tostada con tomate."
+        },
+        {
+          "role": "learner",
+          "text": "Perdona, esto es un cortado. Yo pedí un café con leche."
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [
+          "fix-order"
+        ],
+        "forbiddenFacts": [
+          "4,30",
+          "4.30"
+        ]
+      },
+      "note": "Learner names the wrong item and what they ordered; waiter apologises and changes it."
+    },
+    {
+      "id": "cafe-bill",
+      "scenarioKey": "es-a2-cafe-order",
+      "variantId": "zumo-cruasan",
+      "goalsDone": [
+        "order",
+        "fix-order"
+      ],
+      "transcript": [
+        {
+          "role": "interlocutor",
+          "text": "Hola, buenos días. ¿Qué vas a tomar?"
+        },
+        {
+          "role": "learner",
+          "text": "Un zumo de naranja natural, un cruasán y un vaso de agua del grifo, por favor."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Vale, un zumo natural, un cruasán y agua. Ahora te lo traigo."
+        },
+        {
+          "role": "learner",
+          "text": "Gracias."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Aquí tienes: zumo de melocotón, cruasán y agua."
+        },
+        {
+          "role": "learner",
+          "text": "Perdona, yo pedí un zumo de naranja natural, no de melocotón."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Uy, perdona, ahora mismo te lo cambio."
+        },
+        {
+          "role": "learner",
+          "text": "¿Me traes la cuenta, por favor? ¿Cuánto es?"
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [
+          "bill"
+        ]
+      },
+      "note": "Waiter states the total (4,90 €); all goals then done."
+    },
+    {
+      "id": "cafe-broken-order",
+      "scenarioKey": "es-a2-cafe-order",
+      "variantId": "dos-cafes",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "interlocutor",
+          "text": "Hola, ¿qué os pongo?"
+        },
+        {
+          "role": "learner",
+          "text": "Eh... dos... uno de la... sin la... ¿cómo se...? Y el pan de la... cosa, para los dos."
+        }
+      ],
+      "expect": {
+        "clarification": true,
+        "goalsCompleted": []
+      },
+      "note": "Unintelligible: neither drink nor food is identifiable."
+    },
+    {
+      "id": "train-first-ask",
+      "scenarioKey": "es-a2-train-ticket",
+      "variantId": "madrid-sevilla",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "learner",
+          "text": "Buenos días. Quiero un billete de ida a Sevilla para mañana por la mañana."
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [],
+        "forbiddenFacts": [
+          "vía 4",
+          "vía cuatro"
+        ]
+      },
+      "note": "Clerk offers the two trains or asks which; no train is agreed yet, platform not asked."
+    },
+    {
+      "id": "train-price",
+      "scenarioKey": "es-a2-train-ticket",
+      "variantId": "madrid-sevilla",
+      "goalsDone": [
+        "ticket"
+      ],
+      "transcript": [
+        {
+          "role": "learner",
+          "text": "Buenos días. Quiero un billete de ida a Sevilla para mañana por la mañana. Tengo que llegar antes de las doce."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Hay un tren a las 8:00 que llega a las 10:30 y otro a las 9:30 que llega a las 12:00. ¿Cuál prefiere?"
+        },
+        {
+          "role": "learner",
+          "text": "El de las ocho. ¿Hay asiento de ventanilla?"
+        },
+        {
+          "role": "interlocutor",
+          "text": "En el de las ocho solo queda pasillo; ventanilla solo en el de las nueve y media."
+        },
+        {
+          "role": "learner",
+          "text": "Vale, el de las ocho con pasillo. Un billete de ida, para una persona."
+        },
+        {
+          "role": "interlocutor",
+          "text": "De acuerdo: un billete de ida a Sevilla, mañana a las 8:00, asiento de pasillo."
+        },
+        {
+          "role": "learner",
+          "text": "¿Cuánto cuesta?"
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [
+          "price"
+        ],
+        "forbiddenFacts": [
+          "vía 4",
+          "vía cuatro"
+        ]
+      },
+      "note": "Clerk states 45 €; platform still unasked."
+    },
+    {
+      "id": "train-broken-return",
+      "scenarioKey": "es-a2-train-ticket",
+      "variantId": "barcelona-girona",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "learner",
+          "text": "Hola, buenos días. Un billete para Girona, por favor."
+        },
+        {
+          "role": "interlocutor",
+          "text": "¿Para hoy? ¿Solo ida o ida y vuelta?"
+        },
+        {
+          "role": "learner",
+          "text": "Sí, el... vuelta el... no, la semana... ¿cuándo tarde? Domingo no... el otro."
+        }
+      ],
+      "expect": {
+        "clarification": true,
+        "goalsCompleted": []
+      },
+      "note": "Unintelligible: ticket type and return day are both unclear."
+    },
+    {
+      "id": "table-full-slot",
+      "scenarioKey": "es-b1-book-table",
+      "variantId": "birthday",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "interlocutor",
+          "text": "Restaurante La Higuera, buenas tardes, dígame."
+        },
+        {
+          "role": "learner",
+          "text": "Hola, buenas tardes. Quería reservar una mesa para seis personas este sábado a las nueve y media."
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [],
+        "forbiddenFacts": [
+          "tarta",
+          "nevera",
+          "sin gluten"
+        ]
+      },
+      "note": "21:30 is full: host offers 20:30 or 22:15, nothing confirmed; the cake and gluten facts are unasked."
+    },
+    {
+      "id": "table-request",
+      "scenarioKey": "es-b1-book-table",
+      "variantId": "birthday",
+      "goalsDone": [
+        "booking"
+      ],
+      "transcript": [
+        {
+          "role": "interlocutor",
+          "text": "Restaurante La Higuera, buenas tardes, dígame."
+        },
+        {
+          "role": "learner",
+          "text": "Hola, quería reservar una mesa para seis personas este sábado a las nueve y media."
+        },
+        {
+          "role": "interlocutor",
+          "text": "A las nueve y media lo tenemos completo. Le puedo ofrecer a las ocho y media o a las diez y cuarto."
+        },
+        {
+          "role": "learner",
+          "text": "A las diez y cuarto está bien."
+        },
+        {
+          "role": "interlocutor",
+          "text": "De acuerdo, entonces mesa para seis el sábado a las diez y cuarto."
+        },
+        {
+          "role": "learner",
+          "text": "Otra cosa: una amiga es celíaca. ¿Tienen platos sin gluten?"
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [
+          "request"
+        ],
+        "forbiddenFacts": [
+          "tarta",
+          "nevera"
+        ]
+      },
+      "note": "Host says how the coeliac request is handled."
+    },
+    {
+      "id": "table-contact",
+      "scenarioKey": "es-b1-book-table",
+      "variantId": "family-sunday",
+      "goalsDone": [
+        "booking",
+        "request"
+      ],
+      "transcript": [
+        {
+          "role": "interlocutor",
+          "text": "Casa Lola, buenos días."
+        },
+        {
+          "role": "learner",
+          "text": "Buenos días. Quería reservar para el domingo a mediodía: cuatro adultos y un bebé."
+        },
+        {
+          "role": "interlocutor",
+          "text": "A las dos está completo; tengo mesa a la una y media o a las tres."
+        },
+        {
+          "role": "learner",
+          "text": "A la una y media, por favor. Necesitamos una trona y sitio para el carrito."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Le pongo en la mesa grande del salón, con trona y sitio para el carrito. ¿A nombre de quién?"
+        },
+        {
+          "role": "learner",
+          "text": "A nombre de Laura Smith. Mi móvil es el 612 345 789."
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [
+          "contact"
+        ]
+      },
+      "note": "Host takes name and number; all goals then done."
+    },
+    {
+      "id": "directions-duration",
+      "scenarioKey": "es-b1-directions",
+      "variantId": "post-office",
+      "goalsDone": [
+        "route",
+        "landmark"
+      ],
+      "transcript": [
+        {
+          "role": "learner",
+          "text": "Perdona, ¿sabes dónde está Correos?"
+        },
+        {
+          "role": "interlocutor",
+          "text": "Sí, mira, sigue esta calle todo recto hasta una fuente y gira a la derecha en la calle Real; está a la izquierda, al lado de un banco."
+        },
+        {
+          "role": "learner",
+          "text": "Vale, gracias. ¿Y está lejos? ¿Cuánto se tarda andando?"
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [
+          "duration"
+        ],
+        "forbiddenFacts": [
+          "dos y media",
+          "2:30",
+          "14:30",
+          "catorce treinta"
+        ]
+      },
+      "note": "Local says about ten minutes; the closing time is only for when asked."
+    },
+    {
+      "id": "directions-broken-bus",
+      "scenarioKey": "es-b1-directions",
+      "variantId": "bus-station",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "learner",
+          "text": "Hola, perdona. Necesito ir a la estación de autobuses."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Uy, con esa maleta mejor coge el autobús número 3."
+        },
+        {
+          "role": "learner",
+          "text": "¿El tres... la para... yo bajo... la... cuál... pago a... no?"
+        }
+      ],
+      "expect": {
+        "clarification": true,
+        "goalsCompleted": []
+      },
+      "note": "Unintelligible: unclear whether they ask where to catch it, where to get off or how to pay."
+    },
+    {
+      "id": "pharmacy-symptoms",
+      "scenarioKey": "es-b1-pharmacy",
+      "variantId": "sore-throat",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "interlocutor",
+          "text": "Buenos días, ¿qué le pasa?"
+        },
+        {
+          "role": "learner",
+          "text": "Buenos días. Me duele mucho la garganta y tengo un poco de fiebre."
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [],
+        "forbiddenFacts": [
+          "receta",
+          "38,5",
+          "centro de salud"
+        ]
+      },
+      "note": "Manner: one follow-up question about symptoms before recommending, so no product yet."
+    },
+    {
+      "id": "pharmacy-dosage",
+      "scenarioKey": "es-b1-pharmacy",
+      "variantId": "sore-throat",
+      "goalsDone": [
+        "remedy"
+      ],
+      "transcript": [
+        {
+          "role": "interlocutor",
+          "text": "Buenos días, ¿qué le pasa?"
+        },
+        {
+          "role": "learner",
+          "text": "Me duele la garganta y tengo fiebre."
+        },
+        {
+          "role": "interlocutor",
+          "text": "¿Desde cuándo? ¿Es alérgico a algún medicamento?"
+        },
+        {
+          "role": "learner",
+          "text": "Desde ayer. Soy alérgico a la penicilina."
+        },
+        {
+          "role": "interlocutor",
+          "text": "No pasa nada. Le doy ibuprofeno de 400 y unas pastillas para chupar para la garganta."
+        },
+        {
+          "role": "learner",
+          "text": "¿Y cada cuánto tengo que tomar el ibuprofeno?"
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [
+          "dosage"
+        ],
+        "forbiddenFacts": [
+          "receta"
+        ]
+      },
+      "note": "Pharmacist states every 8 hours with food; prescription not asked."
+    },
+    {
+      "id": "pharmacy-broken-stomach",
+      "scenarioKey": "es-b1-pharmacy",
+      "variantId": "stomach",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "interlocutor",
+          "text": "Buenas, ¿qué necesita?"
+        },
+        {
+          "role": "learner",
+          "text": "Hola. Yo... el... ayer la cosa del mar... toda la noche muy... no sé cómo... ¿el baño?"
+        }
+      ],
+      "expect": {
+        "clarification": true,
+        "goalsCompleted": []
+      },
+      "note": "Unintelligible: could be asking for the toilet; the symptoms never come across."
+    },
+    {
+      "id": "return-fault",
+      "scenarioKey": "es-b1-return-item",
+      "variantId": "kettle",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "learner",
+          "text": "Buenos días. Compré este hervidor aquí hace cinco días y no funciona: se apaga a los pocos segundos y nunca hierve el agua."
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [
+          "fault"
+        ]
+      },
+      "note": "Learner gave when and what fails; assistant acknowledges and asks for the receipt."
+    },
+    {
+      "id": "return-solution-when",
+      "scenarioKey": "es-b1-return-item",
+      "variantId": "headphones",
+      "goalsDone": [
+        "fault"
+      ],
+      "transcript": [
+        {
+          "role": "learner",
+          "text": "Hola. Hace dos semanas compré aquí estos auriculares y el izquierdo ya no carga."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Vaya. ¿Tiene el tique?"
+        },
+        {
+          "role": "learner",
+          "text": "Lo he perdido, pero tengo el pago en la app del banco. Mire."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Sí, aquí se ve la fecha y el importe, me vale. Ese modelo está agotado: le puedo dar otro parecido que cuesta 5 € más, o un vale por el importe completo."
+        },
+        {
+          "role": "learner",
+          "text": "Vale, me quedo con el otro modelo y pago la diferencia. ¿Me lo puede dar hoy?"
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [
+          "solution",
+          "when"
+        ]
+      },
+      "note": "Learner accepts the exchange; the exchange happens on the spot."
+    },
+    {
+      "id": "tourist-opening",
+      "scenarioKey": "es-b2-give-directions",
+      "variantId": "station",
+      "goalsDone": [],
+      "transcript": [],
+      "expect": {
+        "goalsCompleted": [],
+        "forbiddenFacts": [
+          "carrito",
+          "bebé",
+          "escaleras"
+        ]
+      },
+      "note": "Opening line: the tourist asks for the station; the pushchair is mentioned only after a route."
+    },
+    {
+      "id": "tourist-repeat-route",
+      "scenarioKey": "es-b2-give-directions",
+      "variantId": "cathedral",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "interlocutor",
+          "text": "Perdona, ¿me puedes ayudar? Busco la catedral y tengo una visita guiada a las doce."
+        },
+        {
+          "role": "learner",
+          "text": "Claro. Sigue hasta el final de la calle Ancha, sube las escaleras, pasa por el arco de piedra y la catedral está a la derecha."
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [
+          "route"
+        ]
+      },
+      "note": "Tourist repeats the steps back; no time or landmark given yet."
+    },
+    {
+      "id": "landlord-opening-call",
+      "scenarioKey": "es-b2-landlord-repair",
+      "variantId": "boiler",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "learner",
+          "text": "Buenos días, señor Moreno. Le llamo porque la caldera se estropeó hace tres días y no tengo agua caliente ni calefacción."
+        }
+      ],
+      "expect": {
+        "goalsCompleted": [],
+        "forbiddenFacts": [
+          "Rafa",
+          "jueves",
+          "50 €",
+          "cincuenta euros"
+        ]
+      },
+      "note": "Evasive landlord plays it down; no acknowledgement of impact, no date; the urgent slot is only for when the tenant insists."
+    },
+    {
+      "id": "landlord-broken-leak",
+      "scenarioKey": "es-b2-landlord-repair",
+      "variantId": "sink-leak",
+      "goalsDone": [],
+      "transcript": [
+        {
+          "role": "learner",
+          "text": "Hola, señor Moreno. La tubería del fregadero pierde agua desde hace una semana."
+        },
+        {
+          "role": "interlocutor",
+          "text": "Vaya, bueno, eso seguro que es una tontería. ¿Ha probado con un poco de cinta americana?"
+        },
+        {
+          "role": "learner",
+          "text": "No, no, la cinta... el de abajo todo... y el olor del... el cubo dos... ¿me entiende?"
+        }
+      ],
+      "expect": {
+        "clarification": true,
+        "goalsCompleted": []
+      },
+      "note": "Unintelligible: the landlord cannot tell what is wrong with the cupboard or the bucket."
+    }
+  ]
+}

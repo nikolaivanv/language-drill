@@ -278,18 +278,17 @@ describe("generateInterlocutorReply", () => {
     learnerTurnsLeft: 7,
   };
 
-  it("uses Haiku 5.5, forces the reply tool, caches the system prompt and parses the reply", async () => {
+  it("uses Sonnet 5.5 with the reply tool on auto, caches the system prompt and parses the reply", async () => {
     const create = vi.fn().mockResolvedValue(
       toolReply({ reply: "Le recomiendo ibuprofeno.", goalsCompleted: ["remedy", "bogus"], clarification: false, shouldEnd: false }),
     );
     const client = { messages: { create } } as unknown as Anthropic;
     const out = await generateInterlocutorReply(client, args);
     const req = create.mock.calls[0][0];
-    expect(CONVERSATION_INTERLOCUTOR_MODEL).toBe("claude-haiku-5-5");
-    expect(req.model).toBe("claude-haiku-5-5");
-    expect(req.tool_choice).toEqual({ type: "tool", name: CONVERSATION_INTERLOCUTOR_TOOL_NAME });
+    expect(CONVERSATION_INTERLOCUTOR_MODEL).toBe("claude-sonnet-5-5");
+    expect(req.model).toBe("claude-sonnet-5-5");
+    expect(req.tool_choice).toEqual({ type: "auto" });
     expect(req.temperature).toBeUndefined();
-    expect(req.thinking).toBeUndefined();
     expect(req.system[0].cache_control).toEqual({ type: "ephemeral" });
     expect(req.system[0].text).toBe(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT);
     expect(req.messages[0].content).toBe(buildInterlocutorUserPrompt(args));
@@ -305,8 +304,8 @@ describe("generateInterlocutorReply", () => {
   it("honours a model override", async () => {
     const create = vi.fn().mockResolvedValue(toolReply({ reply: "Vale.", goalsCompleted: [], clarification: false, shouldEnd: false }));
     const client = { messages: { create } } as unknown as Anthropic;
-    await generateInterlocutorReply(client, args, { model: "claude-sonnet-5-5" });
-    expect(create.mock.calls[0][0].model).toBe("claude-sonnet-5-5");
+    await generateInterlocutorReply(client, args, { model: "claude-haiku-5-5" });
+    expect(create.mock.calls[0][0].model).toBe("claude-haiku-5-5");
   });
 
   it("retries once on an unparseable reply, summing usage", async () => {
@@ -332,6 +331,25 @@ describe("generateInterlocutorReply", () => {
     const create = vi.fn().mockResolvedValue(toolReply({ reply: "Vale.", goalsCompleted: [], clarification: false, shouldEnd: false }));
     const client = { messages: { create } } as unknown as Anthropic;
     await generateInterlocutorReply(client, args);
+    const shape = requestShape(create.mock.calls[0][0]);
+    expect(shape).toMatchObject({
+      model: "claude-sonnet-5-5",
+      max_tokens: 300,
+      system: [{ type: "text", cache_control: { type: "ephemeral" } }, { type: "text", cache_control: null }],
+      tool_choice: { type: "auto" },
+      temperature: null,
+      thinking: { type: "between_tools" },
+      output_config: null,
+    });
+    expect(shape.tools).toHaveLength(1);
+    expect(shape.tools[0].name).toBe(CONVERSATION_INTERLOCUTOR_TOOL_NAME);
+    expect(shape.tools[0].strict).toBe(true);
+  });
+
+  it("request shape for a Haiku 5.5 override: forced tool, not strict", async () => {
+    const create = vi.fn().mockResolvedValue(toolReply({ reply: "Vale.", goalsCompleted: [], clarification: false, shouldEnd: false }));
+    const client = { messages: { create } } as unknown as Anthropic;
+    await generateInterlocutorReply(client, args, { model: "claude-haiku-5-5" });
     expect(requestShape(create.mock.calls[0][0])).toEqual({
       model: "claude-haiku-5-5",
       max_tokens: 300,
