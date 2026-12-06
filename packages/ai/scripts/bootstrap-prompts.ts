@@ -42,6 +42,8 @@ import {
   ANNOTATE_SYSTEM_PROMPT_VERSION,
   BRAINSTORM_SYSTEM_PROMPT,
   BRAINSTORM_PROMPT_VERSION,
+  CONVERSATION_DEBRIEF_PROMPT_VERSION,
+  CONVERSATION_DEBRIEF_SYSTEM_PROMPT,
   CONVERSATION_HINTS_PROMPT_VERSION,
   CONVERSATION_HINTS_SYSTEM_PROMPT,
   CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
@@ -257,6 +259,14 @@ export const PROMPTS: readonly PromptManifestEntry[] = [
     text: CONVERSATION_HINTS_SYSTEM_PROMPT,
     version: CONVERSATION_HINTS_PROMPT_VERSION,
     surface: "conversation-hints",
+  },
+  {
+    // Runtime fetches this via getPromptOrFallback("conversation-debrief-system-prompt", …)
+    // in conversation-debrief.ts — the name MUST match that registry key.
+    name: "conversation-debrief-system-prompt",
+    text: CONVERSATION_DEBRIEF_SYSTEM_PROMPT,
+    version: CONVERSATION_DEBRIEF_PROMPT_VERSION,
+    surface: "conversation-debrief",
   },
 ];
 

@@ -31,6 +31,7 @@ import { WORD_HINT_TOOL_NAME } from "./word-hint.js";
 import { FREE_WRITING_DEDUP_TOOL_NAME } from "./free-writing-dedup-prompts.js";
 import { CONVERSATION_INTERLOCUTOR_TOOL_NAME } from "./conversation-interlocutor-prompts.js";
 import { CONVERSATION_HINTS_TOOL_NAME } from "./conversation-hints-prompts.js";
+import { CONVERSATION_DEBRIEF_TOOL_NAME } from "./conversation-debrief-prompts.js";
 import {
   __resetForTests,
   createObservedClaudeClient,
@@ -1366,6 +1367,7 @@ describe("TOOL_NAME_TO_FEATURE", () => {
     [WORD_HINT_TOOL_NAME, "word-hint"],
     [CONVERSATION_INTERLOCUTOR_TOOL_NAME, "conversation-interlocutor"],
     [CONVERSATION_HINTS_TOOL_NAME, "conversation-hints"],
+    [CONVERSATION_DEBRIEF_TOOL_NAME, "conversation-debrief"],
   ];
 
   it("contains every tool name with the correct feature", () => {

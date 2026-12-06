@@ -9,7 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import type { HintLadder } from '@language-drill/shared';
+import type { Debrief, HintLadder } from '@language-drill/shared';
 
 import { users } from './users';
 
@@ -29,8 +29,8 @@ export const conversationSessions = pgTable(
     status: text('status').notNull().default('active'), // active | completed | abandoned
     goalsState: jsonb('goals_state').$type<ConversationGoalsState>().notNull().default({}),
     hintsUsed: integer('hints_used').notNull().default(0),
-    // The debrief tool output, verbatim.
-    debrief: jsonb('debrief').$type<unknown>(),
+    // The assembled debrief (the parsed debrief tool output plus outcome and looked-up words).
+    debrief: jsonb('debrief').$type<Debrief>(),
     // Hint ladder for the learner turn not yet sent (keeps /hints idempotent per turn).
     pendingHints: jsonb('pending_hints').$type<{ turnIdx: number; ladder: HintLadder }>(),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),

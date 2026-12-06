@@ -616,3 +616,19 @@ export {
   type HintIntent,
   type HintLadder,
 } from "./conversation-hints.js";
+export {
+  CONVERSATION_DEBRIEF_PROMPT_VERSION,
+  CONVERSATION_DEBRIEF_SYSTEM_PROMPT,
+  CONVERSATION_DEBRIEF_TOOL_NAME,
+  buildDebriefUserPrompt,
+  type DebriefPromptArgs,
+  type DebriefTranscriptTurn,
+} from "./conversation-debrief-prompts.js";
+export {
+  CONVERSATION_DEBRIEF_MODEL,
+  CONVERSATION_DEBRIEF_TOOL,
+  generateDebriefAnalysis,
+  parseDebriefAnalysis,
+  type DebriefAnalysis,
+  type DebriefIssue,
+} from "./conversation-debrief.js";

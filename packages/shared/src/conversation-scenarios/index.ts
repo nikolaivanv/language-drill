@@ -15,6 +15,9 @@ export type {
   ConversationRegister,
   ConversationScenario,
   ConversationVariant,
+  Debrief,
+  DebriefAnalysis,
+  DebriefIssue,
   HintIntent,
   HintLadder,
 } from './types';

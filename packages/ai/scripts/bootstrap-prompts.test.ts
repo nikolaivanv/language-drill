@@ -27,6 +27,8 @@ import {
   type PromptManifestEntry,
 } from "./bootstrap-prompts";
 import {
+  CONVERSATION_DEBRIEF_PROMPT_VERSION,
+  CONVERSATION_DEBRIEF_SYSTEM_PROMPT,
   CONVERSATION_HINTS_PROMPT_VERSION,
   CONVERSATION_HINTS_SYSTEM_PROMPT,
   CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
@@ -121,10 +123,10 @@ function baseOpts(
 // ---------------------------------------------------------------------------
 
 describe("PROMPTS manifest", () => {
-  it("contains exactly twenty-two entries — one per registered Langfuse prompt", () => {
+  it("contains exactly twenty-three entries — one per registered Langfuse prompt", () => {
     // Bumps here are intentional: adding/removing a prompt should be a
     // PR-level conversation, not silently slip past the test gate.
-    expect(PROMPTS).toHaveLength(22);
+    expect(PROMPTS).toHaveLength(23);
   });
 
   it("registers every surface listed in design Component 4", () => {
@@ -153,6 +155,7 @@ describe("PROMPTS manifest", () => {
         "word-hint",
         "conversation-interlocutor",
         "conversation-hints",
+        "conversation-debrief",
       ]),
     );
   });
@@ -175,6 +178,13 @@ describe("PROMPTS manifest", () => {
     expect(entry?.surface).toBe("conversation-hints");
     expect(entry?.version).toBe(CONVERSATION_HINTS_PROMPT_VERSION);
     expect(entry?.text).toBe(CONVERSATION_HINTS_SYSTEM_PROMPT);
+  });
+
+  it("manifest has conversation-debrief-system-prompt with the version constant", () => {
+    const entry = PROMPTS.find((p) => p.name === "conversation-debrief-system-prompt");
+    expect(entry?.surface).toBe("conversation-debrief");
+    expect(entry?.version).toBe(CONVERSATION_DEBRIEF_PROMPT_VERSION);
+    expect(entry?.text).toBe(CONVERSATION_DEBRIEF_SYSTEM_PROMPT);
   });
 
   it("includes the vocab-target generation prompt", () => {

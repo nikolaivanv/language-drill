@@ -14,6 +14,7 @@ import { ExerciseType } from "@language-drill/shared";
 
 import {
   FREE_WRITING_DEDUP_TOOL,
+  CONVERSATION_DEBRIEF_TOOL,
   CONVERSATION_HINTS_TOOL,
   CONVERSATION_INTERLOCUTOR_TOOL,
   GENERATION_TOOL_BY_TYPE,
@@ -75,6 +76,8 @@ export const VERIFY_SURFACES: readonly VerifySurface[] = [
   // Haiku 5.5 in production; listed so the planned Sonnet 5.5 A/B is pre-verified.
   { surface: "conversation-interlocutor", tool: CONVERSATION_INTERLOCUTOR_TOOL },
   { surface: "conversation-hints", tool: CONVERSATION_HINTS_TOOL },
+  // Sonnet 5.5 in production (auto tool choice + strict, nullable naturalTip via anyOf).
+  { surface: "conversation-debrief", tool: CONVERSATION_DEBRIEF_TOOL },
 ];
 
 async function mainSurfaces(): Promise<void> {

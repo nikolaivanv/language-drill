@@ -71,6 +71,37 @@ export interface HintLadder {
   intents: HintIntent[];
 }
 
+/** One debrief issue: a learner line, a better version and why. */
+export interface DebriefIssue {
+  /** breakdown (drew a clarification or blocked a goal) > recurring (same error ≥2 times) > slip. */
+  kind: 'breakdown' | 'recurring' | 'slip';
+  /** Learner turn indexes this issue appears in (≥1). */
+  turnIdxs: number[];
+  learnerText: string;
+  better: string;
+  /** One sentence. */
+  explanationEn: string;
+  /** Picked from the caller's hint list; the caller validates it against the curriculum. */
+  grammarPointKey: string | null;
+}
+
+/** The debrief model's output after parsing: ≤3 issues ranked by impact, ≤1 naturalness tip. */
+export interface DebriefAnalysis {
+  issues: DebriefIssue[];
+  /** A correct but stilted learner line with a more idiomatic version. */
+  naturalTip: { turnIdx: number; learnerText: string; better: string } | null;
+}
+
+/** The assembled end-of-dialog debrief, as stored on the session and returned by the API. */
+export interface Debrief {
+  goals: Array<{ id: string; descriptionEn: string; done: boolean }>;
+  learnerTurns: number;
+  hintsUsed: number;
+  issues: DebriefIssue[];
+  naturalTip: DebriefAnalysis['naturalTip'];
+  lookedUpWords: Array<{ term: string; glossEn: string }>;
+}
+
 export const ES = 'ES' as Language.ES;
 export const A2 = 'A2' as CefrLevel.A2;
 export const B1 = 'B1' as CefrLevel.B1;

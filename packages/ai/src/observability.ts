@@ -183,6 +183,7 @@ export const TOOL_NAME_TO_FEATURE: ReadonlyMap<string, LlmFeature> = new Map([
   ["submit_word_hints", "word-hint"],
   ["conversation_reply", "conversation-interlocutor"],
   ["conversation_hints", "conversation-hints"],
+  ["conversation_debrief", "conversation-debrief"],
 ] as const);
 
 // ---------------------------------------------------------------------------
