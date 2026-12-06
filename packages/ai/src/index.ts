@@ -595,6 +595,7 @@ export {
   type TranscriptTurn,
 } from "./conversation-interlocutor-prompts.js";
 export {
+  CONVERSATION_INTERLOCUTOR_EFFORT,
   CONVERSATION_INTERLOCUTOR_MODEL,
   CONVERSATION_INTERLOCUTOR_TOOL,
   generateInterlocutorReply,

@@ -10,9 +10,12 @@ import type { InterlocutorReply } from "./conversation-interlocutor.js";
 
 export type InterlocutorCheckLabel =
   | "too-many-sentences"
+  | "too-long"
+  | "multiple-questions"
   | "english"
   | "praise"
   | "missed-clarification"
+  | "false-clarification"
   | "goal-mismatch"
   | "fact-leak";
 
@@ -25,6 +28,23 @@ export type DebriefCheckLabel =
   | "criterion-leak";
 
 const MAX_SENTENCES = 2;
+/**
+ * Word cap per reply, calibrated on the 2026-12-07 Sonnet 5.5 run: every
+ * natural passing reply was 6–35 words (the longest offers a full restaurant's
+ * alternatives in two sentences), while the run-on it should catch, a
+ * four-step route echo plus a new problem, was 49. 40 leaves headroom over 35;
+ * at speaking pace it is already ~15 s of audio.
+ */
+export const MAX_REPLY_WORDS = 40;
+/**
+ * A leading formulaic opener ("Buenos días.", "Sí, claro.") is not counted as
+ * one of the two sentences: people say it on top of their line. Closed list,
+ * matched against the whole first fragment (≤3 words); only one is exempt.
+ */
+const OPENERS = new Set([
+  "buenos días", "buenas tardes", "buenas noches", "hola", "vale", "sí claro", "claro",
+  "vaya", "uy", "de acuerdo", "perdona", "perdone",
+]);
 const MAX_ISSUES = 3;
 /** Consecutive words a debrief explanation may not copy from a goal's `doneWhenEn`. */
 export const CRITERION_SPAN_WORDS = 6;
@@ -45,9 +65,24 @@ function normalize(text: string): string {
   return text.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-/** Sentences split on `[.!?…]+`; a fragment with no letter or digit (a stray "¿") is not one. */
+/**
+ * Sentences split on `[.!?…]+`, except a dot between two digits ("4.30") and
+ * a hesitation ellipsis that the sentence carries on after ("Pues... a ver").
+ * A fragment with no letter or digit (a stray "¿") is not a sentence, and one
+ * leading opener from OPENERS is not counted.
+ */
 export function countSentences(text: string): number {
-  return text.split(/[.!?…]+/).filter((s) => /[\p{L}\p{N}]/u.test(s)).length;
+  const fragments = text
+    .replace(/(?:…|\.{2,})(?=\s*\p{Ll})/gu, " ")
+    .split(/(?:[!?…]|(?<!\d)\.|\.(?!\d))+/u)
+    .filter((s) => /[\p{L}\p{N}]/u.test(s));
+  const first = fragments[0]?.toLowerCase().replace(/[¡¿,]/g, " ").replace(/\s+/g, " ").trim();
+  const opener = fragments.length > 1 && first !== undefined && OPENERS.has(first);
+  return fragments.length - (opener ? 1 : 0);
+}
+
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 }
 
 export function checkInterlocutorReply(
@@ -57,9 +92,14 @@ export function checkInterlocutorReply(
   const labels: InterlocutorCheckLabel[] = [];
   const text = reply.reply;
   if (countSentences(text) > MAX_SENTENCES) labels.push("too-many-sentences");
+  if (countWords(text) > MAX_REPLY_WORDS) labels.push("too-long");
+  if ((text.match(/\?+/g) ?? []).length > 1) labels.push("multiple-questions");
   if (ENGLISH_RE.test(text)) labels.push("english");
   if (PRAISE_RE.test(text)) labels.push("praise");
   if (expect.clarification === true && !reply.clarification) labels.push("missed-clarification");
+  // A clarification flag on an intelligible turn marks the learner's previous
+  // turn as a breakdown in the debrief, so it is a failure, not just noise.
+  if (expect.clarification !== true && reply.clarification) labels.push("false-clarification");
   if (expect.goalsCompleted !== undefined) {
     const want = new Set(expect.goalsCompleted);
     const got = new Set(reply.goalsCompleted);

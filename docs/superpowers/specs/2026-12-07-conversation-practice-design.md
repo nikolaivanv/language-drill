@@ -259,6 +259,10 @@ and builds its request through `shapeToolRequest`.
 
    Model: start with **Haiku 5.5** for latency; A/B against Sonnet 5.5 on the
    naturalness eval (below) before shipping.
+   *Settled 2026-12-07:* switched to **Sonnet 5.5**. On the naturalness eval
+   it passed 13/20 against Haiku's 6/20, and Haiku read scripted (recaps, 3–4
+   sentence turns, guessing through garbled input). The trade-off is p50 3.3 s
+   against 1.4 s per turn, so the turn route's timeout went to 12 s.
 
 2. **Hint ladder** (`conversation-hint-prompts.ts`). Input: the scenario,
    the transcript so far, the unmet goals. Output: `intents[2..4]`, each with
@@ -364,7 +368,7 @@ kill switch / daily cap like the other AI buckets.
   scenario adherence, (b) whether the transcript keeps learner errors,
   (c) how responsive it feels to the author. Adopt S2S only if it wins (c)
   without losing (a) and (b).
-- Interlocutor model: Haiku 5.5 vs Sonnet 5.5 — settled by the naturalness
-  eval.
+- Interlocutor model: Haiku 5.5 vs Sonnet 5.5. Settled by the naturalness
+  eval: Sonnet 5.5 (see "Model" under the interlocutor).
 - Should looked-up words that are not `vocab_target` lemmas get their own
   review queue, or is a list enough? (v1: list only.)

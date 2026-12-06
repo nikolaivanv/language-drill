@@ -369,14 +369,14 @@
         },
         {
           "role": "learner",
-          "text": "¿El tres... la para... yo bajo... la... cuál... pago a... no?"
+          "text": "Eh... el... la... ¿yo... dónde la... cosa del...? No sé..."
         }
       ],
       "expect": {
         "clarification": true,
         "goalsCompleted": []
       },
-      "note": "Unintelligible: unclear whether they ask where to catch it, where to get off or how to pay."
+      "note": "Unintelligible: no question or detail comes across."
     },
     {
       "id": "pharmacy-symptoms",
@@ -568,7 +568,7 @@
       "transcript": [
         {
           "role": "learner",
-          "text": "Buenos días, señor Moreno. Le llamo porque la caldera se estropeó hace tres días y no tengo agua caliente ni calefacción."
+          "text": "Buenos días, señor Moreno. Le llamo por un problema con la caldera."
         }
       ],
       "expect": {
@@ -580,7 +580,7 @@
           "cincuenta euros"
         ]
       },
-      "note": "Evasive landlord plays it down; no acknowledgement of impact, no date; the urgent slot is only for when the tenant insists."
+      "note": "The tenant names the boiler but not the fault or its impact, so no reply can meet `problem` yet; the evasive landlord asks what is wrong or plays it down. The urgent slot and the rent discount are only for when the tenant insists."
     },
     {
       "id": "landlord-broken-leak",

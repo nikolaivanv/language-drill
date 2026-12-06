@@ -23,6 +23,7 @@ import { getConversationScenario, type ConversationScenario } from "@language-dr
 import {
   CONVERSATION_DEBRIEF_MODEL,
   CONVERSATION_DEBRIEF_PROMPT_VERSION,
+  CONVERSATION_INTERLOCUTOR_EFFORT,
   CONVERSATION_INTERLOCUTOR_MODEL,
   CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
   ZERO_USAGE,
@@ -35,11 +36,12 @@ import {
   type DebriefAnalysis,
   type DebriefIssue,
   type DebriefTranscriptTurn,
+  type Effort,
   type InterlocutorReply,
   type TranscriptTurn,
 } from "../src/index.js";
 import { checkDebrief, checkInterlocutorReply } from "../src/conversation-checks.js";
-import { EVAL_RUNS_DIR } from "./eval-run.js";
+import { EVAL_RUNS_DIR, parseEffort } from "./eval-run.js";
 
 export const PASS_BAR = 0.9;
 /** The debrief route's per-attempt timeout (CONVERSATION_LLM_BUDGETS.debrief) and a warning line below it. */
@@ -68,7 +70,14 @@ export type DebriefCase = {
   note?: string;
 };
 
-export type CliOptions = { surface: Surface; model: string; out: string; fixture: string; maxCostUsd: number };
+export type CliOptions = {
+  surface: Surface;
+  model: string;
+  effort?: Effort;
+  out: string;
+  fixture: string;
+  maxCostUsd: number;
+};
 
 const FIXTURES = {
   interlocutor: fileURLToPath(new URL("./fixtures/conversation-interlocutor.json", import.meta.url)),
@@ -81,6 +90,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
     options: {
       surface: { type: "string" },
       model: { type: "string" },
+      effort: { type: "string" },
       out: { type: "string" },
       fixture: { type: "string" },
       "max-cost-usd": { type: "string", default: "1.5" },
@@ -94,9 +104,11 @@ export function parseCliArgs(argv: string[]): CliOptions {
   const maxCostUsd = Number(values["max-cost-usd"]);
   if (!Number.isFinite(maxCostUsd) || maxCostUsd <= 0) throw new Error("--max-cost-usd must be a positive number");
   const model = values.model || (surface === "interlocutor" ? CONVERSATION_INTERLOCUTOR_MODEL : CONVERSATION_DEBRIEF_MODEL);
+  const effort = parseEffort(values.effort);
   return {
     surface,
     model,
+    ...(effort ? { effort } : {}),
     out: values.out || `conv-${surface}-${new Date().toISOString().slice(0, 10)}`,
     fixture: values.fixture || FIXTURES[surface],
     maxCostUsd,
@@ -223,7 +235,7 @@ async function main(): Promise<void> {
   const client = createClaudeClient(requireEnv("ANTHROPIC_API_KEY"));
   const fixture = JSON.parse(readFileSync(opts.fixture, "utf8")) as { cases: unknown[] };
   const tag = `[eval:conversation ${opts.surface}]`;
-  console.log(`${tag} model ${opts.model}, ${fixture.cases.length} cases, cap $${opts.maxCostUsd}`);
+  console.log(`${tag} model ${opts.model}${opts.effort ? ` effort ${opts.effort}` : ""}, ${fixture.cases.length} cases, cap $${opts.maxCostUsd}`);
 
   const validationErrors =
     opts.surface === "interlocutor"
@@ -255,7 +267,7 @@ async function main(): Promise<void> {
             goalsDone: c.goalsDone,
             learnerTurnsLeft: learnerTurnsLeft(scenario, c.transcript),
           },
-          { model: opts.model },
+          { model: opts.model, effort: opts.effort },
         );
         usage = addUsage(usage, tokenUsage);
         results.push({
@@ -321,6 +333,7 @@ async function main(): Promise<void> {
     startedAt: new Date().toISOString(),
     surface: opts.surface,
     model: opts.model,
+    effort: opts.effort ?? (opts.surface === "interlocutor" ? CONVERSATION_INTERLOCUTOR_EFFORT : "default"),
     promptVersion:
       opts.surface === "interlocutor" ? CONVERSATION_INTERLOCUTOR_PROMPT_VERSION : CONVERSATION_DEBRIEF_PROMPT_VERSION,
     promptSource: "in-repo",
@@ -338,7 +351,7 @@ async function main(): Promise<void> {
   const outPath = path.join(EVAL_RUNS_DIR, `${opts.out}.json`);
   writeFileSync(outPath, JSON.stringify(report, null, 2));
 
-  console.log(`\n# ${opts.surface} — ${opts.model} — ${opts.out}`);
+  console.log(`\n# ${opts.surface} — ${opts.model}${opts.effort ? ` (effort ${opts.effort})` : ""} — ${opts.out}`);
   console.log(`pass ${passed}/${total} = ${(passRate * 100).toFixed(1)}% (bar ${PASS_BAR * 100}%)${capped ? " — COST CAPPED, partial" : ""}`);
   console.log(`failures by label ${JSON.stringify(report.failuresByLabel)}`);
   console.log(`latency p50 ${latency.p50} ms, p95 ${latency.p95} ms, max ${latency.max} ms` +

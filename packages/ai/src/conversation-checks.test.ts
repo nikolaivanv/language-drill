@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkDebrief, checkInterlocutorReply, sharesWordSpan } from "./conversation-checks.js";
+import { MAX_REPLY_WORDS, checkDebrief, checkInterlocutorReply, sharesWordSpan } from "./conversation-checks.js";
 import type { DebriefAnalysis, DebriefIssue } from "./conversation-debrief.js";
 import type { InterlocutorReply } from "./conversation-interlocutor.js";
 
@@ -23,8 +23,57 @@ describe("checkInterlocutorReply", () => {
       ).not.toContain("too-many-sentences");
     });
     it("flags three sentences", () => {
-      expect(checkInterlocutorReply(reply("Buenos días. Dígame. ¿Qué necesita?"), {})).toContain(
+      expect(checkInterlocutorReply(reply("Pues mire. Dígame. ¿Qué necesita?"), {})).toContain(
         "too-many-sentences",
+      );
+    });
+    it("exempts one leading formulaic opener", () => {
+      expect(
+        checkInterlocutorReply(reply("Buenos días. Mañana hay un tren a las 8:00 y otro a las 9:30. ¿Cuál prefiere?"), {}),
+      ).not.toContain("too-many-sentences");
+      expect(checkInterlocutorReply(reply("Sí, claro. Son 4,90 €. ¿Algo más?"), {})).not.toContain(
+        "too-many-sentences",
+      );
+      expect(checkInterlocutorReply(reply("¡Uy! Perdona, es verdad. Ahora te lo cambio."), {})).not.toContain(
+        "too-many-sentences",
+      );
+    });
+    it("exempts only one opener, and only from the closed list", () => {
+      expect(checkInterlocutorReply(reply("Hola. Vale. Son 4,90. ¿Algo más?"), {})).toContain("too-many-sentences");
+      expect(checkInterlocutorReply(reply("Muy buenas. Son 4,90. ¿Algo más?"), {})).toContain("too-many-sentences");
+    });
+    it("does not split on a dot between digits", () => {
+      expect(checkInterlocutorReply(reply("Son 4.30 euros. ¿Paga con tarjeta?"), {})).not.toContain(
+        "too-many-sentences",
+      );
+    });
+    it("does not count a mid-sentence hesitation ellipsis as a sentence end", () => {
+      expect(checkInterlocutorReply(reply("Pues... a ver, sigue recto. Luego... gira a la derecha."), {})).not.toContain(
+        "too-many-sentences",
+      );
+    });
+  });
+
+  describe("too-long", () => {
+    it("passes a reply at the word cap", () => {
+      const words = Array.from({ length: MAX_REPLY_WORDS }, () => "palabra").join(" ");
+      expect(checkInterlocutorReply(reply(`${words}.`), {})).not.toContain("too-long");
+    });
+    it("flags a run-on over the word cap even in two sentences", () => {
+      const words = Array.from({ length: MAX_REPLY_WORDS + 1 }, () => "palabra").join(" ");
+      expect(checkInterlocutorReply(reply(`${words}.`), {})).toContain("too-long");
+    });
+  });
+
+  describe("multiple-questions", () => {
+    it("passes one question, even with two clauses", () => {
+      expect(
+        checkInterlocutorReply(reply("Perdone, no le sigo. ¿Qué pasa con el vecino de abajo, y qué es eso del cubo?"), {}),
+      ).not.toContain("multiple-questions");
+    });
+    it("flags two questions", () => {
+      expect(checkInterlocutorReply(reply("¿Para hoy? ¿Solo ida o ida y vuelta?"), {})).toContain(
+        "multiple-questions",
       );
     });
   });
@@ -58,6 +107,20 @@ describe("checkInterlocutorReply", () => {
       expect(checkInterlocutorReply(reply("Vale, ahora se lo traigo."), { clarification: true })).toContain(
         "missed-clarification",
       );
+    });
+  });
+
+  describe("false-clarification", () => {
+    it("passes a normal reply on an intelligible turn", () => {
+      expect(checkInterlocutorReply(reply("Vale, ahora se lo traigo."), {})).not.toContain("false-clarification");
+    });
+    it("flags a clarification on a turn that was intelligible", () => {
+      expect(checkInterlocutorReply(reply("¿Perdone?", { clarification: true }), {})).toContain(
+        "false-clarification",
+      );
+      expect(
+        checkInterlocutorReply(reply("¿Perdone?", { clarification: true }), { clarification: false }),
+      ).toContain("false-clarification");
     });
   });
 

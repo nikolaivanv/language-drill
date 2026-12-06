@@ -8,7 +8,7 @@ import {
   type InterlocutorPromptArgs,
 } from "./conversation-interlocutor-prompts.js";
 import { ZERO_USAGE, addUsage, type ClaudeUsageBreakdown } from "./cost-model.js";
-import { applyShaped, extractToolUse, shapeToolRequest } from "./model-request.js";
+import { applyShaped, extractToolUse, shapeToolRequest, type Effort } from "./model-request.js";
 import { getPromptOrFallback } from "./prompts-registry.js";
 
 /** Two short spoken sentences plus three small fields fit with room to spare. */
@@ -25,6 +25,13 @@ const MAX_TOKENS = 300;
  * 3.7 s, max 7.6 s, so the route's interlocutor timeout must cover it.
  */
 export const CONVERSATION_INTERLOCUTOR_MODEL = "claude-sonnet-5-5" as const;
+
+/**
+ * Low effort, from the same eval after the 2026-12-07 prompt fixes: 18/20 vs
+ * 17/20 at the default effort, p50 2.9 s vs 3.0 s (the latency gain is within
+ * noise; the pass rate decided it). A caller's `options.effort` overrides it.
+ */
+export const CONVERSATION_INTERLOCUTOR_EFFORT: Effort = "low";
 
 export type InterlocutorReply = {
   reply: string;
@@ -120,7 +127,7 @@ function readUsage(response: Anthropic.Message): ClaudeUsageBreakdown {
 export async function generateInterlocutorReply(
   client: Anthropic,
   args: InterlocutorPromptArgs,
-  options: { model?: string; signal?: AbortSignal } = {},
+  options: { model?: string; effort?: Effort; signal?: AbortSignal } = {},
 ): Promise<{ result: InterlocutorReply; tokenUsage: ClaudeUsageBreakdown }> {
   // Built first so an unknown variant throws before any network call.
   const userPrompt = buildInterlocutorUserPrompt(args);
@@ -133,6 +140,7 @@ export async function generateInterlocutorReply(
   const shaped = shapeToolRequest(effectiveModel, {
     tool: CONVERSATION_INTERLOCUTOR_TOOL,
     thinking: "off",
+    effort: options.effort ?? CONVERSATION_INTERLOCUTOR_EFFORT,
   });
   const request = applyShaped({
     model: effectiveModel,

@@ -88,5 +88,7 @@ describe("helpers", () => {
       model: "m", out: "o", maxCostUsd: 1.5,
     });
     expect(() => parseCliArgs(["--surface", "hints"])).toThrow(/--surface/);
+    expect(parseCliArgs(["--surface", "interlocutor", "--effort", "low"]).effort).toBe("low");
+    expect(() => parseCliArgs(["--surface", "interlocutor", "--effort", "tiny"])).toThrow(/--effort/);
   });
 });

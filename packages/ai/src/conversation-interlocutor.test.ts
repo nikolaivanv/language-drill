@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { getConversationScenario, type ConversationScenario } from "@language-drill/shared";
 
 import {
+  CONVERSATION_INTERLOCUTOR_EFFORT,
   CONVERSATION_INTERLOCUTOR_MODEL,
   CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
   CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT,
@@ -99,6 +100,14 @@ describe("conversation interlocutor system prompt", () => {
     ]) {
       expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain(phrase);
     }
+  });
+
+  it("bans unrequested extras, recaps and grade-like acknowledgements", () => {
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain("do not add information or offers the learner did not ask for");
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain("never read back everything agreed so far");
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain(
+      'Never open a reply with "Perfecto", "Muy bien" or "Estupendo"',
+    );
   });
 
   it("lets the opener state what the character came for when they started the conversation", () => {
@@ -308,6 +317,13 @@ describe("generateInterlocutorReply", () => {
     expect(create.mock.calls[0][0].model).toBe("claude-haiku-5-5");
   });
 
+  it("passes an effort override through to the request", async () => {
+    const create = vi.fn().mockResolvedValue(toolReply({ reply: "Vale.", goalsCompleted: [], clarification: false, shouldEnd: false }));
+    const client = { messages: { create } } as unknown as Anthropic;
+    await generateInterlocutorReply(client, args, { effort: "high" });
+    expect(create.mock.calls[0][0].output_config).toEqual({ effort: "high" });
+  });
+
   it("retries once on an unparseable reply, summing usage", async () => {
     const create = vi
       .fn()
@@ -339,8 +355,9 @@ describe("generateInterlocutorReply", () => {
       tool_choice: { type: "auto" },
       temperature: null,
       thinking: { type: "between_tools" },
-      output_config: null,
+      output_config: { effort: "low" },
     });
+    expect(CONVERSATION_INTERLOCUTOR_EFFORT).toBe("low");
     expect(shape.tools).toHaveLength(1);
     expect(shape.tools[0].name).toBe(CONVERSATION_INTERLOCUTOR_TOOL_NAME);
     expect(shape.tools[0].strict).toBe(true);
@@ -364,7 +381,7 @@ describe("generateInterlocutorReply", () => {
       tool_choice: { type: "tool", name: CONVERSATION_INTERLOCUTOR_TOOL_NAME },
       temperature: null,
       thinking: null,
-      output_config: null,
+      output_config: { effort: "low" },
     });
   });
 

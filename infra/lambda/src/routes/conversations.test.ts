@@ -753,6 +753,11 @@ describe('conversation LLM timeout budget', () => {
     }
   });
 
+  it('gives the Sonnet 5.5 interlocutor 12 s per attempt with no SDK retry', async () => {
+    const svc = await import('../lib/conversation-service');
+    expect(svc.CONVERSATION_LLM_BUDGETS.interlocutor).toEqual({ timeoutMs: 12_000, maxRetries: 0, attempts: 2 });
+  });
+
   it('the turn route builds its client with the interlocutor budget', async () => {
     const svc = await import('../lib/conversation-service');
     selectQueue.push([sessionRow(PHARMACY)], turnRows(1, 'interlocutor'));
