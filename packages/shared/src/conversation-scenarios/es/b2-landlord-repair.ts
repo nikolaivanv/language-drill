@@ -45,6 +45,7 @@ export const esB2LandlordRepair: ConversationScenario = {
       interlocutorFacts: [
         'La caldera tiene doce años y ya se estropeó el invierno pasado.',
         'Tu fontanero de confianza se llama Julián.',
+        'Disponibilidad: Julián no puede ir hasta el viernes de la semana que viene, entre las 9 y las 13. Si el inquilino insiste en que es urgente, Julián tiene un compañero, Rafa, que podría ir este jueves por la tarde, entre las 16 y las 19.',
         'Quieres evitar comprar una caldera nueva; la reparación costaría unos 150 €.',
         'Si el inquilino insiste con argumentos, aceptas pagar la reparación completa. Como último recurso puedes ofrecer 50 € de descuento en el alquiler por las molestias.',
       ],
@@ -60,6 +61,7 @@ export const esB2LandlordRepair: ConversationScenario = {
         'Sabes desde hace tiempo que el sifón y la tubería son viejos.',
         'Al principio sugieres que el inquilino lo arregle con cinta americana, que "es una tontería".',
         'Tu fontanero de confianza se llama Julián; la reparación costaría unos 90 €, más el mueble si hay que cambiarlo.',
+        'Disponibilidad: Julián no puede ir hasta el viernes de la semana que viene, entre las 9 y las 13. Si el inquilino insiste en que es urgente, Julián tiene un compañero, Rafa, que podría ir este jueves por la tarde, entre las 16 y las 19.',
         'Si el inquilino insiste con argumentos, aceptas pagar la tubería; el mueble del fregadero lo discutís cuando lo vea el fontanero.',
       ],
     },
@@ -74,7 +76,7 @@ export const esB2LandlordRepair: ConversationScenario = {
         'Insinúas que el inquilino la rompió tirando demasiado fuerte.',
         'Un persianero cobra unos 80 € por cambiar la cinta y revisar el mecanismo.',
         'Si el inquilino explica que la cinta estaba gastada por el uso, aceptas pagar tú.',
-        'Conoces a un persianero, pero no sabes cuándo está libre.',
+        'Disponibilidad: el persianero que conoces, Paco, no puede ir hasta el viernes de la semana que viene, entre las 9 y las 13. Si el inquilino insiste en que es urgente, Paco podría hacer un hueco este jueves por la mañana, entre las 10 y las 12.',
       ],
     },
   ],
@@ -96,5 +98,5 @@ export const esB2LandlordRepair: ConversationScenario = {
   opener: 'learner',
   maxLearnerTurns: 12,
   complicationEn:
-    "Once a repair date seems close to agreed, the landlord says his usual repair person can't come until the end of next week, and suggests the tenant find and pay someone themselves, to be taken off the rent 'later'. The tenant has to push for a faster solution or a clear agreement (how much, when it is deducted, ideally in writing).",
+    "Once the tenant asks for a date, the landlord first offers only his usual repair person's slot at the end of next week (see his facts), and suggests the tenant find and pay someone sooner themselves, to be taken off the rent 'later'. The tenant has to push for the faster slot the landlord is holding back, or for a clear agreement on the deduction (how much, when, ideally in writing).",
 };
