@@ -21,6 +21,11 @@ import {
   TOPIC_REVALIDATE_SECONDS,
   LIST_REVALIDATE_SECONDS,
 } from './public-theory';
+import { THEORY_TAXONOMY_FINGERPRINT } from '@language-drill/shared';
+
+// The list URL carries the taxonomy fingerprint as a Data Cache key (that
+// cache outlives deployments, and the list is where categories come from).
+const LIST_URL = `https://api.test/public/theory/ES?taxonomy=${THEORY_TAXONOMY_FINGERPRINT}`;
 
 const TOPIC = {
   id: 'es-a2-ser-vs-estar',
@@ -102,9 +107,10 @@ describe('fetchPublicTopic', () => {
     await fetchPublicTopic('ES', 'a2-ser-vs-estar');
     const calls = vi.mocked(fetch).mock.calls;
     const topicCall = calls.find(([url]) => url === 'https://api.test/public/theory/ES/a2-ser-vs-estar');
-    const listCall = calls.find(([url]) => url === 'https://api.test/public/theory/ES');
+    const listCall = calls.find(([url]) => url === LIST_URL);
     expect(topicCall?.[1]).toMatchObject({ next: { revalidate: TOPIC_REVALIDATE_SECONDS } });
     expect(listCall?.[1]).toMatchObject({ next: { revalidate: LIST_REVALIDATE_SECONDS } });
+    expect(listCall).toBeDefined();
     // Every miss wakes the production database; an hour kept it awake 74% of
     // the time. Guard against a quiet regression back toward that.
     expect(TOPIC_REVALIDATE_SECONDS).toBeGreaterThanOrEqual(7 * 24 * 3600);
@@ -119,7 +125,7 @@ describe('fetchPublicTopic', () => {
     };
     function routeFetch(listResponse: () => Response | Promise<Response>) {
       vi.mocked(fetch).mockImplementation(async (input) =>
-        String(input) === 'https://api.test/public/theory/ES' ? listResponse() : jsonResponse(TOPIC),
+        String(input) === LIST_URL ? listResponse() : jsonResponse(TOPIC),
       );
     }
     const topicFetched = () =>

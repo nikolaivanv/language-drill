@@ -7,6 +7,7 @@ import {
 } from '@language-drill/api-client';
 import {
   parseTheoryTopicJson,
+  THEORY_TAXONOMY_FINGERPRINT,
   type PublicLanguage,
   type TheoryTopicJson,
   type TheoryBlockJson,
@@ -88,7 +89,14 @@ async function getJson(
 export async function fetchPublicTopicList(
   lang: PublicLanguage,
 ): Promise<PublicTopicSummary[]> {
-  const body = await getJson(`/public/theory/${lang}`, 'throw', LIST_REVALIDATE_SECONDS);
+  // `taxonomy` is ignored by the API; it is here to change the Data Cache key
+  // whenever the shared category taxonomy changes (that cache outlives
+  // deployments — see `THEORY_TAXONOMY_FINGERPRINT`).
+  const body = await getJson(
+    `/public/theory/${lang}?taxonomy=${THEORY_TAXONOMY_FINGERPRINT}`,
+    'throw',
+    LIST_REVALIDATE_SECONDS,
+  );
   return PublicTopicListResponseSchema.parse(body).topics;
 }
 

@@ -16,11 +16,20 @@ import { TopicToc } from './topic-toc';
 import { PracticeRail } from './practice-rail';
 import { QuickCheck } from './quick-check';
 import { RelatedTopicsGrid } from './related-topics-grid';
+import {
+  sameSubjectTopics,
+  subjectIdFor,
+  subjectLabel,
+} from '../../../lib/public-grammar-subjects';
 
 export type PagerNeighbour = { id: string; title: string; cefr: string };
 
 /**
- * Neighbours within the same CEFR level, in the hub's own sort order.
+ * Neighbours within the current topic's SUBJECT, in the hub's own order
+ * (easiest level first, then curriculum order — `compareWithinSubject`). The
+ * pager used to walk the CEFR level; it follows the subject now that the hub
+ * and the breadcrumb are organised by subject, so "next" means the next topic
+ * in the list the reader can see on the hub.
  *
  * `current.id` must be the URL SLUG (`a2-ser-vs-estar`), matching
  * `PublicTopicSummary.id` from the hub list — NOT the full grammar-point key
@@ -30,83 +39,68 @@ export type PagerNeighbour = { id: string; title: string; cefr: string };
  */
 export function pagerNeighbours(
   topics: PublicTopicSummary[],
-  current: { id: string; cefr: string },
+  current: { id: string; category: string },
 ): { previous: PagerNeighbour | null; next: PagerNeighbour | null } {
-  const sameLevel = sameLevelTopics(topics, current.cefr);
-  const i = sameLevel.findIndex((t) => t.id === current.id);
+  const subject = sameSubjectTopics(topics, current.category);
+  const i = subject.findIndex((t) => t.id === current.id);
   if (i === -1) return { previous: null, next: null };
   const at = (n: number): PagerNeighbour | null => {
-    const t = sameLevel[n];
+    const t = subject[n];
     return t ? { id: t.id, title: t.title, cefr: t.cefr } : null;
   };
   return { previous: at(i - 1), next: at(i + 1) };
 }
 
 /**
- * Every topic at `cefr`, in the hub's own sort order (curriculum `order`, a
- * null order last, title tie-break — see `groupTopicsByLevel`).
- */
-export function sameLevelTopics(topics: PublicTopicSummary[], cefr: string): PublicTopicSummary[] {
-  return topics
-    .filter((t) => t.cefr === cefr)
-    .sort(
-      (x, y) =>
-        (x.order ?? Number.MAX_SAFE_INTEGER) - (y.order ?? Number.MAX_SAFE_INTEGER) ||
-        x.title.localeCompare(y.title),
-    );
-}
-
-/**
- * Plain links to every OTHER topic at the current level.
+ * Plain links to every OTHER topic in the current subject, plus the whole
+ * library.
  *
- * This exists for crawl paths, not navigation polish. Search Console showed
- * ~50 of 312 topic pages indexed and the rest "Discovered – currently not
- * indexed" (never fetched): Google only follows links from pages it already
- * values, and each indexed topic linked to just 2–6 others (pager + related),
- * so the indexed set barely pointed at the rest. A level list gives every
- * indexed page an edge to its whole level (~20–30 pages) and makes each topic
- * reachable from every sibling. Keep it server-rendered `<a>`s.
+ * Partly navigation — a reader on "The Imperfect Tense" wants the other verb
+ * tenses, not the other A2 topics — and partly crawl paths: Search Console
+ * showed ~50 of 312 topic pages indexed and the rest never fetched, because
+ * Google only follows links from pages it already values. Every topic links to
+ * its whole subject here, every subject is linked from the breadcrumb, and the
+ * hub links all of them. Keep it server-rendered `<a>`s.
  *
- * Renders nothing when the current topic is alone at its level.
+ * Renders nothing when the topic is alone in its subject.
  */
-export function LevelTopicList({
+export function SubjectTopicList({
   lang,
-  cefr,
+  subject,
   currentId,
   topics,
 }: {
   lang: PublicLanguage;
-  cefr: string;
+  subject: { id: string; label: string };
   currentId: string;
   topics: PublicTopicSummary[];
 }) {
-  const others = sameLevelTopics(topics, cefr).filter((t) => t.id !== currentId);
+  const others = sameSubjectTopics(topics, subject.id).filter((t) => t.id !== currentId);
   if (others.length === 0) return null;
   const languageName = LANGUAGE_LABEL[lang];
+  const heading = `More ${languageName} grammar: ${subject.label.toLowerCase()}`;
   return (
-    <nav
-      aria-label={`More ${cefr} ${languageName} grammar`}
-      className="flex flex-col gap-s-3 border-t border-rule pt-s-6"
-    >
-      <div className="flex items-baseline justify-between gap-s-3">
+    <nav aria-label={heading} className="flex flex-col gap-s-3 border-t border-rule pt-s-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-s-3">
         <h2 className="t-mono m-0 text-[11px] font-normal tracking-[1.6px] text-ink-mute uppercase">
-          More {cefr} {languageName} grammar
+          More {subject.label.toLowerCase()}
         </h2>
         <Link
-          href={`${grammarIndexHref(lang)}#${cefr.toLowerCase()}`}
-          className="t-small shrink-0 text-ink-mute underline underline-offset-2 hover:text-ink"
+          href={grammarIndexHref(lang)}
+          className="t-small shrink-0 text-ink-2 underline underline-offset-2 hover:text-ink"
         >
           All {languageName} grammar →
         </Link>
       </div>
-      <ul className="m-0 grid list-none grid-cols-1 gap-x-s-5 p-0 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="m-0 grid list-none grid-cols-1 gap-x-s-6 p-0 sm:grid-cols-2 lg:grid-cols-3">
         {others.map((t) => (
           <li key={t.id} className="border-b border-rule">
             <Link
               href={grammarTopicHref(lang, t.id)}
-              className="t-small block py-[7px] text-ink-2 no-underline hover:text-ink"
+              className="flex items-baseline justify-between gap-s-3 py-[7px] text-ink-2 no-underline hover:text-ink"
             >
-              {t.title}
+              <span className="t-small">{t.title}</span>
+              <span className="t-mono shrink-0 text-[11px] text-ink-mute">{t.cefr}</span>
             </Link>
           </li>
         ))}
@@ -116,9 +110,9 @@ export function LevelTopicList({
 }
 
 /**
- * Prev/next within the current CEFR level. Renders nothing (no `<nav>` at
- * all) when a level has only one topic — both arms absent is not a degraded
- * state, it is the honest edge case.
+ * Prev/next within the current subject, as one compact line. Renders nothing
+ * (no `<nav>` at all) when the subject has only one topic — both arms absent
+ * is not a degraded state, it is the honest edge case.
  */
 export function TopicPager({
   lang,
@@ -132,25 +126,23 @@ export function TopicPager({
   if (!previous && !next) return null;
   return (
     <nav
-      aria-label="More in this level"
-      className="flex flex-col gap-s-3 border-t border-rule pt-s-5 sm:flex-row sm:justify-between"
+      aria-label="Previous and next topic"
+      className="t-small flex flex-col gap-s-2 border-t border-rule pt-s-4 sm:flex-row sm:justify-between"
     >
       {previous && (
         <Link
           href={grammarTopicHref(lang, previous.id)}
-          className="flex flex-col gap-[2px] rounded-lg border border-rule p-s-4 no-underline"
+          className="text-ink-2 no-underline hover:text-ink hover:underline"
         >
-          <span className="t-mono text-[11px] text-ink-mute">← previous</span>
-          <span className="t-body font-medium text-ink">{previous.title}</span>
+          ← {previous.title}
         </Link>
       )}
       {next && (
         <Link
           href={grammarTopicHref(lang, next.id)}
-          className="ml-auto flex flex-col gap-[2px] rounded-lg border border-rule p-s-4 text-right no-underline"
+          className="text-ink-2 no-underline hover:text-ink hover:underline sm:ml-auto sm:text-right"
         >
-          <span className="t-mono text-[11px] text-ink-mute">next →</span>
-          <span className="t-body font-medium text-ink">{next.title}</span>
+          {next.title} →
         </Link>
       )}
     </nav>
@@ -159,23 +151,24 @@ export function TopicPager({
 
 /**
  * The topic page itself: hero, breadcrumbs, TOC, article body, practise rail,
- * related topics, prev/next pager. Everything here runs server-side with no
+ * related topics, the subject's other topics, prev/next pager. Everything here runs server-side with no
  * hooks of its own — `renderTheoryTopicJson` (inside `fetchPublicTopic`) is a
  * pure function, so the whole article is in the initial HTML a crawler sees.
  * `TopicToc` is the one client component in the tree, and only for the
  * scroll-spy highlight; its anchors are plain server-rendered `<a href="#…">`.
  *
  * The hub list is fetched alongside the topic (not after) to compute the
- * pager and the level list — nothing else on this page needs it, so there is
- * no reason to wait for it serially.
+ * subject, the subject list and the pager — nothing else on this page needs
+ * it, so there is no reason to wait for it serially.
  *
  * The two fetches intentionally carry OPPOSITE error policies. `fetchPublicTopic`
  * is the article — the page IS the content — so its throw-on-failure policy
  * (see `lib/public-theory.ts`) is left untouched: a 500 there must surface as a
- * 500, not a lie. `fetchPublicTopicList` here feeds only the prev/next pager
- * and the level list, so a list-endpoint outage must not take out all 312
- * topic pages for the sake of them — it is caught and degraded to neither,
- * the same reasoning `language-landing.tsx` applies to its points list.
+ * 500, not a lie. `fetchPublicTopicList` here feeds only the subject crumb,
+ * the subject list and the pager, so a list-endpoint outage must not take out
+ * all 312 topic pages for the sake of them — it is caught and degraded to none
+ * of the three, the same reasoning `language-landing.tsx` applies to its
+ * points list.
  */
 export async function GrammarTopic({
   lang,
@@ -189,9 +182,16 @@ export async function GrammarTopic({
     fetchPublicTopicList(lang).catch(() => null),
   ]);
 
-  const { previous, next } = topics
-    ? pagerNeighbours(topics, { id: topicId, cefr: topic.cefr })
-    : { previous: null, next: null };
+  // The topic's subject comes from the hub list (the article itself carries
+  // no category), so it shares that fetch's degrade-to-absent policy: no list,
+  // no subject crumb, no subject list, no pager — the article still renders.
+  const summary = topics?.find((t) => t.id === topicId) ?? null;
+  const subjectId = summary ? subjectIdFor(summary.category) : null;
+  const subject = subjectId ? { id: subjectId, label: subjectLabel(subjectId) } : null;
+  const { previous, next } =
+    topics && summary
+      ? pagerNeighbours(topics, { id: topicId, category: summary.category })
+      : { previous: null, next: null };
   const tocSections = topic.sections.map((s) => ({ id: s.id, title: s.title }));
   // `topic.cefr` is a plain string from content_json — narrowed via
   // `publicLevelFor` rather than asserted, so an out-of-range level omits the
@@ -202,7 +202,7 @@ export async function GrammarTopic({
     <div className="mx-auto flex max-w-[1080px] flex-col px-s-4 py-s-6">
       <PublicHeader activeLanguage={lang} languageHref={(l) => grammarIndexHref(l)} />
       <main className="flex flex-col gap-s-6 pt-s-6">
-        <TopicBreadcrumbs lang={lang} cefr={topic.cefr} title={topic.title} />
+        <TopicBreadcrumbs lang={lang} subject={subject} title={topic.title} />
 
         <div className="flex flex-col gap-s-3">
           <div className="flex items-center gap-s-3">
@@ -276,10 +276,10 @@ export async function GrammarTopic({
         </div>
 
         <RelatedTopicsGrid lang={lang} related={envelope.related} />
-        <TopicPager lang={lang} previous={previous} next={next} />
-        {topics && (
-          <LevelTopicList lang={lang} cefr={topic.cefr} currentId={topicId} topics={topics} />
+        {topics && subject && (
+          <SubjectTopicList lang={lang} subject={subject} currentId={topicId} topics={topics} />
         )}
+        <TopicPager lang={lang} previous={previous} next={next} />
       </main>
       <AppFooter />
     </div>

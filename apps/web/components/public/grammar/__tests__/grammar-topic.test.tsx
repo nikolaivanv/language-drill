@@ -6,8 +6,8 @@ import { PracticeRail } from '../practice-rail';
 import {
   TopicPager,
   GrammarTopic,
-  LevelTopicList,
-  sameLevelTopics,
+  SubjectTopicList,
+  pagerNeighbours,
   type PagerNeighbour,
 } from '../grammar-topic';
 import { TopicBreadcrumbs } from '../topic-breadcrumbs';
@@ -43,10 +43,14 @@ const TOPIC_FIXTURE = {
   metaDescription: 'Ser is essence.',
 };
 
+// `a2-ser-vs-estar` (the fixture topic) shares the `pairs` subject with two
+// others, one at an easier level; `a2-preterite` is a different subject and
+// must never appear in the subject list or the pager.
 const TOPIC_LIST = [
-  { id: 'a2-imperfect', title: 'Imperfect', cefr: 'A2', subtitle: 'x', category: 'tenses', order: 1, hasConjugationDrill: false },
+  { id: 'a2-por-para', title: 'Por vs para', cefr: 'A2', subtitle: 'x', category: 'pairs', order: 5, hasConjugationDrill: false },
   { id: 'a2-ser-vs-estar', title: 'Ser vs estar', cefr: 'A2', subtitle: 'x', category: 'pairs', order: 2, hasConjugationDrill: false },
-  { id: 'a2-dop', title: 'Direct object pronouns', cefr: 'A2', subtitle: 'x', category: 'pronouns', order: 3, hasConjugationDrill: false },
+  { id: 'a1-hay-estar', title: 'Hay vs estar', cefr: 'A1', subtitle: 'x', category: 'pairs', order: 9, hasConjugationDrill: false },
+  { id: 'a2-preterite', title: 'Preterite', cefr: 'A2', subtitle: 'x', category: 'tenses', order: 1, hasConjugationDrill: false },
 ];
 
 describe('PracticeRail', () => {
@@ -101,101 +105,137 @@ describe('PracticeRail', () => {
 });
 
 describe('TopicPager', () => {
-  const prev: PagerNeighbour = { id: 'a2-imperfect', title: 'Imperfect', cefr: 'A2' };
-  const next: PagerNeighbour = { id: 'a2-dop', title: 'Direct object pronouns', cefr: 'A2' };
+  const prev: PagerNeighbour = { id: 'a1-hay-estar', title: 'Hay vs estar', cefr: 'A1' };
+  const next: PagerNeighbour = { id: 'a2-por-para', title: 'Por vs para', cefr: 'A2' };
 
   it('links both neighbours', () => {
     render(<TopicPager lang="ES" previous={prev} next={next} />);
-    expect(screen.getByRole('link', { name: /Imperfect/ })).toHaveAttribute(
-      'href', '/spanish/grammar/a2-imperfect',
+    expect(screen.getByRole('link', { name: /Hay vs estar/ })).toHaveAttribute(
+      'href', '/spanish/grammar/a1-hay-estar',
     );
-    expect(screen.getByRole('link', { name: /Direct object pronouns/ })).toHaveAttribute(
-      'href', '/spanish/grammar/a2-dop',
+    expect(screen.getByRole('link', { name: /Por vs para/ })).toHaveAttribute(
+      'href', '/spanish/grammar/a2-por-para',
     );
   });
 
-  it('renders one arm at the edge of a level', () => {
+  it('renders one arm at the edge of a subject', () => {
     render(<TopicPager lang="ES" previous={null} next={next} />);
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
-  it('renders nothing when a level has a single topic', () => {
+  it('renders nothing when a subject has a single topic', () => {
     const { container } = render(<TopicPager lang="ES" previous={null} next={null} />);
     expect(container.querySelector('nav')).toBeNull();
   });
 });
 
+describe('pagerNeighbours', () => {
+  // Walks the SUBJECT in hub order (easiest level first), not the CEFR level.
+  it('steps through the subject in hub order, skipping other subjects', () => {
+    const { previous, next } = pagerNeighbours(TOPIC_LIST, {
+      id: 'a2-ser-vs-estar',
+      category: 'pairs',
+    });
+    expect(previous?.id).toBe('a1-hay-estar');
+    expect(next?.id).toBe('a2-por-para');
+  });
+});
+
 describe('TopicBreadcrumbs', () => {
-  it('emits a BreadcrumbList with the topic last', () => {
-    render(<TopicBreadcrumbs lang="ES" cefr="A2" title="Ser vs estar" />);
+  it('emits a BreadcrumbList with the site name first and the topic last', () => {
+    render(
+      <TopicBreadcrumbs lang="ES" subject={{ id: 'pairs', label: 'Confusable pairs' }} title="Ser vs estar" />,
+    );
     const script = document.querySelector('script[type="application/ld+json"]');
     const data = JSON.parse(script!.textContent!);
     expect(data['@type']).toBe('BreadcrumbList');
     expect(data.itemListElement).toHaveLength(3);
+    expect(data.itemListElement[0].name).toBe('LangDrill');
     expect(data.itemListElement[2].name).toBe('Ser vs estar');
     expect(data.itemListElement[1].item).toContain('/spanish/grammar');
+  });
+
+  it('links the hub and the subject section', () => {
+    render(
+      <TopicBreadcrumbs lang="ES" subject={{ id: 'pairs', label: 'Confusable pairs' }} title="Ser vs estar" />,
+    );
+    const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
+      '/spanish/grammar',
+      '/spanish/grammar#pairs',
+    ]);
+  });
+
+  it('skips the subject crumb when the subject is unknown', () => {
+    render(<TopicBreadcrumbs lang="ES" subject={null} title="Ser vs estar" />);
+    const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(nav).getAllByRole('link')).toHaveLength(1);
   });
 });
 
 describe('GrammarTopic', () => {
-  // The pager is an enhancement computed from the hub LIST fetch; the article
-  // itself comes from a separate fetch with its own (unchanged) throw policy.
-  // A list-endpoint outage must degrade to no pager, never take out the page.
+  // The subject crumb, subject list and pager all come from the hub LIST
+  // fetch; the article itself comes from a separate fetch with its own
+  // (unchanged) throw policy. A list-endpoint outage must degrade to none of
+  // the three, never take out the page.
 
-  it('renders the pager when the list fetch succeeds', async () => {
+  it('renders the subject crumb, subject list and pager when the list fetch succeeds', async () => {
     vi.mocked(fetchPublicTopic).mockResolvedValue(TOPIC_FIXTURE);
     vi.mocked(fetchPublicTopicList).mockResolvedValue(TOPIC_LIST);
 
     render(await GrammarTopic({ lang: 'ES', topicId: 'a2-ser-vs-estar' }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Ser vs estar' })).toBeInTheDocument();
-    const pager = screen.getByRole('navigation', { name: /more in this level/i });
-    expect(within(pager).getByRole('link', { name: /Imperfect/ })).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'More A2 Spanish grammar' })).toBeInTheDocument();
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumbs).getByRole('link', { name: 'Confusable pairs' })).toHaveAttribute(
+      'href', '/spanish/grammar#pairs',
+    );
+    const pager = screen.getByRole('navigation', { name: /previous and next topic/i });
+    expect(within(pager).getByRole('link', { name: /Hay vs estar/ })).toBeInTheDocument();
+    const subject = screen.getByRole('navigation', { name: /more spanish grammar: confusable pairs/i });
+    expect(within(subject).queryByRole('link', { name: /Preterite/ })).toBeNull();
   });
 
-  it('degrades to no pager (and still renders the article) when the list fetch fails', async () => {
+  it('degrades to no subject crumb, list or pager (and still renders the article) when the list fetch fails', async () => {
     vi.mocked(fetchPublicTopic).mockResolvedValue(TOPIC_FIXTURE);
     vi.mocked(fetchPublicTopicList).mockRejectedValue(new Error('POOL_UNAVAILABLE'));
 
     render(await GrammarTopic({ lang: 'ES', topicId: 'a2-ser-vs-estar' }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'Ser vs estar' })).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: /more in this level/i })).toBeNull();
-    expect(screen.queryByRole('navigation', { name: /more a2 spanish grammar/i })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: /previous and next topic/i })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: /more spanish grammar/i })).toBeNull();
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumbs).getAllByRole('link')).toHaveLength(1);
   });
 });
 
-describe('sameLevelTopics', () => {
-  it('keeps one level, in curriculum order with null orders last', () => {
-    const topics = [
-      ...TOPIC_LIST,
-      { id: 'b1-subj', title: 'Subjunctive', cefr: 'B1', subtitle: 'x', category: 'moods', order: 0, hasConjugationDrill: false },
-      { id: 'a2-aaa', title: 'Aaa unordered', cefr: 'A2', subtitle: 'x', category: 'x', order: null, hasConjugationDrill: false },
-    ];
-    expect(sameLevelTopics(topics, 'A2').map((t) => t.id)).toEqual([
-      'a2-imperfect', 'a2-ser-vs-estar', 'a2-dop', 'a2-aaa',
-    ]);
-  });
-});
-
-describe('LevelTopicList', () => {
-  // The crawl-path list: every OTHER topic at the level, as plain links, plus
-  // the hub anchored at the level.
-  it('links every other topic at the level, not the current one', () => {
-    render(<LevelTopicList lang="ES" cefr="A2" currentId="a2-ser-vs-estar" topics={TOPIC_LIST} />);
-    const nav = screen.getByRole('navigation', { name: 'More A2 Spanish grammar' });
-    const hrefs = within(nav).getAllByRole('link').map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual([
-      '/spanish/grammar#a2',
-      '/spanish/grammar/a2-imperfect',
-      '/spanish/grammar/a2-dop',
+describe('SubjectTopicList', () => {
+  it('links every other topic in the subject, in hub order, plus the whole library', () => {
+    render(
+      <SubjectTopicList
+        lang="ES"
+        subject={{ id: 'pairs', label: 'Confusable pairs' }}
+        currentId="a2-ser-vs-estar"
+        topics={TOPIC_LIST}
+      />,
+    );
+    const nav = screen.getByRole('navigation', { name: 'More Spanish grammar: confusable pairs' });
+    expect(within(nav).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
+      '/spanish/grammar',
+      '/spanish/grammar/a1-hay-estar',
+      '/spanish/grammar/a2-por-para',
     ]);
   });
 
-  it('renders nothing when the topic is alone at its level', () => {
+  it('renders nothing when the topic is alone in its subject', () => {
     const { container } = render(
-      <LevelTopicList lang="ES" cefr="A2" currentId="a2-imperfect" topics={TOPIC_LIST.slice(0, 1)} />,
+      <SubjectTopicList
+        lang="ES"
+        subject={{ id: 'tenses', label: 'Verb tenses' }}
+        currentId="a2-preterite"
+        topics={TOPIC_LIST}
+      />,
     );
     expect(container.querySelector('nav')).toBeNull();
   });

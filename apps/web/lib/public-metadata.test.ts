@@ -6,7 +6,7 @@ describe('publicPageMetadata', () => {
     const meta = publicPageMetadata({ title: 'Ser vs estar in Spanish (A1)', description: 'D.', path: '/spanish/grammar/a1-ser' });
     expect(meta.title).toBe('Ser vs estar in Spanish (A1)');
     expect(meta.alternates).toEqual({ canonical: '/spanish/grammar/a1-ser' });
-    expect(meta.openGraph).toMatchObject({ url: '/spanish/grammar/a1-ser', title: 'Ser vs estar in Spanish (A1)', description: 'D.', siteName: 'drill' });
+    expect(meta.openGraph).toMatchObject({ url: '/spanish/grammar/a1-ser', title: 'Ser vs estar in Spanish (A1)', description: 'D.', siteName: 'LangDrill' });
     expect(meta.twitter).toMatchObject({ card: 'summary_large_image', title: 'Ser vs estar in Spanish (A1)' });
   });
 
