@@ -94,9 +94,20 @@ describe("conversation interlocutor system prompt", () => {
       "never teach",
       "never switch to English",
       "ask for clarification",
+      "neutral, everyday tone",
+      "no exclamation-heavy friendliness",
     ]) {
       expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain(phrase);
     }
+  });
+
+  it("lets the opener state what the character came for when they started the conversation", () => {
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain(
+      "Reveal none of your facts unless your character would naturally state it as their opening",
+    );
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).not.toContain("Reveal none of your facts, and");
+    // When the learner holds the information (role reversal), the character asks its own questions.
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain("when you are the one who needs something");
   });
 
   it("names the tool and stays generic (no scenario specifics)", () => {
@@ -177,6 +188,24 @@ describe("buildInterlocutorUserPrompt", () => {
     });
     expect(text).toMatch(/opening line/i);
     expect(text).not.toContain("Learner:");
+  });
+
+  it("builds the role-reversal opener (B2 give-directions): the tourist's facts are present", () => {
+    const giveDirections = scenario("es-b2-give-directions");
+    const variant = giveDirections.variants.find((v) => v.id === "cathedral")!;
+    const text = buildInterlocutorUserPrompt({
+      scenario: giveDirections,
+      variantId: "cathedral",
+      transcript: [],
+      goalsDone: [],
+      learnerTurnsLeft: giveDirections.maxLearnerTurns,
+    });
+    expect(text).toMatch(/opening line/i);
+    expect(text).toContain(variant.interlocutorFacts[0]);
+    expect(text).toContain(giveDirections.interlocutor.name);
+    expect(text).not.toContain("Learner:");
+    // The complication (stairs) is withheld at the opener.
+    expect(text).not.toContain(giveDirections.complicationEn!);
   });
 
   it("asks for a closing line when the learner has no turns left", () => {
