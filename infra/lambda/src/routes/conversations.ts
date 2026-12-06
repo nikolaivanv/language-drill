@@ -1,37 +1,29 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { z } from 'zod';
-import { and, asc, count, desc, eq, gte } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import {
   Language,
   getConversationScenario,
   pickVariant,
   scenariosFor,
-  type ConversationScenario,
+  type HintLadder,
 } from '@language-drill/shared';
-import type { CefrLevel } from '@language-drill/shared';
 import {
   conversationSessions,
   conversationTurns,
   usageEvents,
   type ConversationGoalsState,
-  type ConversationSession,
   type NewConversationTurn,
 } from '@language-drill/db';
-import {
-  CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
-  createObservedClaudeClient,
-  generateInterlocutorReply,
-  withLlmTrace,
-  type InterlocutorReply,
-  type TranscriptTurn,
-} from '@language-drill/ai';
+import type { DebriefAnalysis, InterlocutorReply } from '@language-drill/ai';
 import { db } from '../db';
 import { authMiddleware } from '../middleware/auth';
 import type { Bindings, Variables } from '../middleware/auth';
 import { limitFor } from '../usage/limits';
 import { getEffectivePlan, isAdmin } from '../usage/plan';
 import { checkGlobalCapacity } from '../usage/global-capacity';
+import { resolvePhraseAudio } from '../lib/phrase-audio-service';
 import {
   countLearnerTurns,
   doneGoalIds,
@@ -41,24 +33,37 @@ import {
   toSessionView,
   toTurnView,
 } from '../lib/conversation-view';
+import { assembleDebrief } from '../lib/conversation-debrief-assembly';
+import {
+  SessionClosedError,
+  callDebrief,
+  callHints,
+  callInterlocutor,
+  clampHint,
+  conversationAudioDeps,
+  debriefTranscript,
+  isKnownPointKeyFor,
+  isUniqueViolation,
+  loadOwnedSession,
+  loadTurns,
+  nextTurnIdx,
+  usedToday,
+} from '../lib/conversation-service';
 
 // ---------------------------------------------------------------------------
 // Goal-driven conversation practice. See
 // docs/superpowers/specs/2026-12-07-conversation-practice-design.md.
+// Claude calls, their timeout budgets and other non-route helpers live in
+// lib/conversation-service.ts; this file is routing + HTTP mapping.
 //
-// Metering: one `conversation` event per started session (POST /conversations);
-// turns are not metered, `maxLearnerTurns` bounds a session's cost. The global
-// brake (`checkGlobalCapacity`) runs on start and on every turn.
+// Metering:
+// - one `conversation` event per started session (POST /conversations); turns
+//   and the debrief are not metered, `maxLearnerTurns` bounds a session's cost.
+// - one `writing_helper` event per learner turn that asks for hints.
+// - one `phrase_tts` event per audio cache miss.
+// The global brake (`checkGlobalCapacity`) runs before every Claude call on
+// start, turn, hints and end; not on audio (Polly has its own bucket).
 // ---------------------------------------------------------------------------
-
-/**
- * The learner waits on every interlocutor call, and the route sits behind API
- * Gateway's 30 s cap. `generateInterlocutorReply` makes up to two calls (one
- * retry on an unusable reply), each with up to MAX_RETRIES SDK retries, so the
- * worst case is 2 × (1 + 1) × 7 s = 28 s. A normal Haiku reply takes ~1–2 s.
- */
-const INTERLOCUTOR_REQUEST_TIMEOUT_MS = 7_000;
-const INTERLOCUTOR_MAX_RETRIES = 1;
 
 export const TURN_TEXT_MAX_CHARS = 500;
 
@@ -68,13 +73,18 @@ const StartBodySchema = z.object({ scenarioKey: z.string().min(1) });
 
 const TurnBodySchema = z.object({
   text: z.string().trim().min(1).max(TURN_TEXT_MAX_CHARS),
+  // The learner turn idx the client expects to write; a mismatch means a
+  // retried or duplicate send, answered 409 TURN_CONFLICT before any Claude call.
+  expectedIdx: z.number().int().nonnegative().optional(),
+  // Validated leniently here and clamped by clampHint: a bad hint report never
+  // costs the learner their turn.
   hint: z
-    .object({
-      level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
-      intentIndex: z.number().int().nonnegative().nullable(),
-    })
-    .optional(),
+    .object({ level: z.number(), intentIndex: z.number().nullable().optional() })
+    .optional()
+    .catch(undefined),
 });
+
+const AudioBodySchema = z.object({ ref: z.string().max(32) });
 
 type AppContext = Context<{ Bindings: Bindings; Variables: Variables }>;
 
@@ -83,79 +93,15 @@ const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 app.use('/conversations', authMiddleware);
 app.use('/conversations/*', authMiddleware);
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function requestIdOf(c: AppContext): string {
-  return (
-    (c.env?.event as { requestContext?: { requestId?: string } } | undefined)?.requestContext
-      ?.requestId ?? 'local'
-  );
-}
-
-function isUniqueViolation(err: unknown): boolean {
-  let current: unknown = err;
-  for (let depth = 0; depth < 8; depth++) {
-    if (current instanceof Error && 'code' in current && (current as { code: unknown }).code === '23505') return true;
-    if (current instanceof Error && current.cause !== undefined) {
-      current = current.cause;
-      continue;
-    }
-    return false;
-  }
-  return false;
-}
-
-async function callInterlocutor(
-  c: AppContext,
-  apiKey: string,
-  scenario: ConversationScenario,
-  args: { variantId: string; transcript: TranscriptTurn[]; goalsDone: string[]; learnerTurnsLeft: number },
-): Promise<InterlocutorReply> {
-  const client = createObservedClaudeClient(apiKey, {
-    timeout: INTERLOCUTOR_REQUEST_TIMEOUT_MS,
-    maxRetries: INTERLOCUTOR_MAX_RETRIES,
-  });
-  const { result } = await withLlmTrace(
-    {
-      env: (process.env.LANGFUSE_ENV ?? 'dev') as 'prod' | 'dev',
-      requestId: requestIdOf(c),
-      userId: c.get('userId'),
-      language: scenario.language,
-      cefrLevel: scenario.cefr as CefrLevel,
-      exerciseType: null,
-      feature: 'conversation-interlocutor',
-      promptVersion: CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
-    },
-    () => generateInterlocutorReply(client, { scenario, ...args }),
-  );
-  return result;
-}
-
-/** The caller's session, or null for a non-uuid, unknown or foreign id. */
-async function loadOwnedSession(userId: string, id: string): Promise<ConversationSession | null> {
-  if (!z.string().uuid().safeParse(id).success) return null;
-  const rows = await db
-    .select()
-    .from(conversationSessions)
-    .where(and(eq(conversationSessions.id, id), eq(conversationSessions.userId, userId)))
-    .limit(1);
-  return rows[0] ?? null;
-}
-
-async function loadTurns(sessionId: string) {
-  return db
-    .select()
-    .from(conversationTurns)
-    .where(eq(conversationTurns.sessionId, sessionId))
-    .orderBy(asc(conversationTurns.idx));
-}
-
 const sessionNotFound = (c: AppContext) =>
   c.json({ error: 'Conversation not found', code: 'SESSION_NOT_FOUND' }, 404);
 const scenarioNotFound = (c: AppContext) =>
   c.json({ error: 'Scenario not found', code: 'SCENARIO_NOT_FOUND' }, 404);
+const sessionClosed = (c: AppContext) =>
+  c.json({ error: 'Conversation is closed', code: 'SESSION_CLOSED' }, 409);
+const turnConflict = (c: AppContext) =>
+  c.json({ error: 'Another turn was sent at the same time', code: 'TURN_CONFLICT' }, 409);
+const turnLimit = (c: AppContext) => c.json({ error: 'No learner turns left', code: 'TURN_LIMIT' }, 409);
 const aiUnavailable = (c: AppContext) =>
   c.json({ error: 'Conversation temporarily unavailable', code: 'AI_UNAVAILABLE' }, 502);
 const globalCapacity = (c: AppContext) =>
@@ -190,6 +136,7 @@ app.get('/conversations/scenarios', async (c) => {
         eq(conversationSessions.userId, userId),
         eq(conversationSessions.language, parsed.data.language),
         eq(conversationSessions.status, 'completed'),
+        isNotNull(conversationSessions.endedAt),
       ),
     )
     .orderBy(conversationSessions.scenarioKey, desc(conversationSessions.endedAt));
@@ -239,18 +186,7 @@ app.post('/conversations', async (c) => {
 
   // Check-then-insert daily cap: the same accepted boundary-overshoot race as
   // the other metered routes; the cap is a cost guardrail, not billing.
-  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [{ count: todayCount }] = await db
-    .select({ count: count() })
-    .from(usageEvents)
-    .where(
-      and(
-        eq(usageEvents.userId, userId),
-        eq(usageEvents.eventType, 'conversation'),
-        gte(usageEvents.createdAt, oneDayAgo),
-      ),
-    );
-  if (Number(todayCount) >= limitFor('conversation', plan)) {
+  if ((await usedToday(userId, 'conversation')) >= limitFor('conversation', plan)) {
     return c.json({ error: 'Daily conversation limit exceeded', code: 'RATE_LIMIT_EXCEEDED' }, 429);
   }
 
@@ -341,9 +277,7 @@ app.post('/conversations/:id/turns', async (c) => {
   const userId = c.get('userId');
   const session = await loadOwnedSession(userId, c.req.param('id'));
   if (!session) return sessionNotFound(c);
-  if (session.status !== 'active') {
-    return c.json({ error: 'Conversation is closed', code: 'SESSION_CLOSED' }, 409);
-  }
+  if (session.status !== 'active') return sessionClosed(c);
   const scenario = getConversationScenario(session.scenarioKey);
   if (!scenario) return scenarioNotFound(c);
 
@@ -358,13 +292,13 @@ app.post('/conversations/:id/turns', async (c) => {
       400,
     );
   }
-  const { text, hint } = body.data;
+  const { text, hint, expectedIdx } = body.data;
 
   const turns = await loadTurns(session.id);
+  const learnerIdx = nextTurnIdx(turns);
+  if (expectedIdx !== undefined && expectedIdx !== learnerIdx) return turnConflict(c);
   const learnerTurns = countLearnerTurns(turns);
-  if (learnerTurns >= scenario.maxLearnerTurns) {
-    return c.json({ error: 'No learner turns left', code: 'TURN_LIMIT' }, 409);
-  }
+  if (learnerTurns >= scenario.maxLearnerTurns) return turnLimit(c);
 
   const plan = await getEffectivePlan(userId);
   const capacity = await checkGlobalCapacity({ plan, admin: isAdmin(userId) });
@@ -373,7 +307,6 @@ app.post('/conversations/:id/turns', async (c) => {
   const apiKey = process.env.ANTHROPIC_API_KEY ?? '';
   if (!apiKey) return aiUnavailable(c);
 
-  const learnerIdx = turns.reduce((max, t) => Math.max(max, t.idx), -1) + 1;
   const replyIdx = learnerIdx + 1;
   const learnerTurnsLeft = scenario.maxLearnerTurns - (learnerTurns + 1);
   const goalsBefore = normalizeGoalsState(session.goalsState, scenario);
@@ -398,10 +331,7 @@ app.post('/conversations/:id/turns', async (c) => {
   // turn with the highest level the client reports revealing. A stale ladder
   // (another turn's) or no report means no hint was used on this turn.
   const pending = session.pendingHints;
-  const learnerHints =
-    hint && pending && pending.turnIdx === learnerIdx
-      ? { ladder: pending.ladder, level: hint.level, intentIndex: hint.intentIndex }
-      : null;
+  const learnerHints = pending && pending.turnIdx === learnerIdx ? clampHint(hint, pending.ladder) : null;
   const hintsUsed = session.hintsUsed + (learnerHints ? 1 : 0);
   const goalsState: ConversationGoalsState = mergeGoalsCompleted(goalsBefore, reply.goalsCompleted, replyIdx);
 
@@ -418,15 +348,18 @@ app.post('/conversations/:id/turns', async (c) => {
   try {
     await db.transaction(async (tx) => {
       await tx.insert(conversationTurns).values(rows);
-      await tx
+      // Conditional on `active`: an /end that committed while Claude was
+      // replying closes the session, and this turn must not land after it.
+      const updated = await tx
         .update(conversationSessions)
         .set({ goalsState, hintsUsed, pendingHints: null })
-        .where(eq(conversationSessions.id, session.id));
+        .where(and(eq(conversationSessions.id, session.id), eq(conversationSessions.status, 'active')))
+        .returning({ id: conversationSessions.id });
+      if (updated.length === 0) throw new SessionClosedError();
     });
   } catch (err) {
-    if (isUniqueViolation(err)) {
-      return c.json({ error: 'Another turn was sent at the same time', code: 'TURN_CONFLICT' }, 409);
-    }
+    if (err instanceof SessionClosedError) return sessionClosed(c);
+    if (isUniqueViolation(err)) return turnConflict(c);
     throw err;
   }
 
@@ -437,6 +370,175 @@ app.post('/conversations/:id/turns', async (c) => {
     shouldEnd: reply.shouldEnd || learnerTurnsLeft <= 0,
     learnerTurnsLeft,
   });
+});
+
+// ---------------------------------------------------------------------------
+// POST /conversations/:id/hints — the 4-level ladder for the next learner turn
+// ---------------------------------------------------------------------------
+
+app.post('/conversations/:id/hints', async (c) => {
+  const userId = c.get('userId');
+  const session = await loadOwnedSession(userId, c.req.param('id'));
+  if (!session) return sessionNotFound(c);
+  if (session.status !== 'active') return sessionClosed(c);
+  const scenario = getConversationScenario(session.scenarioKey);
+  if (!scenario) return scenarioNotFound(c);
+
+  const turns = await loadTurns(session.id);
+  if (countLearnerTurns(turns) >= scenario.maxLearnerTurns) return turnLimit(c);
+  const turnIdx = nextTurnIdx(turns);
+
+  // Idempotent per turn: the ladder already generated for this turn comes
+  // back with no Claude call and no metering.
+  if (session.pendingHints?.turnIdx === turnIdx) {
+    return c.json({ turnIdx, intents: session.pendingHints.ladder.intents });
+  }
+
+  const plan = await getEffectivePlan(userId);
+  const capacity = await checkGlobalCapacity({ plan, admin: isAdmin(userId) });
+  if (capacity !== 'ok') return globalCapacity(c);
+  if ((await usedToday(userId, 'writing_helper')) >= limitFor('writing_helper', plan)) {
+    return c.json({ error: 'Daily hint limit exceeded', code: 'RATE_LIMIT_EXCEEDED' }, 429);
+  }
+
+  const apiKey = process.env.ANTHROPIC_API_KEY ?? '';
+  if (!apiKey) return aiUnavailable(c);
+
+  let ladder: HintLadder;
+  try {
+    ladder = await callHints(c, apiKey, scenario, {
+      variantId: session.variantId,
+      transcript: turns.map(toTurnView),
+      goalsDone: doneGoalIds(normalizeGoalsState(session.goalsState, scenario)),
+    });
+  } catch (err) {
+    console.error('[POST /conversations/:id/hints] hint ladder failed:', err);
+    return aiUnavailable(c);
+  }
+
+  // Store + meter only if no other request stored this turn's ladder first
+  // (the row lock serializes concurrent presses): at most one event per turn.
+  const stored = await db.transaction(async (tx) => {
+    const updated = await tx
+      .update(conversationSessions)
+      .set({ pendingHints: { turnIdx, ladder } })
+      .where(
+        and(
+          eq(conversationSessions.id, session.id),
+          eq(conversationSessions.status, 'active'),
+          sql`(${conversationSessions.pendingHints} is null or (${conversationSessions.pendingHints}->>'turnIdx')::int <> ${turnIdx})`,
+        ),
+      )
+      .returning({ id: conversationSessions.id });
+    if (updated.length === 0) return false;
+    await tx.insert(usageEvents).values({
+      userId,
+      eventType: 'writing_helper',
+      metadata: { kind: 'conversation-hints', sessionId: session.id, turnIdx },
+    });
+    return true;
+  });
+  if (stored) return c.json({ turnIdx, intents: ladder.intents });
+
+  const current = await loadOwnedSession(userId, session.id);
+  if (current?.status === 'active' && current.pendingHints?.turnIdx === turnIdx) {
+    return c.json({ turnIdx, intents: current.pendingHints.ladder.intents });
+  }
+  return sessionClosed(c);
+});
+
+// ---------------------------------------------------------------------------
+// POST /conversations/:id/end — close the session and run the debrief
+// ---------------------------------------------------------------------------
+
+app.post('/conversations/:id/end', async (c) => {
+  const userId = c.get('userId');
+  const session = await loadOwnedSession(userId, c.req.param('id'));
+  if (!session) return sessionNotFound(c);
+  // Idempotent: an ended session returns what was stored, no Claude call.
+  if (session.status !== 'active') {
+    return c.json({ debrief: session.debrief ?? null, status: session.status });
+  }
+  const scenario = getConversationScenario(session.scenarioKey);
+  if (!scenario) return scenarioNotFound(c);
+
+  /** Whatever a concurrent /end stored when this one lost the race. */
+  const storedState = async () => {
+    const current = await loadOwnedSession(userId, session.id);
+    return c.json({ debrief: current?.debrief ?? null, status: current?.status ?? session.status });
+  };
+  const closeWhere = and(eq(conversationSessions.id, session.id), eq(conversationSessions.status, 'active'));
+
+  const turns = await loadTurns(session.id);
+  if (countLearnerTurns(turns) === 0) {
+    const updated = await db
+      .update(conversationSessions)
+      .set({ status: 'abandoned', endedAt: new Date(), pendingHints: null })
+      .where(closeWhere)
+      .returning({ id: conversationSessions.id });
+    if (updated.length === 0) return storedState();
+    return c.json({ debrief: null, status: 'abandoned' });
+  }
+
+  const plan = await getEffectivePlan(userId);
+  const capacity = await checkGlobalCapacity({ plan, admin: isAdmin(userId) });
+  if (capacity !== 'ok') return globalCapacity(c);
+
+  const apiKey = process.env.ANTHROPIC_API_KEY ?? '';
+  if (!apiKey) return aiUnavailable(c);
+
+  // On failure the session stays active, so the client can retry /end.
+  let analysis: DebriefAnalysis;
+  try {
+    analysis = await callDebrief(c, apiKey, scenario, debriefTranscript(turns));
+  } catch (err) {
+    console.error('[POST /conversations/:id/end] debrief failed:', err);
+    return aiUnavailable(c);
+  }
+
+  const debrief = assembleDebrief(session, turns, scenario, analysis, isKnownPointKeyFor(scenario));
+  const updated = await db
+    .update(conversationSessions)
+    .set({ status: 'completed', endedAt: new Date(), debrief, pendingHints: null })
+    .where(closeWhere)
+    .returning({ id: conversationSessions.id });
+  if (updated.length === 0) return storedState();
+  return c.json({ debrief, status: 'completed' });
+});
+
+// ---------------------------------------------------------------------------
+// POST /conversations/:id/audio { ref } — Polly audio for a stored line
+//
+// The text is resolved from the stored session, turns or scenario by `ref`
+// (see resolveAudioRef); the body never supplies text, so this cannot voice
+// arbitrary strings. Wiring and response shape mirror
+// POST /exercises/:id/submissions/:submissionId/audio. Not behind
+// checkGlobalCapacity: Polly cost is metered by its own `phrase_tts` bucket.
+// ---------------------------------------------------------------------------
+
+app.post('/conversations/:id/audio', async (c) => {
+  const userId = c.get('userId');
+  const notAvailable = () => {
+    c.header('Cache-Control', 'no-store');
+    return c.json({ error: 'No audio for this item', code: 'AUDIO_NOT_AVAILABLE' }, 404);
+  };
+
+  const body = AudioBodySchema.safeParse(await c.req.json().catch(() => null));
+  if (!body.success) return notAvailable();
+  const { ref } = body.data;
+  const sessionId = c.req.param('id');
+
+  const deps = conversationAudioDeps(userId, sessionId, ref, await getEffectivePlan(userId));
+
+  const result = await resolvePhraseAudio(`${sessionId}:${ref}`, userId, deps);
+  switch (result.kind) {
+    case 'not_found':
+      return notAvailable();
+    case 'rate_limited':
+      return c.json({ error: 'Daily audio limit reached', code: 'RATE_LIMIT_EXCEEDED' }, 429);
+    case 'ok':
+      return c.json({ audioUrl: result.audioUrl, durationSec: result.durationSec }, 200);
+  }
 });
 
 export default app;
