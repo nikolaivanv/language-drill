@@ -1,0 +1,154 @@
+import type Anthropic from "@anthropic-ai/sdk";
+
+import {
+  CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
+  CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT,
+  CONVERSATION_INTERLOCUTOR_TOOL_NAME,
+  buildInterlocutorUserPrompt,
+  type InterlocutorPromptArgs,
+} from "./conversation-interlocutor-prompts.js";
+import { ZERO_USAGE, addUsage, type ClaudeUsageBreakdown } from "./cost-model.js";
+import { applyShaped, extractToolUse, shapeToolRequest } from "./model-request.js";
+import { getPromptOrFallback } from "./prompts-registry.js";
+
+/** Two short spoken sentences plus three small fields fit with room to spare. */
+const MAX_TOKENS = 300;
+
+/**
+ * Haiku 5.5 for latency: the learner waits on this call every turn. The spec
+ * asks for an A/B against Sonnet 5.5 on the naturalness eval before shipping;
+ * `options.model` is the hook for that.
+ */
+export const CONVERSATION_INTERLOCUTOR_MODEL = "claude-haiku-5-5" as const;
+
+export type InterlocutorReply = {
+  reply: string;
+  goalsCompleted: string[];
+  clarification: boolean;
+  shouldEnd: boolean;
+};
+
+// Not sent in strict mode: Haiku 5.5's proven request path (FAST_GENERATION_MODEL)
+// is forced tool choice without strict, and the one array here is a flat list of
+// short ids. The parser tolerates a JSON-encoded array instead.
+export const CONVERSATION_INTERLOCUTOR_TOOL: Anthropic.Tool = {
+  name: CONVERSATION_INTERLOCUTOR_TOOL_NAME,
+  description: "Submit your character's next spoken line and what happened in this turn.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      reply: {
+        type: "string",
+        description: "Your character's next spoken line, at most 2 sentences, in the conversation's language.",
+      },
+      goalsCompleted: {
+        type: "array",
+        items: { type: "string" },
+        description: "Ids of learner goals newly completed in this turn (empty if none).",
+      },
+      clarification: {
+        type: "boolean",
+        description: "True when the reply is mainly a request to repeat or clarify the learner's turn.",
+      },
+      shouldEnd: {
+        type: "boolean",
+        description: "True when the reply closes the conversation.",
+      },
+    },
+    required: ["reply", "goalsCompleted", "clarification", "shouldEnd"],
+  },
+};
+
+function goalList(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string") {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+/**
+ * Throws only when there is no usable line to say. Goal ids outside the
+ * scenario are dropped (and deduped) so a hallucinated id can never tick a
+ * goal; missing booleans read as false.
+ */
+export function parseInterlocutorReply(input: unknown, goalIds: string[]): InterlocutorReply {
+  if (typeof input !== "object" || input === null) {
+    throw new Error("interlocutor reply is not an object");
+  }
+  const r = input as Record<string, unknown>;
+  const reply = typeof r.reply === "string" ? r.reply.trim() : "";
+  if (reply === "") throw new Error("interlocutor reply is empty");
+  const known = new Set(goalIds);
+  const goalsCompleted: string[] = [];
+  for (const g of goalList(r.goalsCompleted)) {
+    if (typeof g === "string" && known.has(g) && !goalsCompleted.includes(g)) goalsCompleted.push(g);
+  }
+  return {
+    reply,
+    goalsCompleted,
+    clarification: r.clarification === true,
+    shouldEnd: r.shouldEnd === true,
+  };
+}
+
+function readUsage(response: Anthropic.Message): ClaudeUsageBreakdown {
+  const u = response.usage;
+  return {
+    inputTokens: u.input_tokens ?? 0,
+    cacheCreationInputTokens: u.cache_creation_input_tokens ?? 0,
+    cacheReadInputTokens: u.cache_read_input_tokens ?? 0,
+    outputTokens: u.output_tokens ?? 0,
+  };
+}
+
+/**
+ * The interlocutor's next line. With an empty transcript it produces the
+ * opening line. The hidden facts and goal criteria go to the model only;
+ * callers get back nothing but the parsed reply.
+ */
+export async function generateInterlocutorReply(
+  client: Anthropic,
+  args: InterlocutorPromptArgs,
+  options: { model?: string; signal?: AbortSignal } = {},
+): Promise<{ result: InterlocutorReply; tokenUsage: ClaudeUsageBreakdown }> {
+  // Built first so an unknown variant throws before any network call.
+  const userPrompt = buildInterlocutorUserPrompt(args);
+  const resolved = await getPromptOrFallback(
+    "conversation-interlocutor-system-prompt",
+    CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT,
+    CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
+  );
+  const effectiveModel = options.model ?? CONVERSATION_INTERLOCUTOR_MODEL;
+  const shaped = shapeToolRequest(effectiveModel, {
+    tool: CONVERSATION_INTERLOCUTOR_TOOL,
+    thinking: "off",
+  });
+  const request = applyShaped({
+    model: effectiveModel,
+    max_tokens: MAX_TOKENS,
+    system: [
+      { type: "text" as const, text: resolved.text, cache_control: { type: "ephemeral" as const } },
+    ],
+    messages: [{ role: "user" as const, content: userPrompt }],
+  }, shaped);
+  const goalIds = args.scenario.goals.map((g) => g.id);
+  // One retry on an unusable reply (empty line, missing tool call); a second
+  // failure throws so the route can answer with a retryable error.
+  let tokenUsage: ClaudeUsageBreakdown = ZERO_USAGE;
+  for (let attempt = 0; ; attempt++) {
+    const response = await client.messages.create(request, { signal: options.signal });
+    tokenUsage = addUsage(tokenUsage, readUsage(response));
+    try {
+      const toolInput = extractToolUse(response, CONVERSATION_INTERLOCUTOR_TOOL_NAME, { label: "Interlocutor" });
+      return { result: parseInterlocutorReply(toolInput, goalIds), tokenUsage };
+    } catch (e) {
+      if (attempt >= 1) throw e;
+    }
+  }
+}

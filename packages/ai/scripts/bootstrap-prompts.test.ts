@@ -26,6 +26,10 @@ import {
   type LangfusePromptClient,
   type PromptManifestEntry,
 } from "./bootstrap-prompts";
+import {
+  CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
+  CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT,
+} from "../src/index.js";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -115,10 +119,10 @@ function baseOpts(
 // ---------------------------------------------------------------------------
 
 describe("PROMPTS manifest", () => {
-  it("contains exactly twenty entries — one per registered Langfuse prompt", () => {
+  it("contains exactly twenty-one entries — one per registered Langfuse prompt", () => {
     // Bumps here are intentional: adding/removing a prompt should be a
     // PR-level conversation, not silently slip past the test gate.
-    expect(PROMPTS).toHaveLength(20);
+    expect(PROMPTS).toHaveLength(21);
   });
 
   it("registers every surface listed in design Component 4", () => {
@@ -145,6 +149,7 @@ describe("PROMPTS manifest", () => {
         "dictation-validate",
         "vocab-target-generate",
         "word-hint",
+        "conversation-interlocutor",
       ]),
     );
   });
@@ -153,6 +158,13 @@ describe("PROMPTS manifest", () => {
     const entry = PROMPTS.find((p) => p.name === "free-writing-dedup-system-prompt");
     expect(entry?.surface).toBe("free-writing-dedup");
     expect(entry?.version).toMatch(/^free-writing-dedup@/);
+  });
+
+  it("manifest has conversation-interlocutor-system-prompt with the version constant", () => {
+    const entry = PROMPTS.find((p) => p.name === "conversation-interlocutor-system-prompt");
+    expect(entry?.surface).toBe("conversation-interlocutor");
+    expect(entry?.version).toBe(CONVERSATION_INTERLOCUTOR_PROMPT_VERSION);
+    expect(entry?.text).toBe(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT);
   });
 
   it("includes the vocab-target generation prompt", () => {

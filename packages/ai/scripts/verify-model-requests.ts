@@ -14,6 +14,7 @@ import { ExerciseType } from "@language-drill/shared";
 
 import {
   FREE_WRITING_DEDUP_TOOL,
+  CONVERSATION_INTERLOCUTOR_TOOL,
   GENERATION_TOOL_BY_TYPE,
   QA_CRAFTER_TOOL,
   THEORY_GENERATION_TOOL,
@@ -70,6 +71,8 @@ export const VERIFY_SURFACES: readonly VerifySurface[] = [
   { surface: "theory-generation", tool: THEORY_GENERATION_TOOL },
   { surface: "theory-validation", tool: THEORY_VALIDATION_TOOL },
   { surface: "qa-crafter", tool: QA_CRAFTER_TOOL },
+  // Haiku 5.5 in production; listed so the planned Sonnet 5.5 A/B is pre-verified.
+  { surface: "conversation-interlocutor", tool: CONVERSATION_INTERLOCUTOR_TOOL },
 ];
 
 async function mainSurfaces(): Promise<void> {

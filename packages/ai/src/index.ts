@@ -584,3 +584,20 @@ export {
   parseFreeWritingDedupVerdict,
   type FreeWritingDedupVerdict,
 } from "./free-writing-dedup.js";
+
+export {
+  COMPLICATION_MIN_LEARNER_TURNS,
+  CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
+  CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT,
+  CONVERSATION_INTERLOCUTOR_TOOL_NAME,
+  buildInterlocutorUserPrompt,
+  type InterlocutorPromptArgs,
+  type TranscriptTurn,
+} from "./conversation-interlocutor-prompts.js";
+export {
+  CONVERSATION_INTERLOCUTOR_MODEL,
+  CONVERSATION_INTERLOCUTOR_TOOL,
+  generateInterlocutorReply,
+  parseInterlocutorReply,
+  type InterlocutorReply,
+} from "./conversation-interlocutor.js";
