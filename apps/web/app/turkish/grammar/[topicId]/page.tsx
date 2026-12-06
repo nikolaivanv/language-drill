@@ -3,6 +3,7 @@ import { GrammarTopic } from '../../../../components/public/grammar/grammar-topi
 import { fetchPublicTopic } from '../../../../lib/public-theory';
 import { grammarTopicHref } from '../../../../lib/public-paths';
 import { publicPageMetadata } from '../../../../lib/public-metadata';
+import { topicSearchTitle } from '../../../../lib/public-topic-titles';
 
 // One week — must stay a literal for Next, and should match
 // `TOPIC_REVALIDATE_SECONDS` in `lib/public-theory.ts` (see why there).
@@ -17,7 +18,7 @@ export async function generateMetadata({
   const slug = decodeURIComponent(topicId);
   const { topic, metaDescription } = await fetchPublicTopic('TR', slug);
   return publicPageMetadata({
-    title: `${topic.title} in Turkish (${topic.cefr})`,
+    title: topicSearchTitle('TR', slug, topic.title),
     description: metaDescription,
     // The URL slug (`a2-aorist`), NOT `topic.id` — that carries the full
     // grammar-point key (`tr-a2-aorist`) and would build a canonical URL
