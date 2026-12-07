@@ -755,6 +755,11 @@ describe('conversation LLM timeout budget', () => {
     expect(svc.CONVERSATION_LLM_BUDGETS.interlocutor).toEqual({ timeoutMs: 12_000, maxRetries: 0, attempts: 2 });
   });
 
+  it('gives the Haiku 5.5 hint ladder 10 s per attempt (≥2× the probed 4.1 s p95) with no SDK retry', async () => {
+    const svc = await import('../lib/conversation-service');
+    expect(svc.CONVERSATION_LLM_BUDGETS.hints).toEqual({ timeoutMs: 10_000, maxRetries: 0, attempts: 2 });
+  });
+
   it('the turn route builds its client with the interlocutor budget', async () => {
     const svc = await import('../lib/conversation-service');
     selectQueue.push([sessionRow(PHARMACY)], turnRows(1, 'interlocutor'));

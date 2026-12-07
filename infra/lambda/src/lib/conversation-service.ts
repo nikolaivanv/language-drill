@@ -57,7 +57,11 @@ type AppContext = Context<{ Bindings: Bindings; Variables: Variables }>;
 // - interlocutor (Sonnet 5.5 since the 2026-12-07 naturalness eval: p50 3.3 s,
 //   p95 3.7 s, max 7.6 s): no SDK retry, so 2 × 1 × 12 s = 24 s. Like the
 //   debrief, a transient 429/529 answers 502 and the client retries the turn.
-// - hints (Haiku 5.5, ~1-2 s typical): 2 × 2 × 6 s = 24 s.
+// - hints (Haiku 5.5; 2026-12-07 probe of 15 real ladders, 8 openers + 7
+//   mid-conversation, 505-880 output tokens: p50 3.1 s, p95 4.1 s, max 4.1 s):
+//   10 s per attempt (≥2× p95) with no SDK retry, so 2 × 1 × 10 s = 20 s. The
+//   old 6 s × (1 + 1 SDK retry) left under 1.5× p95 per attempt once ladders
+//   grew to 700-900 tokens. A transient 429/529 answers 502; Stuck can retry.
 // - debrief (Sonnet 5.5, one call over ≤12 short turns, ~5-10 s typical): no
 //   SDK retry, so 2 × 1 × 12 s = 24 s. A transient 429/529 is not retried
 //   server-side; the route answers 502, the session stays active and the
@@ -67,7 +71,7 @@ type AppContext = Context<{ Bindings: Bindings; Variables: Variables }>;
 
 export const CONVERSATION_LLM_BUDGETS = {
   interlocutor: { timeoutMs: 12_000, maxRetries: 0, attempts: 2 },
-  hints: { timeoutMs: 6_000, maxRetries: 1, attempts: 2 },
+  hints: { timeoutMs: 10_000, maxRetries: 0, attempts: 2 },
   debrief: { timeoutMs: 12_000, maxRetries: 0, attempts: 2 },
 } as const;
 
