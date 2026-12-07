@@ -41,7 +41,13 @@ interface Stems {
   stem: string;
   /** Before a vowel-initial suffix: git → gid (only for softening verbs). */
   vowel: string;
-  /** Before a y-buffered suffix or -(I)yor: de-/ye- → di-/yi- (§2.6), else `vowel`. */
+  /**
+   * Before -(I)yor, -(y)AcAk, -(y)A (optative), -(y)Abil, -(y)AmA: de-/ye- → di-/yi-,
+   * else `vowel`. G&K attests -(I)yor (§8.2.3.3), -(y)AcAK and 1sg -(y)AyIm (§2.6);
+   * 1pl -(y)AlIm, -(y)Abil and -(y)AmA (diyelim, yiyebilir, yiyemem) rest on
+   * standard usage / TDK spelling. Not applied to imperative -(y)In: see
+   * UNSETTLED_CELLS in `published.ts`.
+   */
   y: string;
   /** Negative stem: stem + -mA (§8.2.2). */
   neg: string;

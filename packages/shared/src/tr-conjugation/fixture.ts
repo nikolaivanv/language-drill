@@ -34,8 +34,12 @@
  *    and precedes the copula -(y)DI (gidiyor muydum); it FOLLOWS group-1 and
  *    group-3 markers (gittin mi, gideyim mi) — §11.1.1.5, §19.1.1.1. Negative
  *    aorist + mI keeps -z (yetişmez miyiz, §27).
- *  - de- / ye- raise to di- / yi- before a y-initial suffix, reflected in the
- *    spelling (diyen, yiyecek) — §2.6; also before -(I)yor (diyor, yiyor).
+ *  - de- / ye- → di- / yi-. G&K attests the spelled raising only before
+ *    -(y)AcAK (yiyecek), -(y)An (diyen), -(y)IncA and 1sg optative -(y)AyIm
+ *    (§2.6); diyor / yiyor follow from the -(I)yor a/e-raising rule (§8.2.3.3).
+ *    The raising before 1pl optative -(y)AlIm (diyelim, yiyelim), ability
+ *    -(y)Abil (yiyebilir) and impossibility -(y)AmA (yiyemem) is NOT stated by
+ *    G&K; those cells rest on standard usage / TDK spelling.
  */
 import type { TrPerson, TrPolarity, TrSectionId, TrVerbLexeme } from './types';
 
@@ -776,7 +780,8 @@ const TABLES: Record<string, { lexeme: TrVerbLexeme; table: VerbTable }> = {
     },
   },
 
-  // ye- → yi- before -(I)yor and y-initial suffixes (yiyor, yiyecek, yiyeyim) — §2.6.
+  // ye- → yi-: G&K-attested before -(I)yor (§8.2.3.3), -(y)AcAK and 1sg -(y)AyIm (§2.6);
+  // before -(y)AlIm, -(y)Abil, -(y)AmA (yiyelim, yiyebilir, yiyemem) per standard usage / TDK.
   // Negative forms keep ye- (yemiyor, yemeyecek): the raised vowel is -mA's, not the stem's.
   yemek: {
     lexeme: { infinitive: 'yemek', aorist: 'Ar', softens: false, special: 'ye' },
@@ -849,7 +854,8 @@ const TABLES: Record<string, { lexeme: TrVerbLexeme; table: VerbTable }> = {
     },
   },
 
-  // de- → di- exactly as ye- → yi- (diyor, diyecek, diyen) — §2.6.
+  // de- → di- exactly as ye- → yi- (diyor, diyecek, diyen — §2.6, §8.2.3.3; diyelim,
+  // diyebilir, diyemem per standard usage / TDK, not G&K).
   demek: {
     lexeme: { infinitive: 'demek', aorist: 'Ar', softens: false, special: 'de' },
     table: {
@@ -873,7 +879,8 @@ const TABLES: Record<string, { lexeme: TrVerbLexeme; table: VerbTable }> = {
       },
       imp: {
         // unsettled: 2pl positive — as for yemek, G&K does not settle -(y)In after de-;
-        // "deyin" and "diyin" both occur. Left out rather than guessed.
+        // "deyin" and "diyin" both occur. G&K itself writes "deyip" (§27, unraised before
+        // y-initial -(y)Ip), so the raising is not general. Left out rather than guessed.
         pos: ['de', null],
         neg: ['deme', 'demeyin'],
       },

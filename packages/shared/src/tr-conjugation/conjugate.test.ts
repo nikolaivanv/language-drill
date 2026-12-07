@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { conjugate } from './conjugate';
+import { isPublishedCell } from './published';
 import { TR_CONJUGATION_FIXTURE } from './fixture';
 import { TR_SECTIONS } from './sections';
 import type { TrPerson, TrPolarity, TrSectionId, TrVerbLexeme } from './types';
@@ -122,6 +123,30 @@ describe('TR_SECTIONS', () => {
     expect(by.necessity!.grammarPointKey).toBe('tr-a2-ability-necessity');
     for (const id of ['ability', 'necessity', 'present-continuous', 'past', 'future', 'aorist', 'reported-past', 'past-continuous']) {
       expect(by[id]).toMatchObject({ persons: ['1sg', '2sg', '3sg', '1pl', '2pl', '3pl'], hasQuestion: true });
+    }
+  });
+});
+
+describe('isPublishedCell', () => {
+  it('hides the unsettled de-/ye- 2pl positive imperative', () => {
+    expect(isPublishedCell(lex('yemek'), 'imperative', '2pl', 'pos', false)).toBe(false);
+    expect(isPublishedCell(lex('demek'), 'imperative', '2pl', 'pos', false)).toBe(false);
+  });
+
+  it('publishes the settled neighbours', () => {
+    expect(isPublishedCell(lex('yemek'), 'imperative', '2pl', 'neg', false)).toBe(true);
+    expect(isPublishedCell(lex('yemek'), 'imperative', '2sg', 'pos', false)).toBe(true);
+    expect(isPublishedCell(lex('gitmek'), 'imperative', '2pl', 'pos', false)).toBe(true);
+  });
+
+  it('rejects cells the section does not show', () => {
+    expect(isPublishedCell(lex('gitmek'), 'imperative', '1sg', 'pos', false)).toBe(false);
+    expect(isPublishedCell(lex('gitmek'), 'real-conditional', '1sg', 'pos', true)).toBe(false);
+  });
+
+  it('publishes every fixture cell (the fixture omits exactly the unsettled cells)', () => {
+    for (const { inf, section, person, polarity, question } of fixtureCells) {
+      expect(isPublishedCell(lex(inf), section, person, polarity, question)).toBe(true);
     }
   });
 });
