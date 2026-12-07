@@ -990,11 +990,14 @@ function debriefResult(over: AnyJson = {}) {
   };
 }
 
+/** The `FOR UPDATE` read closeSessionIfUnchanged makes before its conditional update. */
+const ACTIVE_LOCK = [{ status: 'active' }];
+
 describe('POST /conversations/:id/end', () => {
   it('end sets status completed, ended_at, stores the debrief', async () => {
     const turns = turnRows(4, 'interlocutor');
     (turns[2] as AnyJson).meta = { clarification: true, goalsCompleted: [] };
-    selectQueue.push([sessionRow(PHARMACY, { hintsUsed: 1, goalsState: goalsStateFor(PHARMACY, { remedy: 2 }) })], turns);
+    selectQueue.push([sessionRow(PHARMACY, { hintsUsed: 1, goalsState: goalsStateFor(PHARMACY, { remedy: 2 }) })], turns, ACTIVE_LOCK);
     mockGenerateDebriefAnalysis.mockResolvedValue(debriefResult());
     const res = await req(app, 'POST', `/conversations/${SESSION_ID}/end`);
     expect(res.status).toBe(200);
@@ -1013,7 +1016,10 @@ describe('POST /conversations/:id/end', () => {
     expect(set.status).toBe('completed');
     expect(set.endedAt).toBeInstanceOf(Date);
     expect(set.debrief).toEqual(body.debrief);
-    expect(sqlText(updates[0].calls.find((c) => c.method === 'where')?.args[0])).toContain('status');
+    const where = sqlText(updates[0].calls.find((c) => c.method === 'where')?.args[0]);
+    expect(where).toContain('status');
+    expect(where).toContain('not exists');
+    expect(selects[2].calls.some((c) => c.method === 'for' && c.args[0] === 'update')).toBe(true);
 
     // The debrief saw clarification flags and a curriculum-scoped hint list.
     const args = mockGenerateDebriefAnalysis.mock.calls[0][1] as AnyJson;
@@ -1035,7 +1041,7 @@ describe('POST /conversations/:id/end', () => {
 
   it('a known grammarPointKey is kept', async () => {
     const known = PHARMACY.targetGrammarPoints[0];
-    selectQueue.push([sessionRow(PHARMACY)], turnRows(2, 'interlocutor'));
+    selectQueue.push([sessionRow(PHARMACY)], turnRows(2, 'interlocutor'), ACTIVE_LOCK);
     mockGenerateDebriefAnalysis.mockResolvedValue(debriefResult({ issues: [{ ...ISSUE, grammarPointKey: known }] }));
     const body = (await (await req(app, 'POST', `/conversations/${SESSION_ID}/end`)).json()) as AnyJson;
     expect(body.debrief.issues[0].grammarPointKey).toBe(known);
@@ -1052,7 +1058,7 @@ describe('POST /conversations/:id/end', () => {
   });
 
   it('end with no learner turns → abandoned', async () => {
-    selectQueue.push([sessionRow(PHARMACY)], turnRows(1, 'interlocutor'));
+    selectQueue.push([sessionRow(PHARMACY)], turnRows(1, 'interlocutor'), ACTIVE_LOCK);
     const res = await req(app, 'POST', `/conversations/${SESSION_ID}/end`);
     expect(res.status).toBe(200);
     expect((await res.json()) as AnyJson).toEqual({ debrief: null, status: 'abandoned' });
@@ -1070,7 +1076,7 @@ describe('POST /conversations/:id/end', () => {
     expect(((await failed.json()) as AnyJson).code).toBe('AI_UNAVAILABLE');
     expect(updates).toHaveLength(0);
 
-    selectQueue.push([sessionRow(PHARMACY)], turnRows(2, 'interlocutor'));
+    selectQueue.push([sessionRow(PHARMACY)], turnRows(2, 'interlocutor'), ACTIVE_LOCK);
     mockGenerateDebriefAnalysis.mockResolvedValueOnce(debriefResult());
     const retried = await req(app, 'POST', `/conversations/${SESSION_ID}/end`);
     expect(retried.status).toBe(200);
@@ -1078,14 +1084,66 @@ describe('POST /conversations/:id/end', () => {
   });
 
   it('a concurrent /end that committed first: its stored debrief is returned', async () => {
-    selectQueue.push([sessionRow(PHARMACY)], turnRows(2, 'interlocutor'));
+    selectQueue.push([sessionRow(PHARMACY)], turnRows(2, 'interlocutor'), [{ status: 'completed' }]);
     mockGenerateDebriefAnalysis.mockResolvedValue(debriefResult());
-    updateQueue.push([]);
     const stored = { goals: [], learnerTurns: 1, hintsUsed: 0, issues: [], naturalTip: null, lookedUpWords: [] };
     selectQueue.push([sessionRow(PHARMACY, { status: 'completed', debrief: stored })]);
     const res = await req(app, 'POST', `/conversations/${SESSION_ID}/end`);
     expect(res.status).toBe(200);
     expect((await res.json()) as AnyJson).toEqual({ debrief: stored, status: 'completed' });
+    expect(updates).toHaveLength(0);
+  });
+
+  it('a turn that commits while the debrief runs: re-read and debrief again over the full transcript', async () => {
+    selectQueue.push([sessionRow(PHARMACY)], turnRows(2, 'interlocutor'), ACTIVE_LOCK);
+    updateQueue.push([]); // NOT EXISTS fails: turns 2-3 landed after the snapshot
+    selectQueue.push(
+      [sessionRow(PHARMACY, { hintsUsed: 1, goalsState: goalsStateFor(PHARMACY, { remedy: 3 }) })],
+      turnRows(4, 'interlocutor'),
+      ACTIVE_LOCK,
+    );
+    mockGenerateDebriefAnalysis.mockResolvedValue(debriefResult());
+    const res = await req(app, 'POST', `/conversations/${SESSION_ID}/end`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as AnyJson;
+    expect(body.status).toBe('completed');
+    expect(body.debrief.learnerTurns).toBe(2);
+    expect(body.debrief.hintsUsed).toBe(1);
+    expect(body.debrief.goals.find((g: AnyJson) => g.id === 'remedy').done).toBe(true);
+    expect(mockGenerateDebriefAnalysis).toHaveBeenCalledTimes(2);
+    expect((mockGenerateDebriefAnalysis.mock.calls[1][1] as AnyJson).transcript).toHaveLength(4);
+    // Each close is conditional on no turn at/after its own snapshot's next idx.
+    const whereOf = (i: number) => updates[i].calls.find((c) => c.method === 'where')?.args[0] as { queryChunks: unknown[] };
+    expect(updates).toHaveLength(2);
+    expect(sqlText(whereOf(0))).toContain('not exists');
+    expect(JSON.stringify(whereOf(0))).toContain('" >= "]},2,');
+    expect(JSON.stringify(whereOf(1))).toContain('" >= "]},4,');
+    expect(setOf(updates[1]).debrief).toEqual(body.debrief);
+  });
+
+  it('a first turn that commits under an /end with no learner turns: completed with a debrief, not abandoned', async () => {
+    selectQueue.push([sessionRow(PHARMACY)], turnRows(1, 'interlocutor'), ACTIVE_LOCK);
+    updateQueue.push([]); // the abandon loses to the learner's first turn
+    selectQueue.push([sessionRow(PHARMACY)], turnRows(3, 'interlocutor'), ACTIVE_LOCK);
+    mockGenerateDebriefAnalysis.mockResolvedValue(debriefResult());
+    const res = await req(app, 'POST', `/conversations/${SESSION_ID}/end`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as AnyJson;
+    expect(body.status).toBe('completed');
+    expect(body.debrief.learnerTurns).toBe(1);
+    expect(setOf(updates[0]).status).toBe('abandoned');
+    expect(setOf(updates[1]).status).toBe('completed');
+  });
+
+  it('turns landing under both debrief passes → 409 TURN_CONFLICT, session stays active', async () => {
+    selectQueue.push([sessionRow(PHARMACY)], turnRows(2, 'interlocutor'), ACTIVE_LOCK);
+    updateQueue.push([], []);
+    selectQueue.push([sessionRow(PHARMACY)], turnRows(4, 'interlocutor'), ACTIVE_LOCK);
+    mockGenerateDebriefAnalysis.mockResolvedValue(debriefResult());
+    const res = await req(app, 'POST', `/conversations/${SESSION_ID}/end`);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as AnyJson).code).toBe('TURN_CONFLICT');
+    expect(mockGenerateDebriefAnalysis).toHaveBeenCalledTimes(2);
   });
 
   it('end global capacity → 503, session stays active', async () => {

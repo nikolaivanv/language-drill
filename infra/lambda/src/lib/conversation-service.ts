@@ -5,7 +5,7 @@
 
 import type { Context } from 'hono';
 import { z } from 'zod';
-import { and, asc, count, eq, gte } from 'drizzle-orm';
+import { and, asc, count, eq, gte, sql } from 'drizzle-orm';
 import { getConversationScenario } from '@language-drill/shared';
 import type { CefrLevel, ConversationScenario, HintLadder, DebriefAnalysis } from '@language-drill/shared';
 import {
@@ -133,6 +133,48 @@ export function nextTurnIdx(turns: Array<Pick<ConversationTurn, 'idx'>>): number
   return turns.reduce((max, t) => Math.max(max, t.idx), -1) + 1;
 }
 
+export type CloseOutcome = 'closed' | 'already-closed' | 'turns-changed';
+
+/**
+ * Close an active session with `set`, but only if no turn at or after
+ * `snapshotNextIdx` exists: /end builds its debrief from a turn snapshot over
+ * several seconds, and a turn that committed meanwhile must not be silently
+ * left out of it (`turns-changed` → the caller re-reads and re-runs).
+ *
+ * The `FOR UPDATE` row lock comes first on purpose. A turn's transaction holds
+ * a lock on the session row (FK key-share from its insert, then its own
+ * UPDATE) until it commits; waiting for it here means the NOT EXISTS below,
+ * a new statement under READ COMMITTED, takes a snapshot that already includes
+ * that turn. A single conditional UPDATE would re-check only the locked row
+ * after the wait and evaluate the subquery against its stale snapshot.
+ */
+export async function closeSessionIfUnchanged(
+  sessionId: string,
+  snapshotNextIdx: number,
+  set: Partial<Pick<ConversationSession, 'status' | 'endedAt' | 'debrief' | 'pendingHints'>>,
+): Promise<CloseOutcome> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ status: conversationSessions.status })
+      .from(conversationSessions)
+      .where(eq(conversationSessions.id, sessionId))
+      .for('update');
+    if (!row || row.status !== 'active') return 'already-closed';
+    const updated = await tx
+      .update(conversationSessions)
+      .set(set)
+      .where(
+        and(
+          eq(conversationSessions.id, sessionId),
+          eq(conversationSessions.status, 'active'),
+          sql`not exists (select 1 from ${conversationTurns} where ${conversationTurns.sessionId} = ${sessionId} and ${conversationTurns.idx} >= ${snapshotNextIdx})`,
+        ),
+      )
+      .returning({ id: conversationSessions.id });
+    return updated.length > 0 ? 'closed' : 'turns-changed';
+  });
+}
+
 export async function usedToday(userId: string, eventType: MeteredEventType): Promise<number> {
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const [{ count: n }] = await db
@@ -144,12 +186,12 @@ export async function usedToday(userId: string, eventType: MeteredEventType): Pr
   return Number(n);
 }
 
-export /**
+/**
  * The hint the client reports for this turn, against the pending ladder: a
  * level outside 1-4 drops it; an intentIndex outside the ladder reads as "no
  * intent chosen".
  */
-function clampHint(
+export function clampHint(
   hint: { level: number; intentIndex?: number | null } | undefined,
   ladder: HintLadder,
 ): NonNullable<ConversationTurn['hints']> | null {

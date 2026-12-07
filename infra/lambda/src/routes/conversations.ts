@@ -40,6 +40,7 @@ import {
   callHints,
   callInterlocutor,
   clampHint,
+  closeSessionIfUnchanged,
   conversationAudioDeps,
   debriefTranscript,
   isKnownPointKeyFor,
@@ -66,6 +67,9 @@ import {
 // ---------------------------------------------------------------------------
 
 export const TURN_TEXT_MAX_CHARS = 500;
+
+/** Debrief passes /end makes when turns keep landing under it, before 409 TURN_CONFLICT. */
+const END_SNAPSHOT_ATTEMPTS = 2;
 
 const ScenarioListQuerySchema = z.object({ language: z.nativeEnum(Language) });
 
@@ -453,7 +457,7 @@ app.post('/conversations/:id/hints', async (c) => {
 
 app.post('/conversations/:id/end', async (c) => {
   const userId = c.get('userId');
-  const session = await loadOwnedSession(userId, c.req.param('id'));
+  let session = await loadOwnedSession(userId, c.req.param('id'));
   if (!session) return sessionNotFound(c);
   // Idempotent: an ended session returns what was stored, no Claude call.
   if (session.status !== 'active') {
@@ -462,48 +466,64 @@ app.post('/conversations/:id/end', async (c) => {
   const scenario = getConversationScenario(session.scenarioKey);
   if (!scenario) return scenarioNotFound(c);
 
+  const sessionId = session.id;
   /** Whatever a concurrent /end stored when this one lost the race. */
   const storedState = async () => {
-    const current = await loadOwnedSession(userId, session.id);
-    return c.json({ debrief: current?.debrief ?? null, status: current?.status ?? session.status });
+    const current = await loadOwnedSession(userId, sessionId);
+    return c.json({ debrief: current?.debrief ?? null, status: current?.status ?? 'active' });
   };
-  const closeWhere = and(eq(conversationSessions.id, session.id), eq(conversationSessions.status, 'active'));
 
-  const turns = await loadTurns(session.id);
-  if (countLearnerTurns(turns) === 0) {
-    const updated = await db
-      .update(conversationSessions)
-      .set({ status: 'abandoned', endedAt: new Date(), pendingHints: null })
-      .where(closeWhere)
-      .returning({ id: conversationSessions.id });
-    if (updated.length === 0) return storedState();
-    return c.json({ debrief: null, status: 'abandoned' });
+  // A turn in flight when /end arrives commits while the debrief runs. The
+  // close is conditional on no turn having landed since the snapshot; if one
+  // did, re-read and debrief again once, then give up with TURN_CONFLICT.
+  let turns = await loadTurns(session.id);
+  for (let attempt = 0; attempt < END_SNAPSHOT_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) {
+      const current = await loadOwnedSession(userId, session.id);
+      if (!current || current.status !== 'active') return storedState();
+      session = current;
+      turns = await loadTurns(session.id);
+    }
+    const snapshotNextIdx = nextTurnIdx(turns);
+
+    if (countLearnerTurns(turns) === 0) {
+      const outcome = await closeSessionIfUnchanged(session.id, snapshotNextIdx, {
+        status: 'abandoned',
+        endedAt: new Date(),
+        pendingHints: null,
+      });
+      if (outcome === 'closed') return c.json({ debrief: null, status: 'abandoned' });
+      if (outcome === 'already-closed') return storedState();
+      continue;
+    }
+
+    const plan = await getEffectivePlan(userId);
+    const capacity = await checkGlobalCapacity({ plan, admin: isAdmin(userId) });
+    if (capacity !== 'ok') return globalCapacity(c);
+
+    const apiKey = process.env.ANTHROPIC_API_KEY ?? '';
+    if (!apiKey) return aiUnavailable(c);
+
+    // On failure the session stays active, so the client can retry /end.
+    let analysis: DebriefAnalysis;
+    try {
+      analysis = await callDebrief(c, apiKey, scenario, debriefTranscript(turns));
+    } catch (err) {
+      console.error('[POST /conversations/:id/end] debrief failed:', err);
+      return aiUnavailable(c);
+    }
+
+    const debrief = assembleDebrief(session, turns, scenario, analysis, isKnownPointKeyFor(scenario));
+    const outcome = await closeSessionIfUnchanged(session.id, snapshotNextIdx, {
+      status: 'completed',
+      endedAt: new Date(),
+      debrief,
+      pendingHints: null,
+    });
+    if (outcome === 'closed') return c.json({ debrief, status: 'completed' });
+    if (outcome === 'already-closed') return storedState();
   }
-
-  const plan = await getEffectivePlan(userId);
-  const capacity = await checkGlobalCapacity({ plan, admin: isAdmin(userId) });
-  if (capacity !== 'ok') return globalCapacity(c);
-
-  const apiKey = process.env.ANTHROPIC_API_KEY ?? '';
-  if (!apiKey) return aiUnavailable(c);
-
-  // On failure the session stays active, so the client can retry /end.
-  let analysis: DebriefAnalysis;
-  try {
-    analysis = await callDebrief(c, apiKey, scenario, debriefTranscript(turns));
-  } catch (err) {
-    console.error('[POST /conversations/:id/end] debrief failed:', err);
-    return aiUnavailable(c);
-  }
-
-  const debrief = assembleDebrief(session, turns, scenario, analysis, isKnownPointKeyFor(scenario));
-  const updated = await db
-    .update(conversationSessions)
-    .set({ status: 'completed', endedAt: new Date(), debrief, pendingHints: null })
-    .where(closeWhere)
-    .returning({ id: conversationSessions.id });
-  if (updated.length === 0) return storedState();
-  return c.json({ debrief, status: 'completed' });
+  return turnConflict(c);
 });
 
 // ---------------------------------------------------------------------------
