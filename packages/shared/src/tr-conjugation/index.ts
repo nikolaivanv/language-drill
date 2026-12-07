@@ -9,3 +9,4 @@ export type { TrSectionSpec } from './sections';
 export { TR_SECTIONS } from './sections';
 export { conjugate } from './conjugate';
 export { isPublishedCell, TR_UNSETTLED_CELLS } from './published';
+export { TR_PRACTICE_POINTS, practicePointFor } from './practice';
