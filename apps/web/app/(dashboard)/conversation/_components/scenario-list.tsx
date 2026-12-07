@@ -91,7 +91,7 @@ export function ScenarioList() {
                         <Chip>{s.cefr}</Chip>
                         <Chip>{s.goalCount} goals</Chip>
                         {s.lastResult && (
-                          <Chip variant="ok">
+                          <Chip variant={s.lastResult.goalsDone === s.lastResult.goalCount ? 'ok' : 'default'}>
                             {`last: ${s.lastResult.goalsDone}/${s.lastResult.goalCount} goals`}
                           </Chip>
                         )}

@@ -39,20 +39,19 @@ export function Dialog({ session, fetchFn, onRefresh }: DialogProps) {
   const outOfTurns = session.learnerTurnsLeft <= 0;
 
   return (
-    <div className="grid max-w-[1040px] grid-cols-[minmax(0,1fr)_260px] gap-[28px] mobile:max-w-none mobile:grid-cols-1">
-      <div className="flex min-w-0 flex-col gap-[16px]">
-        <header className="flex flex-wrap items-center justify-between gap-[12px]">
-          <div>
-            <div className="t-micro mb-[4px]">
-              {scenario.interlocutorName.toUpperCase()} · {scenario.interlocutorRoleEn.toUpperCase()}
-            </div>
-            <h1 className="t-display-s">{scenario.title}</h1>
+    <div className="grid max-w-[1040px] grid-cols-[minmax(0,1fr)_260px] gap-x-[28px] gap-y-[16px] mobile:max-w-none mobile:grid-cols-1">
+      <header className="col-start-1 flex flex-wrap items-center justify-between gap-[12px]">
+        <div>
+          <div className="t-micro mb-[4px]">
+            {scenario.interlocutorName.toUpperCase()} · {scenario.interlocutorRoleEn.toUpperCase()}
           </div>
-          <Button variant="ghost" size="sm" onClick={d.end} disabled={d.endPending}>
-            End conversation
-          </Button>
-        </header>
-
+          <h1 className="t-display-s">{scenario.title}</h1>
+        </div>
+        <Button variant="ghost" size="sm" onClick={d.end} disabled={d.endPending}>
+          End conversation
+        </Button>
+      </header>
+      <div className="col-start-1 flex min-w-0 flex-col gap-[16px] mobile:order-last">
         <ol aria-label="Conversation" className="flex flex-col gap-[12px]">
           {session.turns.map((turn) =>
             turn.role === 'interlocutor' ? (
@@ -136,7 +135,7 @@ export function Dialog({ session, fetchFn, onRefresh }: DialogProps) {
         </div>
       </div>
 
-      <aside className="flex flex-col gap-[18px] mobile:order-first">
+      <aside className="flex flex-col gap-[18px] row-span-2 col-start-2 row-start-1 mobile:order-none mobile:col-start-1 mobile:row-span-1 mobile:row-start-auto">
         <div>
           <div className="t-micro mb-[8px] text-ink-mute">GOALS</div>
           <GoalChecklist goals={goals} />

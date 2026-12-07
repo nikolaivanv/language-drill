@@ -49,7 +49,7 @@ export function HintLadder({
             type="button"
             aria-pressed={intentIndex === index}
             onClick={() => onChooseIntent(index)}
-            className={`t-small rounded-pill border px-[12px] py-[6px] transition-colors duration-150 ${
+            className={`text-[12px] leading-[1.45] rounded-pill border px-[12px] py-[6px] transition-colors duration-150 ${
               intentIndex === index
                 ? 'border-ink bg-ink text-paper'
                 : 'border-rule bg-card text-ink-2 hover:border-ink'

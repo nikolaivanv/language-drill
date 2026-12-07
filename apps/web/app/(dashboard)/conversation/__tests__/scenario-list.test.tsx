@@ -62,6 +62,20 @@ describe('ScenarioList', () => {
     expect(screen.getByText('last: 2/3 goals')).toBeInTheDocument();
   });
 
+  it('last-result pill is success-toned only when every goal was met', () => {
+    scenariosState.data = {
+      scenarios: [
+        sc('full', 'A2', { lastResult: { goalsDone: 3, goalCount: 3, endedAt: '2026-12-01T00:00:00Z' } }),
+        sc('none', 'B1', { lastResult: { goalsDone: 0, goalCount: 3, endedAt: '2026-12-01T00:00:00Z' } }),
+      ],
+    };
+    render(<ScenarioList />);
+    expect(screen.getByText('last: 3/3 goals').className).toContain('text-ok');
+    const zero = screen.getByText('last: 0/3 goals');
+    expect(zero.className).not.toContain('text-ok');
+    expect(zero.className).toContain('text-ink-soft');
+  });
+
   it('start navigates to /conversation/<id>', async () => {
     mutateAsync.mockResolvedValue({ id: 'sess-1' });
     render(<ScenarioList />);

@@ -179,6 +179,16 @@ describe('conversation session page', () => {
     expect(screen.queryByText('allergic to penicillin')).toBeInTheDocument(); // facts stay visible
   });
 
+  it('dialog puts the header before the aside in DOM order, with the dialog order-last on mobile', async () => {
+    renderPage();
+    await begin();
+    const header = screen.getByRole('heading', { level: 1 }).closest('header')!;
+    const aside = document.querySelector('aside')!;
+    expect(header.compareDocumentPosition(aside) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(aside.className).not.toContain('mobile:order-first');
+    expect(screen.getByRole('list', { name: 'Conversation' }).parentElement!.className).toContain('mobile:order-last');
+  });
+
   it('dialog plays the latest interlocutor turn on arrival', async () => {
     session.turns = [
       { idx: 0, role: 'interlocutor', text: 'Buenas tardes.' },
@@ -327,6 +337,10 @@ describe('conversation session page', () => {
     // Choosing an intent scopes levels 2–4 to it.
     fireEvent.click(screen.getByRole('button', { name: 'Mention your allergy' }));
     expect(screen.getByRole('button', { name: 'Mention your allergy' })).toHaveAttribute('aria-pressed', 'true');
+    // .t-small is unlayered and would override text-paper, so the pill must not use it.
+    const pressed = screen.getByRole('button', { name: 'Mention your allergy' });
+    expect(pressed.className).toContain('text-paper');
+    expect(pressed.className).not.toContain('t-small');
 
     stuck(); // level 2: vocab
     expect(screen.getByText('alérgico')).toBeInTheDocument();
