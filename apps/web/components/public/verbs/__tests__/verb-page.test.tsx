@@ -9,20 +9,28 @@ import {
   type TrVerbEntry,
 } from '@language-drill/shared';
 import { notFound } from 'next/navigation';
-import { VerbPage } from '../verb-page';
+import { samePatternVerbs, VerbPage } from '../verb-page';
 import { ConjugationTable } from '../conjugation-table';
 import TurkishVerbPage, {
   dynamicParams,
   generateMetadata,
   generateStaticParams,
 } from '../../../../app/turkish/verbs/[verb]/page';
-import { grammarTopicHref, tryFormsHref } from '../../../../lib/public-paths';
+import { grammarTopicHref, publicLevelFor, tryFormsHref } from '../../../../lib/public-paths';
 
 // LegalLinks (pulled in via AppFooter) reads the ConsentProvider context,
 // which isn't mounted in this test — same stub `grammar-topic.test.tsx` uses.
 vi.mock('../../../legal/legal-links', () => ({
   LegalLinks: () => <div data-testid="legal-links" />,
 }));
+
+// `publicLevelFor` passes through to the real implementation unless a test
+// overrides it, so one test can prove a level the public drill does not offer
+// suppresses the Practice link.
+vi.mock('../../../../lib/public-paths', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../lib/public-paths')>();
+  return { ...actual, publicLevelFor: vi.fn(actual.publicLevelFor) };
+});
 
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
@@ -114,6 +122,16 @@ describe('VerbPage', () => {
     expect(json.itemListElement.at(-1).name).toBe('gitmek');
   });
 
+  it('omits the Practice link when the public drill does not offer the level', () => {
+    vi.mocked(publicLevelFor).mockReturnValue(null);
+    try {
+      render(<VerbPage verb={verb('gitmek')} />);
+      expect(screen.queryByRole('link', { name: /practice/i })).toBeNull();
+    } finally {
+      vi.mocked(publicLevelFor).mockReset();
+    }
+  });
+
   it('lists up to four other verbs of the same pattern', () => {
     const v = verb('gitmek');
     render(<VerbPage verb={v} />);
@@ -121,9 +139,32 @@ describe('VerbPage', () => {
     const links = within(nav).getAllByRole('link').filter((a) =>
       a.getAttribute('href')?.startsWith('/turkish/verbs/'),
     );
-    const expected = TR_VERBS.filter((o) => o.pattern === v.pattern && o.slug !== v.slug).slice(0, 4);
+    const expected = samePatternVerbs(v);
+    expect(expected.length).toBe(4);
+    expect(expected.every((o) => o.pattern === v.pattern)).toBe(true);
     expect(links.map((a) => a.textContent)).toEqual(expected.map((o) => expect.stringContaining(o.infinitive)));
     expect(links.some((a) => a.textContent?.includes('gitmek'))).toBe(false);
+  });
+});
+
+describe('samePatternVerbs', () => {
+  it('is the next verbs of the pattern after this one, wrapping, never itself', () => {
+    for (const v of TR_VERBS) {
+      const group = TR_VERBS.filter((o) => o.pattern === v.pattern);
+      const i = group.indexOf(v);
+      const expected = Array.from({ length: Math.min(4, group.length - 1) }, (_, k) =>
+        group[(i + 1 + k) % group.length],
+      );
+      expect(samePatternVerbs(v).map((o) => o.slug), v.slug).toEqual(expected.map((o) => o.slug));
+    }
+  });
+
+  it('links every verb whose pattern has another member from some other verb page', () => {
+    const linked = new Set(TR_VERBS.flatMap((v) => samePatternVerbs(v).map((o) => o.slug)));
+    const orphans = TR_VERBS.filter(
+      (v) => TR_VERBS.some((o) => o.pattern === v.pattern && o.slug !== v.slug) && !linked.has(v.slug),
+    );
+    expect(orphans.map((v) => v.slug)).toEqual([]);
   });
 });
 
@@ -168,9 +209,11 @@ describe('verb page route', () => {
 
   it('builds metadata with the canonical verb path and key forms', async () => {
     const meta = await generateMetadata({ params: Promise.resolve({ verb: 'gitmek' }) });
-    expect(meta.title).toBe('gitmek conjugation — all Turkish tenses');
+    expect(meta.title).toBe('gitmek conjugation — core Turkish tenses');
     expect(meta.alternates?.canonical).toBe('/turkish/verbs/gitmek');
     expect(meta.description).toContain('to go');
+    expect(meta.description).toContain(`${TR_SECTIONS.length} core Turkish tenses and moods`);
+    expect(meta.description).not.toMatch(/every Turkish tense/);
     for (const form of ['gidiyorum', 'gittim', 'gideceğim']) {
       expect(meta.description).toContain(form);
     }

@@ -242,12 +242,20 @@ const TOPIC_PATTERN_ORDER: readonly TrVerbPattern[] = [
  * Example verbs for a grammar topic page: one verb per pattern first, then the
  * rest in list order, up to `max`. Empty when no verb-page section teaches the
  * topic.
+ *
+ * The choice rotates with the topic's position in `TR_SECTIONS` (each pattern
+ * group and the remainder are read from that offset, wrapping), so the topic
+ * pages link different verbs rather than all ten linking the same four — the
+ * point of the row is to spread inbound links across the verb pages.
  */
 export function verbsForTopic(topicSlug: string, max = 4): TrVerbEntry[] {
-  if (!TR_SECTIONS.some((s) => s.topicSlug === topicSlug)) return [];
-  const firsts = TOPIC_PATTERN_ORDER.map((p) => TR_VERBS.find((verb) => verb.pattern === p)).filter(
-    (verb): verb is TrVerbEntry => verb !== undefined,
-  );
+  const offset = TR_SECTIONS.findIndex((s) => s.topicSlug === topicSlug);
+  if (offset < 0) return [];
+  const firsts = TOPIC_PATTERN_ORDER.map((p) => {
+    const group = TR_VERBS.filter((verb) => verb.pattern === p);
+    return group.length > 0 ? group[offset % group.length] : undefined;
+  }).filter((verb): verb is TrVerbEntry => verb !== undefined);
   const rest = TR_VERBS.filter((verb) => !firsts.includes(verb));
-  return [...firsts, ...rest].slice(0, max);
+  const start = rest.length > 0 ? offset % rest.length : 0;
+  return [...firsts, ...rest.slice(start), ...rest.slice(0, start)].slice(0, max);
 }

@@ -13,6 +13,7 @@ import {
   grammarIndexHref,
   grammarTopicHref,
   LANGUAGE_LABEL,
+  publicLevelFor,
   tryFormsHref,
   verbHref,
   verbIndexHref,
@@ -50,9 +51,17 @@ export function keyForms(verb: TrVerbEntry): { label: string; form: string }[] {
   );
 }
 
-/** Up to `max` other verbs sharing this verb's pattern, in list order. */
+/**
+ * Up to `max` other verbs sharing this verb's pattern: the ones after it in list
+ * order, wrapping to the start of the pattern. A sliding window rather than the
+ * first `max` of the pattern, so every verb in a pattern with another member is
+ * linked from some other verb page — not just the first few of each group.
+ */
 export function samePatternVerbs(verb: TrVerbEntry, max = 4): TrVerbEntry[] {
-  return TR_VERBS.filter((v) => v.pattern === verb.pattern && v.slug !== verb.slug).slice(0, max);
+  const group = TR_VERBS.filter((v) => v.pattern === verb.pattern);
+  const i = group.findIndex((v) => v.slug === verb.slug);
+  const others = [...group.slice(i + 1), ...group.slice(0, Math.max(i, 0))];
+  return others.slice(0, max);
 }
 
 /**
@@ -151,6 +160,9 @@ export function VerbPage({ verb }: { verb: TrVerbEntry }) {
         <div className="flex flex-col gap-s-8">
           {TR_SECTIONS.map((section) => {
             const practiceKey = practicePointFor(section.id);
+            // Narrowed like `grammar-topic.tsx`: a level the public drill does
+            // not offer would build a `tryFormsHref` the API rejects with a 400.
+            const practiceLevel = publicLevelFor('TR', section.cefr);
             return (
               <section
                 key={section.id}
@@ -174,9 +186,9 @@ export function VerbPage({ verb }: { verb: TrVerbEntry }) {
                   >
                     How it works →
                   </Link>
-                  {practiceKey && (
+                  {practiceKey && practiceLevel && (
                     <Link
-                      href={tryFormsHref('TR', section.cefr, practiceKey)}
+                      href={tryFormsHref('TR', practiceLevel, practiceKey)}
                       className="text-ink-2 underline underline-offset-2 hover:text-ink"
                     >
                       Practice →

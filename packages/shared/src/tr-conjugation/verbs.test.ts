@@ -261,4 +261,16 @@ describe('verbsForTopic', () => {
   it('returns nothing for a topic that is not a verb-page section', () => {
     expect(verbsForTopic('a1-noun-plural')).toEqual([]);
   });
+
+  it('rotates the examples by topic, so topic pages do not all link the same verbs', () => {
+    const topics = [...new Set(TR_SECTIONS.map((s) => s.topicSlug))];
+    const sets = topics.map((t) => verbsForTopic(t).map((v) => v.slug).join(','));
+    expect(new Set(sets).size).toBe(topics.length);
+    const linked = new Set(topics.flatMap((t) => verbsForTopic(t).map((v) => v.slug)));
+    expect(linked.size).toBeGreaterThan(4 * 2);
+  });
+
+  it('is deterministic for a topic', () => {
+    expect(verbsForTopic('a2-aorist')).toEqual(verbsForTopic('a2-aorist'));
+  });
 });
