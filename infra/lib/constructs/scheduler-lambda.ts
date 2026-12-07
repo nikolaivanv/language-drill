@@ -92,7 +92,7 @@ export class SchedulerLambdaConstruct extends Construct {
         esbuildArgs: {
           '--alias:@language-drill/shared': path.join(
             projectRoot,
-            'packages/shared/src/index.ts',
+            'packages/shared/src',
           ),
           '--alias:@language-drill/db': path.join(
             projectRoot,
