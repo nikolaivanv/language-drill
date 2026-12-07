@@ -34,6 +34,8 @@ vi.mock('@language-drill/db', () => ({
   playlists: {},
   playlistItems: {},
   exerciseFlags: {},
+  conversationSessions: {},
+  conversationTurns: {},
 }));
 
 vi.mock('@language-drill/ai', () => ({

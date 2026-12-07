@@ -18,6 +18,8 @@ import {
   playlistItems,
   usageEvents,
   exerciseFlags,
+  conversationSessions,
+  conversationTurns,
 } from '@language-drill/db';
 import type { db as DbType } from '../db';
 
@@ -43,6 +45,7 @@ export const USER_EXPORT_TABLES = [
   { key: 'playlists', table: playlists },
   { key: 'usageEvents', table: usageEvents },
   { key: 'exerciseFlags', table: exerciseFlags },
+  { key: 'conversationSessions', table: conversationSessions },
 ] as const;
 
 export async function collectUserExport(
@@ -67,6 +70,13 @@ export async function collectUserExport(
     .from(playlistItems)
     .innerJoin(playlists, eq(playlistItems.playlistId, playlists.id))
     .where(eq(playlists.userId, userId));
+
+  // Conversation turns belong to the user's sessions (no direct user_id).
+  out.conversationTurns = await db
+    .select()
+    .from(conversationTurns)
+    .innerJoin(conversationSessions, eq(conversationTurns.sessionId, conversationSessions.id))
+    .where(eq(conversationSessions.userId, userId));
 
   out.exportedAt = new Date().toISOString();
   return out;
