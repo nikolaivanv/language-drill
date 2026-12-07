@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { TR_VERBS, findTrVerb, type TrVerbEntry } from '@language-drill/shared';
+import { TR_SECTIONS, TR_VERBS, findTrVerb, type TrVerbEntry } from '@language-drill/shared';
 import { keyForms, VerbPage } from '../../../../components/public/verbs/verb-page';
 import { verbHref } from '../../../../lib/public-paths';
 import { publicPageMetadata } from '../../../../lib/public-metadata';
@@ -32,9 +32,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     .map((f) => `${f.label.toLowerCase()} ${f.form}`)
     .join(', ');
   return publicPageMetadata({
-    title: `${verb.infinitive} conjugation — all Turkish tenses`,
+    // "core", not "all": the page shows the TR_SECTIONS tenses and moods, not
+    // e.g. the pluperfect or the future-in-the-past.
+    title: `${verb.infinitive} conjugation — core Turkish tenses`,
     description:
-      `${verb.infinitive} (${verb.gloss}) conjugated in every Turkish tense: ${forms}. ` +
+      `${verb.infinitive} (${verb.gloss}) conjugated in ${TR_SECTIONS.length} core Turkish tenses and moods: ${forms}. ` +
       'Positive, negative and question forms for each person.',
     path: verbHref('TR', verb.slug),
   });

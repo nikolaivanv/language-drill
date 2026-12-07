@@ -1,6 +1,7 @@
 import Link from 'next/link';
-import { TR_VERBS, type TrVerbEntry, type TrVerbPattern } from '@language-drill/shared';
-import { grammarIndexHref, verbHref } from '../../../lib/public-paths';
+import { TR_SECTIONS, TR_VERBS, type TrVerbEntry, type TrVerbPattern } from '@language-drill/shared';
+import { grammarIndexHref, verbHref, verbIndexHref } from '../../../lib/public-paths';
+import { SITE_NAME } from '../../../lib/public-metadata';
 import { PublicHeader } from '../public-header';
 import { AppFooter } from '../../shell/app-footer';
 
@@ -13,6 +14,48 @@ const GROUPS: readonly { pattern: TrVerbPattern; label: string }[] = [
   { pattern: 'compound', label: 'Compound verbs' },
 ];
 
+const SITE = 'https://www.langdrill.app';
+
+/**
+ * `Turkish grammar › Turkish verbs`, plus the matching `BreadcrumbList` JSON-LD —
+ * the index's way back into the grammar library, in the same bar the verb pages
+ * and `TopicBreadcrumbs` use.
+ */
+function VerbIndexBreadcrumbs() {
+  const hub = grammarIndexHref('TR');
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE_NAME, item: SITE },
+      { '@type': 'ListItem', position: 2, name: 'Turkish grammar', item: `${SITE}${hub}` },
+      { '@type': 'ListItem', position: 3, name: 'Turkish verbs', item: `${SITE}${verbIndexHref('TR')}` },
+    ],
+  };
+  const link = 'text-ink-2 underline-offset-[3px] hover:text-ink hover:underline';
+  return (
+    <>
+      <nav aria-label="Breadcrumb" className="border-b border-rule py-s-3">
+        <ol className="t-body m-0 flex list-none flex-wrap items-baseline gap-x-s-2 gap-y-[2px] p-0">
+          <li>
+            <Link href={hub} className={link}>
+              Turkish grammar
+            </Link>
+          </li>
+          <li aria-hidden="true" className="text-ink-mute">›</li>
+          <li aria-current="page" className="font-medium text-ink">
+            Turkish verbs
+          </li>
+        </ol>
+      </nav>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+    </>
+  );
+}
+
 /** `/turkish/verbs`: every verb with a conjugation page, grouped by pattern. Static. */
 export function VerbIndex() {
   const groups = GROUPS.map((g) => ({
@@ -24,11 +67,12 @@ export function VerbIndex() {
     <div className="mx-auto flex max-w-[860px] flex-col px-s-4 py-s-6">
       <PublicHeader activeLanguage="TR" languageHref={(l) => grammarIndexHref(l)} />
       <main className="flex flex-col gap-s-5 pt-s-6">
+        <VerbIndexBreadcrumbs />
         <div className="flex flex-col gap-s-2">
           <h1 className="t-display-l">Turkish verb conjugation</h1>
           <p className="t-body text-ink-mute">
-            {TR_VERBS.length} common verbs, each conjugated in every tense, grouped by how they
-            behave.
+            {TR_VERBS.length} common verbs, each conjugated in {TR_SECTIONS.length} core tenses and
+            moods, grouped by how they behave.
           </p>
         </div>
         {groups.map((g) => (

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { TR_VERBS } from '@language-drill/shared';
-import { verbHref } from '../../../../lib/public-paths';
+import { render, screen, within } from '@testing-library/react';
+import { TR_SECTIONS, TR_VERBS } from '@language-drill/shared';
+import { grammarIndexHref, verbHref } from '../../../../lib/public-paths';
 import { VerbIndex } from '../verb-index';
+import { metadata } from '../../../../app/turkish/verbs/page';
 import { TopicVerbExamples } from '../topic-verb-examples';
 
 vi.mock('../../../legal/legal-links', () => ({
@@ -18,6 +19,32 @@ describe('VerbIndex', () => {
       expect(link).toHaveAttribute('href', verbHref('TR', v.slug));
     }
     expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(1);
+  });
+
+  it('renders a breadcrumb back to the Turkish grammar hub, with BreadcrumbList JSON-LD', () => {
+    const { container } = render(<VerbIndex />);
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumbs).getByRole('link', { name: 'Turkish grammar' })).toHaveAttribute(
+      'href',
+      grammarIndexHref('TR'),
+    );
+    const ld = container.querySelector('script[type="application/ld+json"]');
+    const json = JSON.parse(ld?.textContent ?? '{}');
+    expect(json['@type']).toBe('BreadcrumbList');
+    expect(json.itemListElement.map((i: { name: string }) => i.name).slice(1)).toEqual([
+      'Turkish grammar',
+      'Turkish verbs',
+    ]);
+  });
+
+  it('claims only the tenses the pages actually show', () => {
+    render(<VerbIndex />);
+    const n = `${TR_SECTIONS.length} core tenses and moods`;
+    expect(screen.getByText(new RegExp(n))).toBeInTheDocument();
+    expect(screen.queryByText(/every tense/)).toBeNull();
+    expect(String(metadata.title)).not.toMatch(/every tense/);
+    expect(metadata.description).toContain(n);
+    expect(metadata.description).not.toMatch(/every tense/);
   });
 });
 
