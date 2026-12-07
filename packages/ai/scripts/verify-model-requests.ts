@@ -73,8 +73,10 @@ export const VERIFY_SURFACES: readonly VerifySurface[] = [
   { surface: "theory-generation", tool: THEORY_GENERATION_TOOL },
   { surface: "theory-validation", tool: THEORY_VALIDATION_TOOL },
   { surface: "qa-crafter", tool: QA_CRAFTER_TOOL },
-  // Haiku 5.5 in production; listed so the planned Sonnet 5.5 A/B is pre-verified.
+  // Sonnet 5.5 (effort low) in production.
   { surface: "conversation-interlocutor", tool: CONVERSATION_INTERLOCUTOR_TOOL },
+  // Haiku 5.5 in production, which SURFACE_MODELS does not cover; listed so a
+  // Sonnet/Opus switch is pre-verified.
   { surface: "conversation-hints", tool: CONVERSATION_HINTS_TOOL },
   // Sonnet 5.5 in production (auto tool choice + strict, nullable naturalTip via anyOf).
   { surface: "conversation-debrief", tool: CONVERSATION_DEBRIEF_TOOL },
