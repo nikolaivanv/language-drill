@@ -8,6 +8,11 @@ export default defineConfig({
   },
   resolve: {
     alias: {
+      // Listed before the bare package: a string alias also matches subpaths.
+      "@language-drill/shared/conversation-scenarios": path.resolve(
+        __dirname,
+        "../shared/src/conversation-scenarios/index.ts",
+      ),
       "@language-drill/shared": path.resolve(
         __dirname,
         "../shared/src/index.ts",

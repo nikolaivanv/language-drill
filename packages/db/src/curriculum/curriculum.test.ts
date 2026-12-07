@@ -1,5 +1,5 @@
+import { CONVERSATION_SCENARIOS } from '@language-drill/shared/conversation-scenarios';
 import {
-  CONVERSATION_SCENARIOS,
   ExerciseType,
   Language,
   resolveTheoryCategory,

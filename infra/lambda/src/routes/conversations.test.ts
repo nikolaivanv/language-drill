@@ -1,10 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Hono } from 'hono';
-import {
-  getConversationScenario,
-  pickVariant,
-  type ConversationScenario,
-} from '@language-drill/shared';
+import type { ConversationScenario } from '@language-drill/shared';
+import { getConversationScenario, pickVariant } from '@language-drill/shared/conversation-scenarios';
 import type { ConversationTurn } from '@language-drill/db';
 
 // ---------------------------------------------------------------------------

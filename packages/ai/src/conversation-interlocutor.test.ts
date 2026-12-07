@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type Anthropic from "@anthropic-ai/sdk";
-import { getConversationScenario, type ConversationScenario } from "@language-drill/shared";
+import type { ConversationScenario } from "@language-drill/shared";
+import { JUDGE_ONLY_FACT_PREFIX, getConversationScenario } from "@language-drill/shared/conversation-scenarios";
 
 import {
   CONVERSATION_INTERLOCUTOR_EFFORT,
@@ -125,7 +126,7 @@ describe("conversation interlocutor system prompt", () => {
       "Things that happen in the scene happen through what you say",
     );
     expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain("never a stage direction");
-    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain('"(Solo para ti, no lo digas)"');
+    expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain(`"${JUDGE_ONLY_FACT_PREFIX}"`);
     expect(CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT).toContain("Use it only to decide goalsCompleted");
   });
 

@@ -2,13 +2,8 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { z } from 'zod';
 import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
-import {
-  Language,
-  getConversationScenario,
-  pickVariant,
-  scenariosFor,
-  type HintLadder,
-} from '@language-drill/shared';
+import { Language, type HintLadder } from '@language-drill/shared';
+import { getConversationScenario, pickVariant, scenariosFor } from '@language-drill/shared/conversation-scenarios';
 import {
   conversationSessions,
   conversationTurns,

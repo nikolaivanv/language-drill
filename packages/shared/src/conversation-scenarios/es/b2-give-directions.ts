@@ -1,4 +1,4 @@
-import { B2, ES, type ConversationScenario } from '../types';
+import { B2, ES, JUDGE_ONLY_FACT_PREFIX, type ConversationScenario } from '../types';
 
 // Role reversal: the learner is the local and holds the route; the
 // interlocutor is the lost tourist who needs it. Goals measure whether the
@@ -49,7 +49,7 @@ export const esB2GiveDirections: ConversationScenario = {
       ],
       interlocutorFacts: [
         'Buscas la catedral: tienes una visita guiada a las 12 y son las 11:40.',
-        '(Solo para ti, no lo digas) Tú no conoces el sitio: te tienes que enterar por lo que te expliquen. Camino más rápido: hasta el final de la calle Ancha, subir las escaleras, pasar por el arco de piedra y la catedral queda a la derecha. Camino sin escaleras: seguir por la calle Ancha hasta la rotonda, girar a la izquierda por la calle del Carmen, que es una cuesta suave, y la plaza de la catedral queda a la izquierda. Úsalo solo para juzgar si la explicación es correcta; si lo que te dicen no coincide, no lo corrijas: pregunta o repite lo que has entendido.',
+        `${JUDGE_ONLY_FACT_PREFIX} Tú no conoces el sitio: te tienes que enterar por lo que te expliquen. Camino más rápido: hasta el final de la calle Ancha, subir las escaleras, pasar por el arco de piedra y la catedral queda a la derecha. Camino sin escaleras: seguir por la calle Ancha hasta la rotonda, girar a la izquierda por la calle del Carmen, que es una cuesta suave, y la plaza de la catedral queda a la izquierda. Úsalo solo para juzgar si la explicación es correcta; si lo que te dicen no coincide, no lo corrijas: pregunta o repite lo que has entendido.`,
         'Vienes de la estación arrastrando una maleta grande y pesada; no puedes subir escaleras con ella. No lo digas al principio: menciónalo cuando ya te hayan explicado la ruta.',
         'La primera vez que oyes "calle del Carmen" entiendes "calle del Carmelo"; si te corrigen, lo repites bien.',
         'Repite los pasos en voz alta para comprobar que lo has entendido.',
@@ -65,7 +65,7 @@ export const esB2GiveDirections: ConversationScenario = {
       ],
       interlocutorFacts: [
         'Buscas la estación de tren: tu tren sale a las 17:15 y son las 16:45.',
-        '(Solo para ti, no lo digas) Tú no conoces el sitio: te tienes que enterar por lo que te expliquen. Camino más rápido: atravesar el mercado, salir por la puerta de atrás, bajar las escaleras al paso subterráneo y la estación está al otro lado. Camino sin escaleras: salir por la puerta principal, cruzar la avenida de la Paz en el semáforo, girar a la derecha y seguir todo recto. Úsalo solo para juzgar si la explicación es correcta; si lo que te dicen no coincide, no lo corrijas: pregunta o repite lo que has entendido.',
+        `${JUDGE_ONLY_FACT_PREFIX} Tú no conoces el sitio: te tienes que enterar por lo que te expliquen. Camino más rápido: atravesar el mercado, salir por la puerta de atrás, bajar las escaleras al paso subterráneo y la estación está al otro lado. Camino sin escaleras: salir por la puerta principal, cruzar la avenida de la Paz en el semáforo, girar a la derecha y seguir todo recto. Úsalo solo para juzgar si la explicación es correcta; si lo que te dicen no coincide, no lo corrijas: pregunta o repite lo que has entendido.`,
         'Vas con tu bebé en un carrito; las escaleras son un problema. No lo digas al principio: menciónalo cuando ya te hayan explicado la ruta.',
         'No sabes si "el paso subterráneo" es una calle o un túnel; pregúntalo.',
         'Repite los pasos en voz alta para comprobar que lo has entendido.',
@@ -81,7 +81,7 @@ export const esB2GiveDirections: ConversationScenario = {
       ],
       interlocutorFacts: [
         'Buscas el puerto: el ferry a la isla sale a las 19:00 y tienes que comprar el billete antes.',
-        '(Solo para ti, no lo digas) Tú no conoces el sitio: te tienes que enterar por lo que te expliquen. Camino más rápido: bajar las escaleras del mirador y seguir a la izquierda por el paseo marítimo hasta el puerto. Camino sin escaleras: volver por la calle Mayor, girar a la derecha en la iglesia, bajar por la rampa hasta la carretera del puerto y seguirla hasta el puerto. Úsalo solo para juzgar si la explicación es correcta; si lo que te dicen no coincide, no lo corrijas: pregunta o repite lo que has entendido.',
+        `${JUDGE_ONLY_FACT_PREFIX} Tú no conoces el sitio: te tienes que enterar por lo que te expliquen. Camino más rápido: bajar las escaleras del mirador y seguir a la izquierda por el paseo marítimo hasta el puerto. Camino sin escaleras: volver por la calle Mayor, girar a la derecha en la iglesia, bajar por la rampa hasta la carretera del puerto y seguirla hasta el puerto. Úsalo solo para juzgar si la explicación es correcta; si lo que te dicen no coincide, no lo corrijas: pregunta o repite lo que has entendido.`,
         'Llevas una bicicleta de alquiler y no puedes bajarla por escaleras. No lo digas al principio: menciónalo cuando ya te hayan explicado la ruta.',
         'No sabes dónde se compran los billetes del ferry; pregúntalo.',
         'Repite los pasos en voz alta para comprobar que lo has entendido.',

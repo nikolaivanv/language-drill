@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import * as root from '../index';
 import { CefrLevel, Language } from '../index';
 
 import {
   CONVERSATION_SCENARIOS,
+  JUDGE_ONLY_FACT_PREFIX,
   getConversationScenario,
   pickVariant,
   scenariosFor,
@@ -145,7 +147,7 @@ describe('conversation scenarios', () => {
       if (!s.goals.some((g) => /judge-only facts/.test(g.doneWhenEn))) continue;
       for (const v of s.variants) {
         expect(
-          v.interlocutorFacts.some((f) => f.startsWith('(Solo para ti, no lo digas)')),
+          v.interlocutorFacts.some((f) => f.startsWith(JUDGE_ONLY_FACT_PREFIX)),
           `${s.key}/${v.id}`,
         ).toBe(true);
       }
@@ -219,5 +221,15 @@ describe('pickVariant', () => {
 
   it('pickVariant throws on an empty variant list', () => {
     expect(() => pickVariant([], ['a'])).toThrow();
+  });
+});
+
+describe('scenario data stays out of the root barrel', () => {
+  // Web client components import `@language-drill/shared`; hidden facts and
+  // judge criteria must only be reachable through the server-side subpath.
+  it('exports no scenario values from @language-drill/shared', () => {
+    for (const name of ['CONVERSATION_SCENARIOS', 'getConversationScenario', 'scenariosFor', 'pickVariant', 'JUDGE_ONLY_FACT_PREFIX']) {
+      expect(name in root, name).toBe(false);
+    }
   });
 });

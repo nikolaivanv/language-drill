@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type Anthropic from "@anthropic-ai/sdk";
-import { getConversationScenario, type ConversationScenario } from "@language-drill/shared";
+import type { ConversationScenario } from "@language-drill/shared";
+import { getConversationScenario } from "@language-drill/shared/conversation-scenarios";
 
 import {
   CONVERSATION_HINTS_MODEL,

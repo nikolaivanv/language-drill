@@ -18,7 +18,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { getGrammarPoint, grammarPointsAtOrBelow, requireEnv } from "@language-drill/db";
-import { getConversationScenario, type ConversationScenario } from "@language-drill/shared";
+import type { ConversationScenario } from "@language-drill/shared";
+import { getConversationScenario } from "@language-drill/shared/conversation-scenarios";
 
 import {
   CONVERSATION_DEBRIEF_MODEL,

@@ -6,7 +6,7 @@
 import type { Context } from 'hono';
 import { z } from 'zod';
 import { and, asc, count, eq, gte, sql } from 'drizzle-orm';
-import { getConversationScenario } from '@language-drill/shared';
+import { getConversationScenario } from '@language-drill/shared/conversation-scenarios';
 import type { CefrLevel, ConversationScenario, HintLadder, DebriefAnalysis } from '@language-drill/shared';
 import {
   POLLY_NEURAL_MAX_CHARS,

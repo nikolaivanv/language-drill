@@ -102,6 +102,13 @@ export interface Debrief {
   lookedUpWords: Array<{ term: string; glossEn: string }>;
 }
 
+/**
+ * Marks an interlocutor fact the character uses only to judge the learner's
+ * goals and must never say. The interlocutor system prompt names it, so both
+ * read this one constant.
+ */
+export const JUDGE_ONLY_FACT_PREFIX = '(Solo para ti, no lo digas)';
+
 export const ES = 'ES' as Language.ES;
 export const A2 = 'A2' as CefrLevel.A2;
 export const B1 = 'B1' as CefrLevel.B1;

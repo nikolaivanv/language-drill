@@ -1,4 +1,4 @@
-import { A2, ES, type ConversationScenario } from '../types';
+import { A2, ES, JUDGE_ONLY_FACT_PREFIX, type ConversationScenario } from '../types';
 
 export const esA2TrainTicket: ConversationScenario = {
   key: 'es-a2-train-ticket',
@@ -40,7 +40,7 @@ export const esA2TrainTicket: ConversationScenario = {
         'You would like a window seat if possible.',
       ],
       interlocutorFacts: [
-        '(Solo para ti, no lo digas) El viajero necesita un billete de ida para una persona a Sevilla, mañana por la mañana, con llegada antes del mediodía. Úsalo solo para juzgar el objetivo «ticket».',
+        `${JUDGE_ONLY_FACT_PREFIX} El viajero necesita un billete de ida para una persona a Sevilla, mañana por la mañana, con llegada antes del mediodía. Úsalo solo para juzgar el objetivo «ticket».`,
         'Trenes a Sevilla mañana por la mañana: a las 8:00 (llega a las 10:30) y a las 9:30 (llega a las 12:00).',
         'Billete de ida en clase turista: 45 €.',
         'Solo quedan asientos de ventanilla en el tren de las 9:30; en el de las 8:00 solo hay pasillo.',
@@ -54,7 +54,7 @@ export const esA2TrainTicket: ConversationScenario = {
         'You want to come back on Sunday evening.',
       ],
       interlocutorFacts: [
-        '(Solo para ti, no lo digas) El viajero necesita un billete de ida y vuelta a Girona para una persona: ida hoy, lo antes posible, y vuelta el domingo por la tarde. Úsalo solo para juzgar el objetivo «ticket».',
+        `${JUDGE_ONLY_FACT_PREFIX} El viajero necesita un billete de ida y vuelta a Girona para una persona: ida hoy, lo antes posible, y vuelta el domingo por la tarde. Úsalo solo para juzgar el objetivo «ticket».`,
         'El próximo tren a Girona sale a las 11:15 y llega a las 12:30.',
         'Vuelta el domingo por la tarde: hay un tren a las 18:40 y otro a las 20:10.',
         'Billete de ida y vuelta: 32 €.',
@@ -68,7 +68,7 @@ export const esA2TrainTicket: ConversationScenario = {
         'You need to be in Madrid before 18:00.',
       ],
       interlocutorFacts: [
-        '(Solo para ti, no lo digas) El viajero necesita dos billetes de ida a Madrid para esta tarde, uno de adulto y otro para su hijo de 8 años, con llegada antes de las 18:00. Úsalo solo para juzgar el objetivo «ticket».',
+        `${JUDGE_ONLY_FACT_PREFIX} El viajero necesita dos billetes de ida a Madrid para esta tarde, uno de adulto y otro para su hijo de 8 años, con llegada antes de las 18:00. Úsalo solo para juzgar el objetivo «ticket».`,
         'Trenes a Madrid esta tarde: a las 16:05 (llega a las 17:50) y a las 17:30 (llega a las 19:15).',
         'Billete de ida adulto: 28 €. Los niños de 4 a 13 años tienen un 40 % de descuento: 16,80 €. Total para los dos: 44,80 €.',
         'El tren de las 16:05 sale de la vía 2; el de las 17:30, de la vía 5.',

@@ -10,6 +10,8 @@ import { esB2GiveDirections } from './es/b2-give-directions';
 import { esB2LandlordRepair } from './es/b2-landlord-repair';
 import type { ConversationScenario } from './types';
 
+export { JUDGE_ONLY_FACT_PREFIX } from './types';
+
 export type {
   ConversationGoal,
   ConversationRegister,

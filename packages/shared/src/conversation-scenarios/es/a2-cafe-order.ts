@@ -1,4 +1,4 @@
-import { A2, ES, type ConversationScenario } from '../types';
+import { A2, ES, JUDGE_ONLY_FACT_PREFIX, type ConversationScenario } from '../types';
 
 export const esA2CafeOrder: ConversationScenario = {
   key: 'es-a2-cafe-order',
@@ -42,7 +42,7 @@ export const esA2CafeOrder: ConversationScenario = {
       ],
       interlocutorFacts: [
         'Precios: café con leche 1,80 €; cortado 1,50 €; tostada con tomate 2,50 €; tostada con mantequilla y mermelada 2,20 €.',
-        '(Solo para ti, no lo digas) El cliente quiere un café con leche y una tostada con tomate. El objetivo «order» está cumplido cuando haya pedido esas dos cosas y tú se las hayas confirmado.',
+        `${JUDGE_ONLY_FACT_PREFIX} El cliente quiere un café con leche y una tostada con tomate. El objetivo «order» está cumplido cuando haya pedido esas dos cosas y tú se las hayas confirmado.`,
         'En tu siguiente intervención, justo después de confirmar el pedido, sírvelo diciéndolo en voz alta, con un error: el cortado en lugar del café con leche («Aquí tienes: un cortado y una tostada con tomate.»). No digas otra vez que ahora lo traes; sírvelo directamente. Si el cliente te dice que no es lo que pidió, pide perdón y cámbialo.',
         'El total con el café con leche es 4,30 €.',
         'Se puede pagar con tarjeta o en efectivo.',
@@ -56,7 +56,7 @@ export const esA2CafeOrder: ConversationScenario = {
       ],
       interlocutorFacts: [
         'Precios: zumo de naranja natural 3,00 €; zumo de melocotón (de botella) 2,20 €; cruasán 1,90 €; el agua del grifo es gratis.',
-        '(Solo para ti, no lo digas) El cliente quiere un zumo de naranja natural, un cruasán y un vaso de agua del grifo. El objetivo «order» está cumplido cuando haya pedido las tres cosas y tú se las hayas confirmado.',
+        `${JUDGE_ONLY_FACT_PREFIX} El cliente quiere un zumo de naranja natural, un cruasán y un vaso de agua del grifo. El objetivo «order» está cumplido cuando haya pedido las tres cosas y tú se las hayas confirmado.`,
         'En tu siguiente intervención, justo después de confirmar el pedido, sírvelo diciéndolo en voz alta, con un error: un zumo de melocotón de botella en lugar del natural de naranja («Aquí tienes: un zumo de melocotón, el cruasán y el agua.»). No digas otra vez que ahora lo traes; sírvelo directamente. Si el cliente te dice que no es lo que pidió, pide perdón y cámbialo.',
         'El total con el zumo natural es 4,90 €.',
         'Se puede pagar con tarjeta o en efectivo.',
@@ -70,7 +70,7 @@ export const esA2CafeOrder: ConversationScenario = {
       ],
       interlocutorFacts: [
         'Precios: café solo 1,40 € (normal o descafeinado, mismo precio); bocadillo de jamón 4,50 €; bocadillo de tortilla 4,00 €.',
-        '(Solo para ti, no lo digas) El cliente quiere dos cafés solos, uno de ellos descafeinado, y un bocadillo de jamón para compartir. El objetivo «order» está cumplido cuando haya pedido las tres cosas (incluido el descafeinado) y tú se las hayas confirmado.',
+        `${JUDGE_ONLY_FACT_PREFIX} El cliente quiere dos cafés solos, uno de ellos descafeinado, y un bocadillo de jamón para compartir. El objetivo «order» está cumplido cuando haya pedido las tres cosas (incluido el descafeinado) y tú se las hayas confirmado.`,
         'En tu siguiente intervención, justo después de confirmar el pedido, sírvelo diciéndolo en voz alta, con un error: los dos cafés normales, ninguno descafeinado («Aquí tenéis: dos solos, los dos normales, y el bocadillo de jamón.»). No digas otra vez que ahora lo traes; sírvelo directamente. Si el cliente te dice que uno era descafeinado, pide perdón y cambia uno por un descafeinado.',
         'El total es 7,30 €.',
         'Se puede pagar con tarjeta o en efectivo.',
