@@ -6,6 +6,8 @@ import {
   grammarTopicHref,
   publicLevelFor,
   tryFormsHref,
+  verbHref,
+  verbIndexHref,
 } from './public-paths';
 
 describe('public paths', () => {
@@ -23,6 +25,12 @@ describe('public paths', () => {
     expect(tryFormsHref('ES', 'A2', 'es-a2-preterite')).toBe(
       '/try/forms?lang=ES&level=A2&point=es-a2-preterite',
     );
+  });
+
+  it('builds Turkish verb page hrefs, percent-encoding the slug', () => {
+    expect(verbIndexHref('TR')).toBe('/turkish/verbs');
+    expect(verbHref('TR', 'gitmek')).toBe('/turkish/verbs/gitmek');
+    expect(verbHref('TR', 'görmek')).toBe('/turkish/verbs/g%C3%B6rmek');
   });
 
   it('omits the point when there is none', () => {

@@ -16,6 +16,7 @@ import { TopicToc } from './topic-toc';
 import { PracticeRail } from './practice-rail';
 import { QuickCheck } from './quick-check';
 import { RelatedTopicsGrid } from './related-topics-grid';
+import { TopicVerbExamples } from '../verbs/topic-verb-examples';
 import {
   sameSubjectTopics,
   subjectIdFor,
@@ -276,6 +277,7 @@ export async function GrammarTopic({
         </div>
 
         <RelatedTopicsGrid lang={lang} related={envelope.related} />
+        {lang === 'TR' && <TopicVerbExamples topicSlug={topicId} />}
         {topics && subject && (
           <SubjectTopicList lang={lang} subject={subject} currentId={topicId} topics={topics} />
         )}

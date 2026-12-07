@@ -239,4 +239,23 @@ describe('SubjectTopicList', () => {
     );
     expect(container.querySelector('nav')).toBeNull();
   });
+
+  it('renders conjugated examples on a Turkish topic with a conjugation section', async () => {
+    vi.mocked(fetchPublicTopic).mockResolvedValue(TOPIC_FIXTURE);
+    vi.mocked(fetchPublicTopicList).mockResolvedValue(TOPIC_LIST);
+    render(await GrammarTopic({ lang: 'TR', topicId: 'a2-aorist' }));
+    const nav = screen.getByRole('navigation', { name: 'Conjugated examples' });
+    const hrefs = within(nav).getAllByRole('link').map((a) => a.getAttribute('href'));
+    expect(hrefs.length).toBeGreaterThan(0);
+    for (const h of hrefs) expect(h).toMatch(/^\/turkish\/verbs\/.+#aorist$/);
+  });
+
+  it('renders no conjugated examples for ES or a TR topic without a section', async () => {
+    vi.mocked(fetchPublicTopic).mockResolvedValue(TOPIC_FIXTURE);
+    vi.mocked(fetchPublicTopicList).mockResolvedValue(TOPIC_LIST);
+    render(await GrammarTopic({ lang: 'ES', topicId: 'a2-aorist' }));
+    expect(screen.queryByRole('navigation', { name: 'Conjugated examples' })).toBeNull();
+    render(await GrammarTopic({ lang: 'TR', topicId: 'a2-ser-vs-estar' }));
+    expect(screen.queryByRole('navigation', { name: 'Conjugated examples' })).toBeNull();
+  });
 });

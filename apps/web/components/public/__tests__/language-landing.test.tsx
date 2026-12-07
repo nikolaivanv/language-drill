@@ -111,4 +111,24 @@ describe('LanguageLanding', () => {
     expect(within(rail).getByRole('link', { name: 'deutsch' })).toHaveAttribute('href', '/german');
     expect(within(rail).getByRole('link', { name: 'türkçe' })).toHaveAttribute('href', '/turkish');
   });
+
+  it('links the Turkish landing to the verb index, and no other language', async () => {
+    const { unmount } = render(await LanguageLanding({ lang: 'TR' }));
+    expect(screen.getByRole('link', { name: /Verb conjugation/ })).toHaveAttribute(
+      'href',
+      '/turkish/verbs',
+    );
+    unmount();
+    render(await LanguageLanding({ lang: 'ES' }));
+    expect(screen.queryByRole('link', { name: /Verb conjugation/ })).toBeNull();
+  });
+
+  it('keeps the Turkish verb link when the points fetch fails', async () => {
+    fetchMock.mockRejectedValue(new Error('network down'));
+    render(await LanguageLanding({ lang: 'TR' }));
+    expect(screen.getByRole('link', { name: /Verb conjugation/ })).toHaveAttribute(
+      'href',
+      '/turkish/verbs',
+    );
+  });
 });

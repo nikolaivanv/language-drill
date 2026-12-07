@@ -9,7 +9,7 @@ import {
 import { PublicHeader } from './public-header';
 import { LandingTryBlock } from './landing-try-block';
 import { TrackedLink } from '../analytics/tracked-link';
-import { LANDING_PATH, grammarIndexHref } from '../../lib/public-paths';
+import { LANDING_PATH, grammarIndexHref, verbIndexHref } from '../../lib/public-paths';
 
 export { LANDING_PATH };
 
@@ -175,6 +175,18 @@ export async function LanguageLanding({ lang }: { lang: PublicLanguage }) {
               </div>
             ))}
           </section>
+        )}
+
+        {/* Static link to a static page: deliberately outside the points gate. */}
+        {lang === 'TR' && (
+          <p className="t-body">
+            <Link
+              href={verbIndexHref('TR')}
+              className="text-ink-2 underline underline-offset-2 hover:text-ink"
+            >
+              Verb conjugation →
+            </Link>
+          </p>
         )}
 
         <section className="flex flex-col gap-s-2 border-t border-rule pt-s-5">

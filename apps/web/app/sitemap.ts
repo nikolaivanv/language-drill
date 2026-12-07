@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
-import type { PublicLanguage } from '@language-drill/shared';
+import { TR_VERBS, type PublicLanguage } from '@language-drill/shared';
 import { fetchPublicTopicList } from '../lib/public-theory';
-import { grammarIndexHref, grammarTopicHref } from '../lib/public-paths';
+import { grammarIndexHref, grammarTopicHref, verbHref, verbIndexHref } from '../lib/public-paths';
 
 /**
  * The pages that should be found in search.
@@ -86,6 +86,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/try/forms`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${SITE}/why-not-chatgpt`, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${SITE}/academic-rigour`, changeFrequency: 'monthly', priority: 0.5 },
+    // Committed data, no fetch: these must survive a failing theory API.
+    { url: `${SITE}${verbIndexHref('TR')}`, changeFrequency: 'weekly', priority: 0.8 },
+    ...TR_VERBS.map((v) => ({
+      url: `${SITE}${verbHref('TR', v.slug)}`,
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
+    })),
     ...(await grammarEntries()),
   ];
 }

@@ -715,6 +715,12 @@ export { grammarPointFingerprint } from "./grammar-point-fingerprint";
 export * from "./public-levels";
 
 // ---------------------------------------------------------------------------
+// Turkish conjugation engine (public verb pages)
+// ---------------------------------------------------------------------------
+
+export * from './tr-conjugation';
+
+// ---------------------------------------------------------------------------
 // Conversation practice — hand-authored goal-driven scenarios
 //
 // Types only. The scenario DATA (hidden interlocutor facts, goal judge
