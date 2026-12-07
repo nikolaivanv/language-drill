@@ -122,4 +122,13 @@ describe('LanguageLanding', () => {
     render(await LanguageLanding({ lang: 'ES' }));
     expect(screen.queryByRole('link', { name: /Verb conjugation/ })).toBeNull();
   });
+
+  it('keeps the Turkish verb link when the points fetch fails', async () => {
+    fetchMock.mockRejectedValue(new Error('network down'));
+    render(await LanguageLanding({ lang: 'TR' }));
+    expect(screen.getByRole('link', { name: /Verb conjugation/ })).toHaveAttribute(
+      'href',
+      '/turkish/verbs',
+    );
+  });
 });

@@ -138,22 +138,12 @@ export async function LanguageLanding({ lang }: { lang: PublicLanguage }) {
               {/* This is the edge that makes the grammar hub reachable by a
                   crawler from an already-indexed page. Worded as reading
                   rather than drilling — the hub explains, it doesn't grade. */}
-              <span className="flex shrink-0 flex-wrap items-baseline gap-x-s-4">
-                <Link
-                  href={grammarIndexHref(lang)}
-                  className="t-small shrink-0 text-ink-mute underline underline-offset-2 hover:text-ink"
-                >
-                  Grammar explained →
-                </Link>
-                {lang === 'TR' && (
-                  <Link
-                    href={verbIndexHref('TR')}
-                    className="t-small shrink-0 text-ink-mute underline underline-offset-2 hover:text-ink"
-                  >
-                    Verb conjugation →
-                  </Link>
-                )}
-              </span>
+              <Link
+                href={grammarIndexHref(lang)}
+                className="t-small shrink-0 text-ink-mute underline underline-offset-2 hover:text-ink"
+              >
+                Grammar explained →
+              </Link>
             </div>
             {populated.map(({ level, points }) => (
               <div key={level} className="flex flex-col gap-s-2">
@@ -185,6 +175,18 @@ export async function LanguageLanding({ lang }: { lang: PublicLanguage }) {
               </div>
             ))}
           </section>
+        )}
+
+        {/* Static link to a static page: deliberately outside the points gate. */}
+        {lang === 'TR' && (
+          <p className="t-body">
+            <Link
+              href={verbIndexHref('TR')}
+              className="text-ink-2 underline underline-offset-2 hover:text-ink"
+            >
+              Verb conjugation →
+            </Link>
+          </p>
         )}
 
         <section className="flex flex-col gap-s-2 border-t border-rule pt-s-5">

@@ -36,4 +36,11 @@ describe('TopicVerbExamples', () => {
     const { container } = render(<TopicVerbExamples topicSlug="a2-ser-vs-estar" />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('anchors the shared ability/necessity topic at the ability section', () => {
+    render(<TopicVerbExamples topicSlug="a2-ability-necessity" />);
+    const links = screen.getAllByRole('link');
+    expect(links.length).toBeGreaterThan(0);
+    for (const l of links) expect(l.getAttribute('href')).toMatch(/#ability$/);
+  });
 });
