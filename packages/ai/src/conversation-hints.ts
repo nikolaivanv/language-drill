@@ -14,8 +14,14 @@ import { getPromptOrFallback } from "./prompts-registry.js";
 
 export type { HintIntent, HintLadder };
 
-/** 2-4 intents with up to 5 vocab entries, a frame and a model sentence each. */
-const MAX_TOKENS = 800;
+/**
+ * 2-4 intents with up to 5 vocab entries, a frame and a model sentence each.
+ * Measured 2026-12-07 over every scenario x variant at the opener turn plus
+ * mid-conversation transcripts (27 calls, uncapped): max 930 output tokens
+ * (B2 scenarios run longest), so 2x rounds up to 2000. The old 800 truncated
+ * 5 of 30 B1/B2 opener calls. The cap is a ceiling, not a target.
+ */
+const MAX_TOKENS = 2000;
 const MIN_INTENTS = 2;
 const MAX_INTENTS = 4;
 const MAX_VOCAB = 5;
@@ -154,6 +160,10 @@ export async function generateHintLadder(
     const response = await client.messages.create(request, { signal: options.signal });
     tokenUsage = addUsage(tokenUsage, readUsage(response));
     try {
+      // A truncated tool call arrives as an empty input; name the real cause.
+      if (response.stop_reason === "max_tokens") {
+        throw new Error(`Hints reply truncated: stop_reason=max_tokens (max_tokens=${MAX_TOKENS})`);
+      }
       const toolInput = extractToolUse(response, CONVERSATION_HINTS_TOOL_NAME, { label: "Hints" });
       return { result: parseHintLadder(toolInput), tokenUsage };
     } catch (e) {

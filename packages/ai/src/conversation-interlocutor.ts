@@ -12,7 +12,10 @@ import { applyShaped, extractToolUse, shapeToolRequest, type Effort } from "./mo
 import { getPromptOrFallback } from "./prompts-registry.js";
 
 /** Two short spoken sentences plus three small fields fit with room to spare. */
-const MAX_TOKENS = 300;
+// Measured 2026-12-07 over the 20 eval fixture cases (Sonnet 5.5, effort low,
+// output_tokens includes thinking): max 274, so 2x rounds up to 600. The old
+// 300 was hit once (300/300 stop_reason=max_tokens). A ceiling, not a target.
+const MAX_TOKENS = 600;
 
 /**
  * Sonnet 5.5, chosen on the naturalness eval (`pnpm eval:conversation

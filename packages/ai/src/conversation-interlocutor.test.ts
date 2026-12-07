@@ -359,7 +359,7 @@ describe("generateInterlocutorReply", () => {
     const shape = requestShape(create.mock.calls[0][0]);
     expect(shape).toMatchObject({
       model: "claude-sonnet-5-5",
-      max_tokens: 300,
+      max_tokens: 600,
       system: [{ type: "text", cache_control: { type: "ephemeral" } }, { type: "text", cache_control: null }],
       tool_choice: { type: "auto" },
       temperature: null,
@@ -378,7 +378,7 @@ describe("generateInterlocutorReply", () => {
     await generateInterlocutorReply(client, args, { model: "claude-haiku-5-5" });
     expect(requestShape(create.mock.calls[0][0])).toEqual({
       model: "claude-haiku-5-5",
-      max_tokens: 300,
+      max_tokens: 600,
       system: [{ type: "text", cache_control: { type: "ephemeral" } }],
       tools: [
         {

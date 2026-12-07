@@ -167,13 +167,20 @@ describe("generateHintLadder", () => {
     expect(create).toHaveBeenCalledTimes(2);
   });
 
+  it("names max_tokens when the reply was truncated to an empty input", async () => {
+    const create = vi.fn().mockResolvedValue({ ...toolReply({}), stop_reason: "max_tokens" });
+    const client = { messages: { create } } as unknown as Anthropic;
+    await expect(generateHintLadder(client, args)).rejects.toThrow(/max_tokens/);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
   it("request shape for the default model", async () => {
     const create = vi.fn().mockResolvedValue(toolReply(good));
     const client = { messages: { create } } as unknown as Anthropic;
     await generateHintLadder(client, args);
     expect(requestShape(create.mock.calls[0][0])).toEqual({
       model: "claude-haiku-5-5",
-      max_tokens: 800,
+      max_tokens: 2000,
       system: [{ type: "text", cache_control: { type: "ephemeral" } }],
       tools: [
         { name: CONVERSATION_HINTS_TOOL_NAME, strict: null, input_schema: CONVERSATION_HINTS_TOOL.input_schema },
