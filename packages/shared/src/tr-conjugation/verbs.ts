@@ -85,7 +85,7 @@ const DRAFTS: Draft[] = [
   v('durmak', 'r', false, 'r-aorist', 'A2', 'to stop, to stand',
     'Aorist -Ir: durur, not *durar.'),
   v('kalmak', 'r', false, 'r-aorist', 'A1', 'to stay, to remain',
-    'Aorist -Ir: kalır, not *kalar. In the negative aorist the -z drops in 1st person: kalmayız.'),
+    'Aorist -Ir: kalır, not *kalar. The -Ir carries into the conditional too: kalırsa.'),
   v('ölmek', 'r', false, 'r-aorist', 'A2', 'to die',
     'Aorist -Ir with rounded harmony: ölür, not *öler.'),
   v('sanmak', 'r', false, 'r-aorist', 'B1', 'to think, to suppose',
@@ -153,7 +153,7 @@ const DRAFTS: Draft[] = [
   v('bakmak', 'Ar', false, 'regular', 'A1', 'to look',
     'The k does not soften: bakıyor, bakar. Takes the dative: bana bak.'),
   v('çıkmak', 'Ar', false, 'regular', 'A1', 'to go out, to come out',
-    'The k does not soften: çıkıyor, çıkar. Takes the ablative: evden çıkmak.'),
+    'The k does not soften: çıkıyor, çıkar. The place you leave takes the ablative (evden çıkmak); where you go out to takes the dative (sokağa çıkmak).'),
   v('gülmek', 'Ar', false, 'regular', 'A2', 'to laugh',
     'Ends in l but is not one of the 13 -Ir verbs: güler.'),
   v('bitmek', 'Ar', false, 'regular', 'A2', 'to end, to run out',
@@ -197,9 +197,9 @@ const DRAFTS: Draft[] = [
 
   // ── de- / ye- (G&K §2.6) ──
   v('yemek', 'Ar', false, 'de-ye', 'A1', 'to eat',
-    'The e of ye- becomes i before -yor and -yecek: yiyorum, yiyeceğim. Elsewhere it stays: aorist yer.', 'ye'),
+    'The e of ye- becomes i before -yor and the y-initial future, ability and optative suffixes: yiyorum, yiyeceğim, yiyebilirim, yiyemem, yiyelim. Before a consonant it stays e: yedim, yemiyor, yer.', 'ye'),
   v('demek', 'Ar', false, 'de-ye', 'A1', 'to say',
-    'The e of de- becomes i before -yor and -yecek: diyor, diyecek. Elsewhere it stays: aorist der.', 'de'),
+    'The e of de- becomes i before -yor and the y-initial future, ability and optative suffixes: diyor, diyecek, diyebilir, diyelim. Before a consonant it stays e: dedi, demiyor, der.', 'de'),
 
   // ── Noun + et- compounds: the noun never changes, et- softens as usual ──
   v('yardım etmek', 'Ar', true, 'compound', 'A1', 'to help',
