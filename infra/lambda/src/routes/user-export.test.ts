@@ -89,7 +89,6 @@ describe('GET /me/export', () => {
   it('exports conversation turns through a join on the user\'s sessions', async () => {
     const dbStub = await import('@language-drill/db');
     const { collectUserExport } = await import('./user-export');
-    const { db } = await import('../db');
     const joins: unknown[][] = [];
     const conds: unknown[] = [];
     const spyDb = {
@@ -102,7 +101,7 @@ describe('GET /me/export', () => {
           },
         }),
       }),
-    } as unknown as typeof db;
+    } as unknown as Parameters<typeof collectUserExport>[0];
     const out = await collectUserExport(spyDb, 'user_1');
     const turnJoin = joins.find((j) => j[0] === dbStub.conversationTurns);
     expect(turnJoin?.[1]).toBe(dbStub.conversationSessions);
