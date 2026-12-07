@@ -67,3 +67,16 @@ export function tryFormsHref(
   if (point) params.set('point', point);
   return `/try/forms?${params.toString()}`;
 }
+
+/**
+ * Turkish verb conjugation pages. Typed to `'TR'` only: no other language has
+ * verb pages, so a call for ES/DE should not compile rather than build a 404.
+ */
+export function verbIndexHref(lang: 'TR'): string {
+  return `${LANDING_PATH[lang]}/verbs`;
+}
+
+/** `slug` is `TrVerbEntry.slug` (`görmek`, `yardım-etmek`); encoded here. */
+export function verbHref(lang: 'TR', slug: string): string {
+  return `${verbIndexHref(lang)}/${encodeURIComponent(slug)}`;
+}
