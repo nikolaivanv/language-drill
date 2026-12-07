@@ -57,6 +57,7 @@ export function attach(base: string, suffix: string): string {
     const ch = suffix[i]!;
     if (ch === '(') {
       const end = suffix.indexOf(')', i);
+      if (end === -1) throw new Error(`attach: unclosed "(" in suffix "${suffix}"`);
       const inner = suffix.slice(i + 1, end);
       i = end;
       if (inner === 'I') {

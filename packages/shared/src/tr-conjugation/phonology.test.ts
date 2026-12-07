@@ -55,9 +55,24 @@ describe('tr phonology', () => {
     expect(attach('gel', '(n)A')).toBe('gele');
   });
 
+  it('applies rounded harmony to I', () => {
+    expect(attach('gör', 'Iyor')).toBe('görüyor');
+    expect(attach('ol', 'Iyor')).toBe('oluyor');
+  });
+
+  it('keeps the (y) buffer before a vowel-initial suffix on a vowel-final base', () => {
+    expect(attach('gitmeli', '(y)Im')).toBe('gitmeliyim');
+    expect(attach('oku', '(y)Abil')).toBe('okuyabil');
+    expect(attach('bekle', '(y)In')).toBe('bekleyin');
+  });
+
+  it('throws on an unclosed buffer parenthesis', () => {
+    expect(() => attach('gel', '(y')).toThrow();
+  });
+
   it('softens final stops', () => {
     expect(soften('git')).toBe('gid');
-        expect(soften('yap')).toBe('yab');
+    expect(soften('yap')).toBe('yab');
     expect(soften('ek')).toBe('eğ');
     expect(soften('ac')).toBe('ac');
     expect(soften('koç')).toBe('koc');

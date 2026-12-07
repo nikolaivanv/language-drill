@@ -713,3 +713,9 @@ export { grammarPointFingerprint } from "./grammar-point-fingerprint";
 // ---------------------------------------------------------------------------
 
 export * from "./public-levels";
+
+// ---------------------------------------------------------------------------
+// Turkish conjugation engine (public verb pages)
+// ---------------------------------------------------------------------------
+
+export * from './tr-conjugation';
