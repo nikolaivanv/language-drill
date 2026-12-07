@@ -22,6 +22,16 @@ export interface DialogProps {
  */
 export function Dialog({ session, fetchFn, onRefresh }: DialogProps) {
   const d = useConversationDialog({ session, fetchFn, onRefresh });
+  // Ending before the first reply abandons with no debrief: ask once, inline.
+  const [confirmingEnd, setConfirmingEnd] = useState(false);
+  function requestEnd() {
+    if (d.learnerTurnCount === 0 && !confirmingEnd) {
+      setConfirmingEnd(true);
+      return;
+    }
+    setConfirmingEnd(false);
+    d.end();
+  }
   const { scenario } = session;
   const goals = scenario.goals.map((g) => ({
     ...g,
@@ -47,9 +57,21 @@ export function Dialog({ session, fetchFn, onRefresh }: DialogProps) {
           </div>
           <h1 className="t-display-s">{scenario.title}</h1>
         </div>
-        <Button variant="ghost" size="sm" onClick={d.end} disabled={d.endPending}>
-          End conversation
-        </Button>
+        {confirmingEnd ? (
+          <div role="group" aria-label="Confirm ending" className="flex flex-wrap items-center gap-[8px]">
+            <span className="t-small text-ink-soft">You haven&apos;t replied yet — there&apos;s nothing to review.</span>
+            <Button variant="primary" size="sm" onClick={requestEnd} disabled={!d.canEnd}>
+              End anyway
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setConfirmingEnd(false)}>
+              Keep talking
+            </Button>
+          </div>
+        ) : (
+          <Button variant="ghost" size="sm" onClick={requestEnd} disabled={!d.canEnd}>
+            End conversation
+          </Button>
+        )}
       </header>
       <div className="col-start-1 flex min-w-0 flex-col gap-[16px] mobile:order-last">
         <ol aria-label="Conversation" className="flex flex-col gap-[12px]">
@@ -86,7 +108,7 @@ export function Dialog({ session, fetchFn, onRefresh }: DialogProps) {
         {d.endError && (
           <div role="alert" className="flex flex-wrap items-center gap-[10px] t-small text-ink-soft">
             {d.endError}
-            <Button variant="chip" size="sm" onClick={d.end} disabled={d.endPending}>
+            <Button variant="chip" size="sm" onClick={d.end} disabled={!d.canEnd}>
               Retry
             </Button>
           </div>
@@ -94,6 +116,11 @@ export function Dialog({ session, fetchFn, onRefresh }: DialogProps) {
         {d.sendError && (
           <p role="alert" className="t-small text-ink-soft">
             {d.sendError}
+          </p>
+        )}
+        {d.sendNotice && (
+          <p role="status" className="t-small text-ink-soft">
+            {d.sendNotice}
           </p>
         )}
         {d.hintError && (

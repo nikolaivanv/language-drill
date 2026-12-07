@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   conversationErrorCode,
   useConversationHints,
@@ -56,6 +56,8 @@ export interface ConversationDialogState {
   canSend: boolean;
   send: () => void;
   sendError: string | null;
+  /** A non-error outcome of a send, e.g. a resend that turned out to be already delivered. */
+  sendNotice: string | null;
   /** The interlocutor turn whose audio should fetch and play on arrival. */
   autoplayIdx: number | null;
   hintLevel: number;
@@ -69,6 +71,10 @@ export interface ConversationDialogState {
   /** The conversation is over (shouldEnd / closed); waiting on the debrief. */
   finished: boolean;
   endPending: boolean;
+  /** End is held while a turn is in flight: /end must see that turn in its transcript. */
+  canEnd: boolean;
+  /** Learner turns stored so far; 0 means ending abandons with no debrief. */
+  learnerTurnCount: number;
   endError: string | null;
   end: () => void;
 }
@@ -96,6 +102,11 @@ export function useConversationDialog({
   const [draft, setDraft] = useState('');
   const [pendingText, setPendingText] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [sendNotice, setSendNotice] = useState<string | null>(null);
+  // Armed by a TURN_CONFLICT: the text we sent and the idx it would have taken.
+  // A send whose response was lost (e.g. an API Gateway 504) may have been
+  // stored anyway, so the resend conflicts; the refetch then shows it.
+  const conflictCheckRef = useRef<{ text: string; idx: number } | null>(null);
   // Begin was the user gesture: the newest interlocutor line plays on arrival.
   const [autoplayIdx, setAutoplayIdx] = useState<number | null>(() =>
     latestInterlocutorIdx(session.turns),
@@ -122,11 +133,35 @@ export function useConversationDialog({
   const inputLocked = finished || outOfTurns || endMutation.isPending;
   const canSend = !sendTurn.isPending && !inputLocked && draft.trim().length > 0;
 
+  const resetHints = hints.reset;
+  useEffect(() => {
+    const check = conflictCheckRef.current;
+    if (!check) return;
+    let lastLearner: SessionView['turns'][number] | undefined;
+    for (let i = session.turns.length - 1; i >= 0; i -= 1) {
+      if (session.turns[i].role === 'learner') {
+        lastLearner = session.turns[i];
+        break;
+      }
+    }
+    if (!lastLearner || lastLearner.idx < check.idx || lastLearner.text.trim() !== check.text) return;
+    conflictCheckRef.current = null;
+    setDraft((d) => (d.trim() === check.text ? '' : d));
+    setSendError(null);
+    setSendNotice('Your message was delivered.');
+    setHintLevel(0);
+    setHintIntentIndex(null);
+    resetHints();
+  }, [session.turns, resetHints]);
+
   function send() {
     if (!canSend) return;
     const text = draft.trim();
     const hint = hintLevel > 0 ? { level: hintLevel, intentIndex: hintIntentIndex } : undefined;
+    const sentIdx = session.turns.length;
+    conflictCheckRef.current = null;
     setSendError(null);
+    setSendNotice(null);
     setPendingText(text);
     setDraft('');
     sendTurn.mutate(
@@ -150,7 +185,10 @@ export function useConversationDialog({
             finish();
             return;
           }
-          if (code === 'TURN_CONFLICT') onRefresh();
+          if (code === 'TURN_CONFLICT') {
+            conflictCheckRef.current = { text, idx: sentIdx };
+            onRefresh();
+          }
           setSendError(turnErrorMessage(code));
         },
       },
@@ -189,6 +227,7 @@ export function useConversationDialog({
     canSend,
     send,
     sendError,
+    sendNotice,
     autoplayIdx,
     hintLevel,
     hintIntents: hints.data?.intents ?? null,
@@ -200,6 +239,8 @@ export function useConversationDialog({
     chooseIntent: setHintIntentIndex,
     finished,
     endPending: endMutation.isPending,
+    canEnd: !endMutation.isPending && !sendTurn.isPending,
+    learnerTurnCount: session.turns.filter((t) => t.role === 'learner').length,
     endError: endMutation.isError ? endErrorMessage(conversationErrorCode(endMutation.error)) : null,
     end,
   };

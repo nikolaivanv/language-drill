@@ -79,7 +79,13 @@ describe('ScenarioList', () => {
   it('start navigates to /conversation/<id>', async () => {
     mutateAsync.mockResolvedValue({ id: 'sess-1' });
     render(<ScenarioList />);
-    fireEvent.click(screen.getAllByRole('button', { name: /start/i })[0]);
+    // Each Start names its scenario, so a screen-reader button list is unambiguous.
+    expect(screen.getAllByRole('button', { name: /^start /i }).map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Start Título a2a',
+      'Start Título b1a',
+      'Start Título b2a',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Start Título a2a' }));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/conversation/sess-1'));
     expect(mutateAsync).toHaveBeenCalledWith({ scenarioKey: 'a2a' });
   });

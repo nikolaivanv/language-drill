@@ -99,6 +99,7 @@ export function ScenarioList() {
                       <div className="mt-[4px]">
                         <Button
                           onClick={() => void onStart(s.key)}
+                          aria-label={`${startingKey === s.key ? 'Starting' : 'Start'} ${s.title}`}
                           disabled={startingKey !== null}
                         >
                           {startingKey === s.key ? 'Starting…' : 'Start'}

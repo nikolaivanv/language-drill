@@ -143,6 +143,16 @@ function type(text: string) {
 
 let session: ReturnType<typeof baseSession>;
 
+/** One stored learner/interlocutor exchange, so ending needs no confirm step. */
+function withOneExchange() {
+  session.turns = [
+    ...session.turns,
+    { idx: 1, role: 'learner' as never, text: 'Me duele la garganta.' },
+    { idx: 2, role: 'interlocutor', text: '¿Desde cuándo?' },
+  ];
+  session.learnerTurnsLeft = 11;
+}
+
 beforeEach(() => {
   push.mockReset();
   calls.length = 0;
@@ -409,6 +419,7 @@ describe('conversation session page', () => {
   });
 
   it('End button calls end; debrief renders goals, issues (learnerText → better, explanation, play), tip, looked-up words', async () => {
+    withOneExchange();
     routes['POST /conversations/s1/end'] = () => ({
       status: 200,
       body: { debrief: debrief(), status: 'completed' },
@@ -461,7 +472,7 @@ describe('conversation session page', () => {
     expect(await screen.findByText('No major issues — nice.')).toBeInTheDocument();
   });
 
-  it('abandoned with no debrief shows "No turns — nothing to review" with Replay and back', async () => {
+  it('ending with 0 learner turns asks inline first; Keep talking backs out, End anyway abandons', async () => {
     routes['POST /conversations/s1/end'] = () => ({
       status: 200,
       body: { debrief: null, status: 'abandoned' },
@@ -469,12 +480,57 @@ describe('conversation session page', () => {
     renderPage();
     await begin();
     fireEvent.click(screen.getByRole('button', { name: 'End conversation' }));
+    const confirm = screen.getByRole('group', { name: 'Confirm ending' });
+    expect(confirm).toHaveTextContent(/haven.t replied yet/i);
+    expect(callsTo('POST /conversations/s1/end')).toHaveLength(0);
+
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Keep talking' }));
+    expect(screen.queryByRole('group', { name: 'Confirm ending' })).not.toBeInTheDocument();
+    expect(callsTo('POST /conversations/s1/end')).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'End conversation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'End anyway' }));
     expect(await screen.findByText('No turns — nothing to review')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Replay with a twist' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /all scenarios/i })).toHaveAttribute('href', '/conversation');
   });
 
+  it('End and Stuck are disabled while a turn is in flight', async () => {
+    withOneExchange();
+    const reply = deferred<Reply>();
+    routes['POST /conversations/s1/turns'] = () => reply.promise;
+    renderPage();
+    await begin();
+    expect(screen.getByRole('button', { name: 'End conversation' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Stuck?' })).toBeEnabled();
+
+    type('¿Cada cuántas horas?');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'End conversation' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Stuck?' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'End conversation' }));
+    expect(callsTo('POST /conversations/s1/end')).toHaveLength(0);
+
+    await act(async () => {
+      reply.resolve({
+        status: 200,
+        body: {
+          turns: [
+            { idx: 3, role: 'learner', text: '¿Cada cuántas horas?' },
+            { idx: 4, role: 'interlocutor', text: 'Cada ocho horas.' },
+          ],
+          goalsState: session.goalsState,
+          shouldEnd: false,
+          learnerTurnsLeft: 10,
+        },
+      });
+    });
+    expect(screen.getByRole('button', { name: 'End conversation' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Stuck?' })).toBeEnabled();
+  });
+
   it('end failure offers a retry and keeps the dialog', async () => {
+    withOneExchange();
     let attempts = 0;
     routes['POST /conversations/s1/end'] = () => {
       attempts += 1;
@@ -509,6 +565,28 @@ describe('conversation session page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(callsTo('GET /conversations/s1')).toHaveLength(2));
     expect(screen.getByRole('textbox', { name: 'Your reply' })).toHaveValue('Hola');
+  });
+
+  it('TURN_CONFLICT on a resend that was already stored clears the draft and says it was delivered', async () => {
+    // The first send's response was lost (e.g. a 504) but the turn committed;
+    // the resend conflicts, and the refetch shows the turn in the transcript.
+    routes['POST /conversations/s1/turns'] = () => {
+      session.turns = [
+        ...session.turns,
+        { idx: 1, role: 'learner' as never, text: 'Hola' },
+        { idx: 2, role: 'interlocutor', text: '¿En qué le puedo ayudar?' },
+      ];
+      session.learnerTurnsLeft = 11;
+      return { status: 409, body: { code: 'TURN_CONFLICT' } };
+    };
+    renderPage();
+    await begin();
+    type('Hola');
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Your message was delivered.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Your reply' })).toHaveValue('');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByText('¿En qué le puedo ayudar?')).toBeInTheDocument();
   });
 
   it('SESSION_CLOSED on send goes to the debrief', async () => {
