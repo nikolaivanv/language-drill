@@ -8,13 +8,15 @@ import {
   type InterlocutorPromptArgs,
 } from "./conversation-interlocutor-prompts.js";
 import { ZERO_USAGE, addUsage, type ClaudeUsageBreakdown } from "./cost-model.js";
-import { applyShaped, extractToolUse, shapeToolRequest, type Effort } from "./model-request.js";
+import { NoToolCallError, applyShaped, extractToolUse, shapeToolRequest, type Effort } from "./model-request.js";
 import { getPromptOrFallback } from "./prompts-registry.js";
 
-/** Two short spoken sentences plus three small fields fit with room to spare. */
-// Measured 2026-12-07 over the 20 eval fixture cases (Sonnet 5.5, effort low,
-// output_tokens includes thinking): max 274, so 2x rounds up to 600. The old
-// 300 was hit once (300/300 stop_reason=max_tokens). A ceiling, not a target.
+/**
+ * Two short spoken sentences plus three small fields fit with room to spare.
+ * Measured 2026-12-07 over the 20 eval fixture cases (Sonnet 5.5, effort low,
+ * output_tokens includes thinking): max 274, so 2x rounds up to 600. The old
+ * 300 was hit once (300/300 stop_reason=max_tokens). A ceiling, not a target.
+ */
 const MAX_TOKENS = 600;
 
 /**
@@ -161,6 +163,11 @@ export async function generateInterlocutorReply(
     const response = await client.messages.create(request, { signal: options.signal });
     tokenUsage = addUsage(tokenUsage, readUsage(response));
     try {
+      // A truncated tool block can still parse (a partial reply with no goals
+      // or end signal), so refuse it outright and let the retry run.
+      if (response.stop_reason === "max_tokens") {
+        throw new NoToolCallError(`Interlocutor reply truncated: stop_reason=max_tokens (max_tokens=${MAX_TOKENS})`, "max_tokens");
+      }
       const toolInput = extractToolUse(response, CONVERSATION_INTERLOCUTOR_TOOL_NAME, { label: "Interlocutor" });
       return { result: parseInterlocutorReply(toolInput, goalIds), tokenUsage };
     } catch (e) {

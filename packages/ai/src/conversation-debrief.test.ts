@@ -182,6 +182,20 @@ describe("generateDebriefAnalysis", () => {
     expect(create).toHaveBeenCalledTimes(2);
   });
 
+  it("retries a max_tokens reply, then throws a max_tokens NoToolCallError", async () => {
+    const truncated = { ...toolReply(good), stop_reason: "max_tokens" };
+    const retried = vi.fn().mockResolvedValueOnce(truncated).mockResolvedValueOnce(toolReply(good));
+    const ok = await generateDebriefAnalysis({ messages: { create: retried } } as unknown as Anthropic, args);
+    expect(retried).toHaveBeenCalledTimes(2);
+    expect(ok.result.issues).toHaveLength(1);
+
+    const create = vi.fn().mockResolvedValue(truncated);
+    const err = await generateDebriefAnalysis({ messages: { create } } as unknown as Anthropic, args).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NoToolCallError);
+    expect((err as NoToolCallError).stopReason).toBe("max_tokens");
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
   it("does not retry a refusal", async () => {
     const create = vi.fn().mockResolvedValue({ stop_reason: "refusal", usage, content: [] });
     const client = { messages: { create } } as unknown as Anthropic;

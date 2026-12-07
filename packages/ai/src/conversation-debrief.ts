@@ -15,11 +15,10 @@ import { getPromptOrFallback } from "./prompts-registry.js";
 export type { DebriefAnalysis, DebriefIssue };
 
 /**
- * Three issues and a tip are ~400 output tokens; Sonnet 5.5's `between_tools`
- * reasoning shares this budget, hence the headroom.
+ * Three issues and a tip; Sonnet 5.5's `between_tools` reasoning shares this
+ * budget. Measured 2026-12-07 over the 10 eval fixture cases: max 739 output
+ * tokens, so 2x (1478) rounds up to 1500. A ceiling, not a target.
  */
-// Measured 2026-12-07 over the 10 eval fixture cases: max 739 output tokens,
-// so 2x (1478) rounds up to the existing 1500. A ceiling, not a target.
 const MAX_TOKENS = 1500;
 const MAX_ISSUES = 3;
 
@@ -194,6 +193,9 @@ export async function generateDebriefAnalysis(
     const response = await client.messages.create(request, { signal: options.signal });
     tokenUsage = addUsage(tokenUsage, readUsage(response));
     try {
+      if (response.stop_reason === "max_tokens") {
+        throw new NoToolCallError(`Debrief reply truncated: stop_reason=max_tokens (max_tokens=${MAX_TOKENS})`, "max_tokens");
+      }
       const toolInput = extractToolUse(response, CONVERSATION_DEBRIEF_TOOL_NAME, { label: "Debrief" });
       return { result: parseDebriefAnalysis(toolInput, learnerTurnIdxs), tokenUsage };
     } catch (e) {

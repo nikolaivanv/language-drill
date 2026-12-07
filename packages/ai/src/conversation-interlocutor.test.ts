@@ -9,6 +9,7 @@ import {
   CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT,
   CONVERSATION_INTERLOCUTOR_TOOL,
   CONVERSATION_INTERLOCUTOR_TOOL_NAME,
+  NoToolCallError,
   buildInterlocutorUserPrompt,
   generateInterlocutorReply,
   parseInterlocutorReply,
@@ -349,6 +350,30 @@ describe("generateInterlocutorReply", () => {
     const create = vi.fn().mockResolvedValue(toolReply({ reply: "" }));
     const client = { messages: { create } } as unknown as Anthropic;
     await expect(generateInterlocutorReply(client, args)).rejects.toThrow(/reply/);
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a max_tokens reply even when its truncated reply is non-empty", async () => {
+    const truncated = { ...toolReply({ reply: "Claro, le pongo" }), stop_reason: "max_tokens" };
+    const create = vi
+      .fn()
+      .mockResolvedValueOnce(truncated)
+      .mockResolvedValueOnce(toolReply({ reply: "Vale.", goalsCompleted: ["remedy"], clarification: false, shouldEnd: false }));
+    const client = { messages: { create } } as unknown as Anthropic;
+    const out = await generateInterlocutorReply(client, args);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(out.result.reply).toBe("Vale.");
+    expect(out.result.goalsCompleted).toEqual(["remedy"]);
+  });
+
+  it("throws a max_tokens NoToolCallError when both attempts are truncated", async () => {
+    const truncated = { ...toolReply({ reply: "Claro, le pongo" }), stop_reason: "max_tokens" };
+    const create = vi.fn().mockResolvedValue(truncated);
+    const client = { messages: { create } } as unknown as Anthropic;
+    const err = await generateInterlocutorReply(client, args).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NoToolCallError);
+    expect((err as Error).message).toMatch(/max_tokens/);
+    expect((err as NoToolCallError).stopReason).toBe("max_tokens");
     expect(create).toHaveBeenCalledTimes(2);
   });
 

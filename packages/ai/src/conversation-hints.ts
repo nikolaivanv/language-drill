@@ -9,7 +9,7 @@ import {
   type HintsPromptArgs,
 } from "./conversation-hints-prompts.js";
 import { ZERO_USAGE, addUsage, type ClaudeUsageBreakdown } from "./cost-model.js";
-import { applyShaped, extractToolUse, shapeToolRequest } from "./model-request.js";
+import { NoToolCallError, applyShaped, extractToolUse, shapeToolRequest } from "./model-request.js";
 import { getPromptOrFallback } from "./prompts-registry.js";
 
 export type { HintIntent, HintLadder };
@@ -19,7 +19,7 @@ export type { HintIntent, HintLadder };
  * Measured 2026-12-07 over every scenario x variant at the opener turn plus
  * mid-conversation transcripts (27 calls, uncapped): max 930 output tokens
  * (B2 scenarios run longest), so 2x rounds up to 2000. The old 800 truncated
- * 5 of 30 B1/B2 opener calls. The cap is a ceiling, not a target.
+ * 8 of 24 opener cells (B1/B2). The cap is a ceiling, not a target.
  */
 const MAX_TOKENS = 2000;
 const MIN_INTENTS = 2;
@@ -162,7 +162,7 @@ export async function generateHintLadder(
     try {
       // A truncated tool call arrives as an empty input; name the real cause.
       if (response.stop_reason === "max_tokens") {
-        throw new Error(`Hints reply truncated: stop_reason=max_tokens (max_tokens=${MAX_TOKENS})`);
+        throw new NoToolCallError(`Hints reply truncated: stop_reason=max_tokens (max_tokens=${MAX_TOKENS})`, "max_tokens");
       }
       const toolInput = extractToolUse(response, CONVERSATION_HINTS_TOOL_NAME, { label: "Hints" });
       return { result: parseHintLadder(toolInput), tokenUsage };
