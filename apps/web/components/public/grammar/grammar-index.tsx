@@ -2,7 +2,12 @@ import Link from 'next/link';
 import type { PublicLanguage } from '@language-drill/shared';
 import type { PublicTopicSummary } from '@language-drill/api-client';
 import { fetchPublicTopicList } from '../../../lib/public-theory';
-import { grammarIndexHref, grammarTopicHref, LANGUAGE_LABEL } from '../../../lib/public-paths';
+import {
+  grammarIndexHref,
+  grammarTopicHref,
+  LANGUAGE_LABEL,
+  verbIndexHref,
+} from '../../../lib/public-paths';
 import { groupTopicsBySubject } from '../../../lib/public-grammar-subjects';
 import { PublicHeader } from '../public-header';
 import { GrammarIndexSearch } from './grammar-index-search';
@@ -95,6 +100,16 @@ export async function GrammarIndex({ lang }: { lang: PublicLanguage }) {
             {topics.length} explanations, grouped by subject and tagged with their level.
             Free to read, no account.
           </p>
+          {lang === 'TR' && (
+            <p className="t-small m-0">
+              <Link
+                href={verbIndexHref('TR')}
+                className="text-ink-2 underline underline-offset-2 hover:text-ink"
+              >
+                Turkish verb conjugation tables →
+              </Link>
+            </p>
+          )}
         </div>
         <GrammarIndexSearch />
         <GrammarIndexBody lang={lang} topics={topics} />

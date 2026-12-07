@@ -5,6 +5,7 @@ vi.mock('../../lib/public-theory', () => ({
 }));
 
 import { fetchPublicTopicList } from '../../lib/public-theory';
+import { TR_VERBS } from '@language-drill/shared';
 import sitemap from '../sitemap';
 
 const topic = (id: string) => ({
@@ -51,5 +52,15 @@ describe('sitemap', () => {
   it('carries no lastModified, since a per-request timestamp would be false', async () => {
     vi.mocked(fetchPublicTopicList).mockResolvedValue([topic('a2-x')]);
     for (const entry of await sitemap()) expect(entry.lastModified).toBeUndefined();
+  });
+
+  it('lists the verb index and every verb even when the theory fetch throws', async () => {
+    vi.mocked(fetchPublicTopicList).mockRejectedValue(new Error('500'));
+    const urls = (await sitemap()).map((e) => e.url);
+    expect(urls).toContain('https://www.langdrill.app/turkish/verbs');
+    expect(urls).toContain('https://www.langdrill.app/turkish/verbs/g%C3%B6rmek');
+    expect(urls.filter((u) => u.startsWith('https://www.langdrill.app/turkish/verbs/'))).toHaveLength(
+      TR_VERBS.length,
+    );
   });
 });

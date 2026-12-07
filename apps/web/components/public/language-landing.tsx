@@ -9,7 +9,7 @@ import {
 import { PublicHeader } from './public-header';
 import { LandingTryBlock } from './landing-try-block';
 import { TrackedLink } from '../analytics/tracked-link';
-import { LANDING_PATH, grammarIndexHref } from '../../lib/public-paths';
+import { LANDING_PATH, grammarIndexHref, verbIndexHref } from '../../lib/public-paths';
 
 export { LANDING_PATH };
 
@@ -138,12 +138,22 @@ export async function LanguageLanding({ lang }: { lang: PublicLanguage }) {
               {/* This is the edge that makes the grammar hub reachable by a
                   crawler from an already-indexed page. Worded as reading
                   rather than drilling — the hub explains, it doesn't grade. */}
-              <Link
-                href={grammarIndexHref(lang)}
-                className="t-small shrink-0 text-ink-mute underline underline-offset-2 hover:text-ink"
-              >
-                Grammar explained →
-              </Link>
+              <span className="flex shrink-0 flex-wrap items-baseline gap-x-s-4">
+                <Link
+                  href={grammarIndexHref(lang)}
+                  className="t-small shrink-0 text-ink-mute underline underline-offset-2 hover:text-ink"
+                >
+                  Grammar explained →
+                </Link>
+                {lang === 'TR' && (
+                  <Link
+                    href={verbIndexHref('TR')}
+                    className="t-small shrink-0 text-ink-mute underline underline-offset-2 hover:text-ink"
+                  >
+                    Verb conjugation →
+                  </Link>
+                )}
+              </span>
             </div>
             {populated.map(({ level, points }) => (
               <div key={level} className="flex flex-col gap-s-2">
