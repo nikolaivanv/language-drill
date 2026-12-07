@@ -98,9 +98,14 @@ export class LambdaConstruct extends Construct {
         minify: true,
         sourceMap: true,
         esbuildArgs: {
+          // The src DIRECTORY, not src/index.ts: esbuild substitutes the alias
+          // as a path prefix, so the bare package resolves to src/index.ts and
+          // the `@language-drill/shared/conversation-scenarios` subpath to
+          // src/conversation-scenarios/index.ts. Every construct aliases it the
+          // same way.
           "--alias:@language-drill/shared": path.join(
             projectRoot,
-            "packages/shared/src/index.ts"
+            "packages/shared/src"
           ),
           "--alias:@language-drill/db": path.join(
             projectRoot,

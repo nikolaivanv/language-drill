@@ -1,3 +1,4 @@
+import { CONVERSATION_SCENARIOS } from '@language-drill/shared/conversation-scenarios';
 import {
   ExerciseType,
   Language,
@@ -1682,5 +1683,17 @@ describe('es-a1-quantifiers-muy-mucho variants exclude their siblings', () => {
     );
     expect(byId.get('quantifier-agreeing-with-noun')).toMatch(/no muy anywhere/);
     expect(byId.get('mucho-after-verb')).toMatch(/no muy anywhere/);
+  });
+});
+
+describe('conversation scenarios', () => {
+  it('every conversation scenario grammar point exists', () => {
+    for (const scenario of CONVERSATION_SCENARIOS) {
+      for (const key of scenario.targetGrammarPoints) {
+        const point = getGrammarPoint(key);
+        expect(point, `${scenario.key} -> ${key}`).toBeDefined();
+        expect(point?.language, `${scenario.key} -> ${key}`).toBe(scenario.language);
+      }
+    }
   });
 });

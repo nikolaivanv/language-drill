@@ -78,3 +78,11 @@ export type {
   SentEmail,
   NewSentEmail,
 } from './email';
+export { conversationSessions, conversationTurns } from './conversations';
+export type {
+  ConversationSession,
+  NewConversationSession,
+  ConversationTurn,
+  NewConversationTurn,
+  ConversationGoalsState,
+} from './conversations';

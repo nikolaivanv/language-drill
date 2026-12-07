@@ -35,6 +35,7 @@ import admin from './routes/admin';
 import me from './routes/me';
 import emailRoutes from './routes/email';
 import freeWritingHistory from './routes/free-writing-history';
+import conversations from './routes/conversations';
 
 const DEV_USER_ID = process.env['DEV_USER_ID'] ?? 'dev_user_001';
 const DEV_USER_EMAIL = process.env['DEV_USER_EMAIL'] ?? `${DEV_USER_ID}@local.dev`;
@@ -94,6 +95,7 @@ app.route('/', admin);
 app.route('/', me);
 app.route('/', emailRoutes);
 app.route('/', freeWritingHistory);
+app.route('/', conversations);
 
 ensureDevUser()
   .then(() => {

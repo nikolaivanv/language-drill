@@ -713,3 +713,24 @@ export { grammarPointFingerprint } from "./grammar-point-fingerprint";
 // ---------------------------------------------------------------------------
 
 export * from "./public-levels";
+
+// ---------------------------------------------------------------------------
+// Conversation practice — hand-authored goal-driven scenarios
+//
+// Types only. The scenario DATA (hidden interlocutor facts, goal judge
+// criteria) lives behind the `@language-drill/shared/conversation-scenarios`
+// subpath so no web client import of this barrel can pull it into the
+// browser bundle. Server code (lambda, ai, db tests) imports the subpath.
+// ---------------------------------------------------------------------------
+
+export type {
+  ConversationGoal,
+  ConversationRegister,
+  ConversationScenario,
+  ConversationVariant,
+  Debrief,
+  DebriefAnalysis,
+  DebriefIssue,
+  HintIntent,
+  HintLadder,
+} from "./conversation-scenarios/types";
