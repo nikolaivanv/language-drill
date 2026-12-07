@@ -45,7 +45,8 @@ vi.mock('@language-drill/db', () => {
     spacedRepetitionCards: t(), fluencyAttempts: t(), userGrammarMastery: t(), errorObservations: t(),
     practiceSessions: t(), readEntries: t(), userVocabulary: t(), vocabularyReviewState: t(),
     vocabularyReviewSessions: t(), vocabularyReviewLog: t(), playlists: t(), playlistItems: t(),
-    usageEvents: t(), exerciseFlags: t(),
+    usageEvents: t(), exerciseFlags: t(), conversationSessions: t(),
+    conversationTurns: { ...t(), sessionId: col('session_id') },
   };
 });
 
@@ -78,11 +79,36 @@ describe('GET /me/export', () => {
       'spacedRepetitionCards', 'fluencyAttempts', 'userGrammarMastery', 'errorObservations',
       'practiceSessions', 'readEntries', 'userVocabulary', 'vocabularyReviewState',
       'vocabularyReviewSessions', 'vocabularyReviewLog', 'playlists', 'playlistItems',
-      'usageEvents', 'exerciseFlags',
+      'usageEvents', 'exerciseFlags', 'conversationSessions', 'conversationTurns',
     ]) {
       expect(body).toHaveProperty(key);
     }
-    expect(selectCalls).toBe(18);
+    expect(selectCalls).toBe(20);
+  });
+
+  it('exports conversation turns through a join on the user\'s sessions', async () => {
+    const dbStub = await import('@language-drill/db');
+    const { collectUserExport } = await import('./user-export');
+    const joins: unknown[][] = [];
+    const conds: unknown[] = [];
+    const spyDb = {
+      select: () => ({
+        from: (table: unknown) => ({
+          where: () => Promise.resolve(cannedRows),
+          innerJoin: (...args: unknown[]) => {
+            joins.push([table, ...args]);
+            return { where: (cond: unknown) => (conds.push(cond), Promise.resolve([{ turn: 1 }])) };
+          },
+        }),
+      }),
+    } as unknown as Parameters<typeof collectUserExport>[0];
+    const out = await collectUserExport(spyDb, 'user_1');
+    const turnJoin = joins.find((j) => j[0] === dbStub.conversationTurns);
+    expect(turnJoin?.[1]).toBe(dbStub.conversationSessions);
+    expect(turnJoin?.[2]).toEqual({ col: dbStub.conversationTurns.sessionId, val: dbStub.conversationSessions.id });
+    expect(conds).toContainEqual({ col: dbStub.conversationSessions.userId, val: 'user_1' });
+    expect(out.conversationTurns).toEqual([{ turn: 1 }]);
+    expect(out.conversationSessions).toEqual(cannedRows);
   });
 
   it('sets a download attachment header', async () => {

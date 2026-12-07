@@ -58,3 +58,11 @@ describe('phrase_tts limits', () => {
     expect(limitFor('phrase_tts', 'boosted')).toBe(1000);
   });
 });
+
+describe('conversation bucket', () => {
+  it('meters conversation sessions at 5 free / 50 boosted', () => {
+    expect(BASE_DAILY_LIMITS.conversation).toBe(5);
+    expect(limitFor('conversation', 'free')).toBe(5);
+    expect(limitFor('conversation', 'boosted')).toBe(50);
+  });
+});

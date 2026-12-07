@@ -584,3 +584,52 @@ export {
   parseFreeWritingDedupVerdict,
   type FreeWritingDedupVerdict,
 } from "./free-writing-dedup.js";
+
+export {
+  COMPLICATION_MIN_LEARNER_TURNS,
+  CONVERSATION_INTERLOCUTOR_PROMPT_VERSION,
+  CONVERSATION_INTERLOCUTOR_SYSTEM_PROMPT,
+  CONVERSATION_INTERLOCUTOR_TOOL_NAME,
+  buildInterlocutorUserPrompt,
+  type InterlocutorPromptArgs,
+  type TranscriptTurn,
+} from "./conversation-interlocutor-prompts.js";
+export {
+  CONVERSATION_INTERLOCUTOR_EFFORT,
+  CONVERSATION_INTERLOCUTOR_MODEL,
+  CONVERSATION_INTERLOCUTOR_TOOL,
+  generateInterlocutorReply,
+  parseInterlocutorReply,
+  type InterlocutorReply,
+} from "./conversation-interlocutor.js";
+export {
+  CONVERSATION_HINTS_PROMPT_VERSION,
+  CONVERSATION_HINTS_SYSTEM_PROMPT,
+  CONVERSATION_HINTS_TOOL_NAME,
+  buildHintsUserPrompt,
+  type HintsPromptArgs,
+} from "./conversation-hints-prompts.js";
+export {
+  CONVERSATION_HINTS_MODEL,
+  CONVERSATION_HINTS_TOOL,
+  generateHintLadder,
+  parseHintLadder,
+  type HintIntent,
+  type HintLadder,
+} from "./conversation-hints.js";
+export {
+  CONVERSATION_DEBRIEF_PROMPT_VERSION,
+  CONVERSATION_DEBRIEF_SYSTEM_PROMPT,
+  CONVERSATION_DEBRIEF_TOOL_NAME,
+  buildDebriefUserPrompt,
+  type DebriefPromptArgs,
+  type DebriefTranscriptTurn,
+} from "./conversation-debrief-prompts.js";
+export {
+  CONVERSATION_DEBRIEF_MODEL,
+  CONVERSATION_DEBRIEF_TOOL,
+  generateDebriefAnalysis,
+  parseDebriefAnalysis,
+  type DebriefAnalysis,
+  type DebriefIssue,
+} from "./conversation-debrief.js";

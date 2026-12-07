@@ -41,7 +41,10 @@ export type LlmFeature =
   | "validate"
   | "generate-theory"
   | "validate-theory"
-  | "word-hint";
+  | "word-hint"
+  | "conversation-interlocutor"
+  | "conversation-hints"
+  | "conversation-debrief";
 
 export type LlmEnv = "prod" | "dev";
 
@@ -178,6 +181,9 @@ export const TOOL_NAME_TO_FEATURE: ReadonlyMap<string, LlmFeature> = new Map([
   ["submit_theory_topic", "generate-theory"],
   ["submit_theory_validation_result", "validate-theory"],
   ["submit_word_hints", "word-hint"],
+  ["conversation_reply", "conversation-interlocutor"],
+  ["conversation_hints", "conversation-hints"],
+  ["conversation_debrief", "conversation-debrief"],
 ] as const);
 
 // ---------------------------------------------------------------------------

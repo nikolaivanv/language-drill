@@ -48,7 +48,7 @@ export class EmailDispatcherLambdaConstruct extends Construct {
         sourceMap: true,
         externalModules: ['@aws-sdk/*'],
         esbuildArgs: {
-          '--alias:@language-drill/shared': path.join(projectRoot, 'packages/shared/src/index.ts'),
+          '--alias:@language-drill/shared': path.join(projectRoot, 'packages/shared/src'),
           '--alias:@language-drill/db': path.join(projectRoot, 'packages/db/src/index.ts'),
           '--alias:@language-drill/ai': path.join(projectRoot, 'packages/ai/src/index.ts'),
           '--alias:@language-drill/email': path.join(projectRoot, 'packages/email/src/index.ts'),

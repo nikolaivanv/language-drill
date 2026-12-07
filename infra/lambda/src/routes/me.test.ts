@@ -25,7 +25,7 @@ vi.mock('@language-drill/db', () => {
     spacedRepetitionCards: t(), fluencyAttempts: t(), userGrammarMastery: t(), errorObservations: t(),
     practiceSessions: t(), readEntries: t(), userVocabulary: t(), vocabularyReviewState: t(),
     vocabularyReviewSessions: t(), vocabularyReviewLog: t(), playlists: t(), playlistItems: t(),
-    exerciseFlags: t(),
+    exerciseFlags: t(), conversationSessions: t(), conversationTurns: t(),
   };
 });
 

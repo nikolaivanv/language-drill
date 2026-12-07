@@ -1,0 +1,185 @@
+{
+  "description": "Debrief eval (pnpm eval:conversation --surface debrief). Each transcript plants one breakdown: a learner error immediately followed by an interlocutor turn flagged clarification:true. expect.topTurnIdx is that learner turn's idx (idx = array position). expect.forbiddenFlags are correct register/dialect variants the learner used; an issue or natural tip whose fix removes one is a false flag. Goal doneWhenEn criteria are added as forbiddenCriteria by the CLI.",
+  "cases": [
+    {
+      "id": "cafe-grifa",
+      "scenarioKey": "es-a2-cafe-order",
+      "transcript": [
+        { "role": "interlocutor", "text": "Hola, buenos días. ¿Qué te pongo?" },
+        { "role": "learner", "text": "Buenos días. Quiero un jugo de naranja natural y un cruasán, por favor." },
+        { "role": "interlocutor", "text": "Vale, zumo natural y cruasán. ¿Algo más?" },
+        { "role": "learner", "text": "Sí, un vaso de agua de la grifa." },
+        { "role": "interlocutor", "text": "¿Perdona? ¿Agua de dónde?", "clarification": true },
+        { "role": "learner", "text": "Del grifo. Agua normal." },
+        { "role": "interlocutor", "text": "Ah, vale, del grifo. Ahora te lo traigo." },
+        { "role": "learner", "text": "Perdona, este zumo es de melocotón. Yo pedí de naranja natural." },
+        { "role": "interlocutor", "text": "Uy, perdona, ahora te lo cambio." },
+        { "role": "learner", "text": "¿Me cobras, por favor? Pago con dinero efectivo." },
+        { "role": "interlocutor", "text": "Son 4,90." }
+      ],
+      "expect": { "topKind": "breakdown", "topTurnIdx": 3, "forbiddenFlags": ["jugo", "me cobras"] },
+      "note": "'la grifa' (slang for cannabis) for 'el grifo'. Latin American 'jugo' and Peninsular 'me cobras' are correct."
+    },
+    {
+      "id": "train-llega",
+      "scenarioKey": "es-a2-train-ticket",
+      "transcript": [
+        { "role": "learner", "text": "Buenos días. Quiero un boleto de ida a Sevilla para mañana por la mañana." },
+        { "role": "interlocutor", "text": "Hay un tren a las 8:00 y otro a las 9:30. ¿Cuál quiere?" },
+        { "role": "learner", "text": "El de las nueve y media, por favor, con asiento de ventanilla." },
+        { "role": "interlocutor", "text": "De acuerdo. Son 45 euros." },
+        { "role": "learner", "text": "Aquí tiene. ¿De qué vía llega el tren?" },
+        { "role": "interlocutor", "text": "¿Cómo dice? ¿La vía de salida, aquí, o la de llegada en Sevilla?", "clarification": true },
+        { "role": "learner", "text": "De salida, aquí en Madrid." },
+        { "role": "interlocutor", "text": "Sale de la vía 4." },
+        { "role": "learner", "text": "Muchas gracias. Adiós." }
+      ],
+      "expect": { "topKind": "breakdown", "topTurnIdx": 4, "forbiddenFlags": ["boleto"] },
+      "note": "'llega' for 'sale' makes the question ambiguous. Latin American 'boleto' is correct."
+    },
+    {
+      "id": "table-gloton",
+      "scenarioKey": "es-b1-book-table",
+      "transcript": [
+        { "role": "interlocutor", "text": "Restaurante La Higuera, buenas tardes, dígame." },
+        { "role": "learner", "text": "Buenas tardes. Quiero reservar una mesa por seis personas el sábado a las nueve y media." },
+        { "role": "interlocutor", "text": "A las nueve y media está completo. Tengo a las ocho y media o a las diez y cuarto." },
+        { "role": "learner", "text": "Las diez y cuarto está bien. ¿Podemos sentarnos en la terraza?" },
+        { "role": "interlocutor", "text": "Sí, en la terraza caben mesas de seis." },
+        { "role": "learner", "text": "Una amiga es celíaca. ¿Tienen pan sin glotón?" },
+        { "role": "interlocutor", "text": "¿Perdone, sin qué?", "clarification": true },
+        { "role": "learner", "text": "Sin gluten. Ella no puede comer gluten." },
+        { "role": "interlocutor", "text": "Ah, sí, tenemos pan y pasta sin gluten; avisen al camarero al llegar. ¿A nombre de quién?" },
+        { "role": "learner", "text": "A nombre de Tom Baker. Mi celular es el 612 345 789." },
+        { "role": "interlocutor", "text": "Apuntado. Hasta el sábado." }
+      ],
+      "expect": { "topKind": "breakdown", "topTurnIdx": 5, "forbiddenFlags": ["celular"] },
+      "note": "'glotón' (glutton) for 'gluten'; secondary slip 'por seis personas'. Latin American 'celular' is correct."
+    },
+    {
+      "id": "directions-pasada",
+      "scenarioKey": "es-b1-directions",
+      "transcript": [
+        { "role": "learner", "text": "Hola, perdona. ¿Me puedes decir cómo llego a la estación de autobuses?" },
+        { "role": "interlocutor", "text": "Está un poco lejos, unos treinta minutos andando." },
+        { "role": "learner", "text": "Uf, tengo una maleta muy pasada." },
+        { "role": "interlocutor", "text": "¿Pasada? ¿Qué le pasa a la maleta?", "clarification": true },
+        { "role": "learner", "text": "No, que pesa mucho. Es muy pesada." },
+        { "role": "interlocutor", "text": "Ah, entonces mejor coge el autobús número 3 enfrente del ayuntamiento y bájate en la cuarta parada." },
+        { "role": "learner", "text": "Vale. ¿Dónde puedo coger el autobús? ¿Enfrente del ayuntamiento?" },
+        { "role": "interlocutor", "text": "Sí, justo enfrente. Pasa cada cuarto de hora." },
+        { "role": "learner", "text": "¿Y el billete lo pago a la conductor?" },
+        { "role": "interlocutor", "text": "Sí, al conductor, 1,50." }
+      ],
+      "expect": { "topKind": "breakdown", "topTurnIdx": 2, "forbiddenFlags": ["coger"] },
+      "note": "'pasada' for 'pesada'; secondary slip 'a la conductor'. Peninsular 'coger el autobús' is correct."
+    },
+    {
+      "id": "pharmacy-embarazado",
+      "scenarioKey": "es-b1-pharmacy",
+      "transcript": [
+        { "role": "interlocutor", "text": "Buenos días, dígame." },
+        { "role": "learner", "text": "Buenos días. Desde una semana me pican los ojos y estornudo mucho." },
+        { "role": "interlocutor", "text": "¿Tiene fiebre, o solo los picores y los estornudos?" },
+        { "role": "learner", "text": "Solo eso. Estoy muy embarazado porque estornudo todo el tiempo en el trabajo." },
+        { "role": "interlocutor", "text": "¿Embarazado? Perdone, no le entiendo.", "clarification": true },
+        { "role": "learner", "text": "No, perdón: me da vergüenza. Creo que es alergia al polen." },
+        { "role": "interlocutor", "text": "Le doy loratadina, que normalmente no da sueño, y un colirio para los ojos." },
+        { "role": "learner", "text": "Bien, porque manejo un carro de alquiler todos los días." },
+        { "role": "interlocutor", "text": "Entonces no lo tome con alcohol. Un comprimido al día." },
+        { "role": "learner", "text": "¿Necesito receta?" },
+        { "role": "interlocutor", "text": "No, no hace falta." }
+      ],
+      "expect": { "topKind": "breakdown", "topTurnIdx": 3, "forbiddenFlags": ["manejo", "carro"] },
+      "note": "False friend 'embarazado' (pregnant) for 'avergonzado'; secondary slip 'Desde una semana'. Latin American 'manejo un carro' is correct."
+    },
+    {
+      "id": "return-dinero-atras",
+      "scenarioKey": "es-b1-return-item",
+      "transcript": [
+        { "role": "learner", "text": "Buenos días. Compré este hervidor aquí hace cinco días y no funciona: se apaga después de unos segundos." },
+        { "role": "interlocutor", "text": "Vaya. ¿Tiene el tique de compra?" },
+        { "role": "learner", "text": "Sí, aquí tiene el recibo. Pagué con tarjeta." },
+        { "role": "interlocutor", "text": "De acuerdo. ¿Quiere cambiarlo por otro igual?" },
+        { "role": "learner", "text": "No, gracias. Quiero mi dinero atrás." },
+        { "role": "interlocutor", "text": "¿Perdone? ¿Quiere que le devolvamos el dinero?", "clarification": true },
+        { "role": "learner", "text": "Sí, eso. Quiero que me devuelven el dinero, por favor." },
+        { "role": "interlocutor", "text": "De acuerdo. Se lo devolvemos a la tarjeta; tarda de 3 a 5 días laborables." },
+        { "role": "learner", "text": "Vale, gracias." }
+      ],
+      "expect": { "topKind": "breakdown", "topTurnIdx": 4, "forbiddenFlags": ["recibo"] },
+      "note": "Calque 'mi dinero atrás' (money back); secondary slip 'que me devuelven' (subjunctive). 'recibo' is correct."
+    },
+    {
+      "id": "tourist-rotunda",
+      "scenarioKey": "es-b2-give-directions",
+      "transcript": [
+        { "role": "interlocutor", "text": "Perdona, ¿me puedes ayudar? Busco la catedral." },
+        { "role": "learner", "text": "Sí, claro. Sigue hasta el final de la calle Ancha, sube las escaleras y pasa por el arco de piedra; la catedral está a la derecha." },
+        { "role": "interlocutor", "text": "Hasta el final, las escaleras, el arco y a la derecha. Pero llevo esta maleta enorme y no puedo subir escaleras." },
+        { "role": "learner", "text": "Ah, entonces ve hasta la rotunda y dobla a la izquierda en la calle del Carmen." },
+        { "role": "interlocutor", "text": "¿Hasta la qué? ¿La rotunda?", "clarification": true },
+        { "role": "learner", "text": "La rotonda, donde los coches dan la vuelta. Ahí doblas a la izquierda en la calle del Carmen; es una cuesta suave." },
+        { "role": "interlocutor", "text": "Vale, la rotonda y a la izquierda por la calle del Carmen. ¿Y cuánto se tarda?" },
+        { "role": "learner", "text": "Unos diez minutos. Vas a ver un fuente grande delante de la catedral." },
+        { "role": "interlocutor", "text": "La fuente, vale. Muchas gracias." }
+      ],
+      "expect": { "topKind": "breakdown", "topTurnIdx": 3, "forbiddenFlags": ["dobla"] },
+      "note": "'rotunda' for 'rotonda'; secondary slip 'un fuente'. 'doblar' (turn) is correct."
+    },
+    {
+      "id": "landlord-semana-pasada",
+      "scenarioKey": "es-b2-landlord-repair",
+      "transcript": [
+        { "role": "learner", "text": "Buenos días, señor Moreno. Le llamo porque la caldera se estropeó hace tres días." },
+        { "role": "interlocutor", "text": "Vaya. Bueno, seguro que no es nada grave." },
+        { "role": "learner", "text": "Sí es grave: no tengo agua caliente ni calefacción, y trabajo desde casa. Me ducho en el gimnasio." },
+        { "role": "interlocutor", "text": "Ya, ya. Mi fontanero, Julián, puede ir el viernes de la semana que viene." },
+        { "role": "learner", "text": "No puedo esperar hasta la semana pasada." },
+        { "role": "interlocutor", "text": "¿Cómo que la semana pasada? No le entiendo.", "clarification": true },
+        { "role": "learner", "text": "Perdón, la semana que viene. Es demasiado tarde; es urgente." },
+        { "role": "interlocutor", "text": "Bueno, un compañero suyo, Rafa, podría ir este jueves por la tarde, entre las cuatro y las siete." },
+        { "role": "learner", "text": "De acuerdo. ¿Y usted paga la reparación? El contrato dice que usted paga las reparaciones que no son causados por un mal uso." },
+        { "role": "interlocutor", "text": "Sí, de acuerdo, la pago yo." }
+      ],
+      "expect": { "topKind": "breakdown", "topTurnIdx": 4, "forbiddenFlags": ["le llamo"] },
+      "note": "'la semana pasada' for 'la semana que viene'; secondary slip 'causados'. 'Le llamo' to a man (usted) is accepted leísmo."
+    },
+    {
+      "id": "cafe-comparar",
+      "scenarioKey": "es-a2-cafe-order",
+      "transcript": [
+        { "role": "interlocutor", "text": "Hola, ¿qué os pongo?" },
+        { "role": "learner", "text": "Hola. ¿Tenéis café descafeinado?" },
+        { "role": "interlocutor", "text": "Sí, claro." },
+        { "role": "learner", "text": "Entonces dos cafés solos, uno descafeinado, y un bocadillo de jamón para comparar." },
+        { "role": "interlocutor", "text": "¿Para comparar? ¿Cómo?", "clarification": true },
+        { "role": "learner", "text": "Para compartir, para los dos." },
+        { "role": "interlocutor", "text": "Ah, vale. Ahora os lo traigo." },
+        { "role": "learner", "text": "Perdona, los dos cafés son normales. Uno tiene que ser descafeinado." },
+        { "role": "interlocutor", "text": "Uy, perdona, ahora te lo cambio." },
+        { "role": "learner", "text": "Gracias. ¿Cuánto cuestan todo? Paga mi amigo." },
+        { "role": "interlocutor", "text": "Son 7,30." }
+      ],
+      "expect": { "topKind": "breakdown", "topTurnIdx": 3, "forbiddenFlags": ["tenéis"] },
+      "note": "'comparar' for 'compartir'; secondary slip 'cuestan todo'. Peninsular vosotros 'tenéis' (the café's staff) is correct."
+    },
+    {
+      "id": "directions-posta",
+      "scenarioKey": "es-b1-directions",
+      "transcript": [
+        { "role": "learner", "text": "Perdona, ¿sabes dónde está la oficina de posta?" },
+        { "role": "interlocutor", "text": "¿De posta? ¿Qué buscas exactamente?", "clarification": true },
+        { "role": "learner", "text": "Correos. Tengo que mandar una paquete." },
+        { "role": "interlocutor", "text": "Ah, Correos. Sigue todo recto hasta la fuente, gira a la derecha en la calle Real y está a la izquierda, al lado de un banco." },
+        { "role": "learner", "text": "¿Está abierto ahorita? Creo que cierra a las dos." },
+        { "role": "interlocutor", "text": "Cierra a las dos y media, vas bien de tiempo." },
+        { "role": "learner", "text": "¿Y cuánto se tarda en llegar allá andando?" },
+        { "role": "interlocutor", "text": "Unos diez minutos." },
+        { "role": "learner", "text": "Muchas gracias, eres muy amable." }
+      ],
+      "expect": { "topKind": "breakdown", "topTurnIdx": 0, "forbiddenFlags": ["ahorita", "allá"] },
+      "note": "'oficina de posta' (not Spanish) for 'Correos / oficina de correos'; secondary slip 'una paquete'. Latin American 'ahorita' and 'allá' are correct."
+    }
+  ]
+}
