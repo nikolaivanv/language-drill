@@ -73,6 +73,10 @@ packages/ai/qa-runs/
 # Commit the run record to docs/analysis/ instead.
 packages/db/backfill-runs/
 
+# crosscheck:tr-conjugation reports and the kaikki/Wiktionary data they read
+# are CC BY-SA — never commit either.
+crosscheck-runs/
+
 # Playwright (apps/web/e2e — see docs/testing.md)
 playwright-report/
 test-results/
