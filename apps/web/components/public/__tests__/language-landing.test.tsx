@@ -84,14 +84,14 @@ describe('LanguageLanding', () => {
     render(await LanguageLanding({ lang: 'ES' }));
 
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Create an account/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Create a free account/ })).toBeInTheDocument();
     // No empty "What you can drill" shell.
     expect(screen.queryByText('What you can drill')).not.toBeInTheDocument();
   });
 
   it('tracks a click on the footer call to action', async () => {
     render(await LanguageLanding({ lang: 'TR' }));
-    await userEvent.click(screen.getByRole('link', { name: /Create an account/ }));
+    await userEvent.click(screen.getByRole('link', { name: /Create a free account/ }));
     expect(track).toHaveBeenCalledWith('signup_cta_clicked', {
       surface: 'landing_footer',
       language: 'TR',
@@ -130,5 +130,16 @@ describe('LanguageLanding', () => {
       'href',
       '/turkish/verbs',
     );
+  });
+
+  it('says what an account adds, outside the points gate', async () => {
+    fetchMock.mockRejectedValue(new Error('network down'));
+    render(await LanguageLanding({ lang: 'TR' }));
+    expect(
+      screen.getByRole('heading', { name: 'More practice, with a free account' }),
+    ).toBeInTheDocument();
+    for (const mode of ['Cloze', 'Translation', 'Dictation', 'Free writing']) {
+      expect(screen.getByText(mode)).toBeInTheDocument();
+    }
   });
 });
