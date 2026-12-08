@@ -3,9 +3,9 @@ import { LanguageLanding } from '../../components/public/language-landing';
 import { publicPageMetadata } from '../../lib/public-metadata';
 
 export const metadata: Metadata = publicPageMetadata({
-  title: 'Turkish forms practice — tenses, cases and possessive suffixes',
+  title: 'Turkish grammar practice online — tenses, cases, suffixes',
   description:
-    'Free Turkish practice: present continuous, aorist, definite and evidential past, causative, plus case and possessive suffixes. You type the form and it is graded instantly. No signup, nothing saved.',
+    'Free Turkish grammar practice: type tense, case and possessive forms and get them graded instantly, no signup. With a free account: cloze, translation, dictation and free writing with feedback.',
   path: '/turkish',
 });
 

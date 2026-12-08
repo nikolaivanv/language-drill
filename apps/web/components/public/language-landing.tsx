@@ -63,6 +63,14 @@ const CATEGORY_LABEL: Record<string, string> = {
   other: 'Other',
 };
 
+/** What an account adds, in the landing carousel's order and terms. */
+const ACCOUNT_PRACTICE: readonly { name: string; what: string }[] = [
+  { name: 'Cloze', what: 'Fill the gap in a real sentence, one grammar point at a time.' },
+  { name: 'Translation', what: 'Write the whole sentence from English, not just one form.' },
+  { name: 'Dictation', what: 'Hear a sentence read aloud and spell it out.' },
+  { name: 'Free writing', what: 'Write a short text and get it back corrected, line by line.' },
+];
+
 function drillHref(lang: PublicLanguage, level: PublicLevel, point?: string): string {
   const params = new URLSearchParams({ lang, level });
   if (point) params.set('point', point);
@@ -189,18 +197,40 @@ export async function LanguageLanding({ lang }: { lang: PublicLanguage }) {
           </p>
         )}
 
-        <section className="flex flex-col gap-s-2 border-t border-rule pt-s-5">
-          <p className="t-body">
-            Drilling here is not saved. An account keeps track of which forms
-            you actually know, and what to practise next.
-          </p>
+        {/* The landing answers "where can I practise X grammar?". The forms
+            drill above is only the signed-out slice, so say plainly what the
+            rest of the practice is and that it needs an account — only offer
+            what exists: these four modes run in all three languages. */}
+        <section className="flex flex-col gap-s-4 border-t border-rule pt-s-5">
+          <div className="flex flex-col gap-s-2">
+            <h2 className="t-display-m">More practice, with a free account</h2>
+            <p className="t-body max-w-[60ch]">
+              Drilling forms here is not saved. With an account you practise
+              grammar in whole sentences, every answer is checked with an
+              explanation of what went wrong, and it keeps track of which
+              grammar points you actually know and what to practise next.
+            </p>
+          </div>
+          <dl className="flex flex-col">
+            {ACCOUNT_PRACTICE.map((mode) => (
+              <div
+                key={mode.name}
+                className="flex flex-col gap-[2px] border-t border-rule py-[9px] sm:flex-row sm:gap-s-4"
+              >
+                <dt className="shrink-0 text-[14px] font-medium text-ink sm:w-[9rem]">
+                  {mode.name}
+                </dt>
+                <dd className="text-[14px] text-ink-2">{mode.what}</dd>
+              </div>
+            ))}
+          </dl>
           <TrackedLink
             href="/sign-up"
             className="link-arrow self-start"
             event="signup_cta_clicked"
             eventProps={{ surface: 'landing_footer', language: lang }}
           >
-            Create an account
+            Create a free account
             <span className="lk-arr" aria-hidden="true">
               →
             </span>
