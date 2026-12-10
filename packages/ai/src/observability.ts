@@ -335,6 +335,16 @@ export function getLangfuse(): Langfuse | null {
       // (cloud URL, sampleRate=1.0).
       baseUrl: process.env.LANGFUSE_BASE_URL,
       sampleRate: parseSampleRate(process.env.LANGFUSE_SAMPLE_RATE),
+      // Trace ingestion is OFF by default. Langfuse Cloud shut the v3
+      // ingestion API (POST /api/public/ingestion) on 2026-11-19, and this
+      // SDK (`langfuse` v3) only speaks that API: every batch now answers
+      // 410 and the SDK retries it (3 × 3 s), which kept each Lambda
+      // invocation alive ~10 s past its response — billed time and held
+      // concurrency for traces that are dropped anyway. Prompt fetching
+      // (`getPrompt`, the v2 prompts API) is unaffected by this flag.
+      // Set LANGFUSE_TRACING_ENABLED=true once the SDK is migrated to
+      // Langfuse v4 / OpenTelemetry ingestion.
+      enabled: process.env.LANGFUSE_TRACING_ENABLED === "true",
       // SDK defaults (flushAt=15, flushInterval=10s) are intentionally
       // unchanged — design.md §Component 1 explains why lowering them
       // would inflate the p95 latency budget (Req 6 AC 4).

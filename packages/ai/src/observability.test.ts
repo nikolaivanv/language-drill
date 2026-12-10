@@ -99,6 +99,7 @@ const ENV_KEYS = [
   "LANGFUSE_SECRET_KEY",
   "LANGFUSE_BASE_URL",
   "LANGFUSE_SAMPLE_RATE",
+  "LANGFUSE_TRACING_ENABLED",
 ] as const;
 
 const envSnapshot = new Map<string, string | undefined>();
@@ -976,7 +977,18 @@ describe("getLangfuse", () => {
       secretKey: "sk-test",
       baseUrl: "https://lf.example.com",
       sampleRate: 0.5,
+      enabled: false,
     });
+  });
+
+  it("turns trace ingestion back on only with LANGFUSE_TRACING_ENABLED=true", () => {
+    process.env.LANGFUSE_PUBLIC_KEY = "pk-test";
+    process.env.LANGFUSE_SECRET_KEY = "sk-test";
+    process.env.LANGFUSE_TRACING_ENABLED = "true";
+    getLangfuse();
+    expect(vi.mocked(Langfuse)).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true }),
+    );
   });
 
   it("memoizes — subsequent calls do not reconstruct", () => {
