@@ -190,7 +190,7 @@ describe("buildValidationSystemPrompt", () => {
     // grew a sub-bullet clarifying that ANY construction described in the
     // point's description is on-target (see the dedicated describe block
     // below for the exact prose assertions).
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-11-21");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-11");
 
     // R3.A — the three contextSpoilsAnswer triples added in task 8.
     expect(prompt).toContain("çocuk");
@@ -393,7 +393,7 @@ describe("buildValidationSystemPrompt", () => {
     // generate@2026-09-22). Ceiling raised to 21000 (~1.1KB headroom over the
     // 19,900-byte body) per the concurrent-edit note below.
     //
-    // validate@2026-11-21 added the Turkish 3pl-predicate-determinacy
+    // validate@2026-12-11 added the Turkish 3pl-predicate-determinacy
     // sub-bullet (~730 bytes, mirrors generate@2026-11-21), which tripped this
     // at 21,959. The bullet was first CUT to ~730 bytes — one worked example
     // instead of three, carve-outs compressed — and only then was the ceiling
@@ -428,7 +428,7 @@ describe("buildValidationSystemPrompt", () => {
   });
 
   it("pins the bumped validation prompt version", () => {
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-11-21");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-11");
   });
 });
 
@@ -661,6 +661,39 @@ describe("buildValidationUserPrompt", () => {
     );
   });
 
+  it("renders the target-phrase check only when targetPhrase is present", () => {
+    const base: TranslationContent = {
+      type: ExerciseType.TRANSLATION,
+      instructions: "Translate to Spanish.",
+      sourceText: "He finally gave up.",
+      sourceLanguage: Language.EN,
+      targetLanguage: Language.ES,
+      referenceTranslation: "Por fin tiró la toalla.",
+    };
+    const without = buildValidationUserPrompt(makeDraft(base), baseSpec);
+    expect(without).not.toContain("target-phrase-unnatural");
+    const withTp = buildValidationUserPrompt(
+      makeDraft({
+        ...base,
+        targetPhrase: {
+          targetId: "t1",
+          phrase: "tirar la toalla",
+          variants: ["darse por vencido"],
+          avoid: ["tirar el trapo"],
+          englishSpan: "gave up",
+        },
+      }),
+      baseSpec,
+    );
+    expect(withTp).toContain("tirar la toalla");
+    expect(withTp).toContain("darse por vencido");
+    expect(withTp).toContain("tirar el trapo");
+    expect(withTp).toContain("gave up");
+    expect(withTp).toContain("target-phrase-unnatural");
+    expect(withTp).toContain("native translator");
+    expect(withTp.startsWith(without.split("\n\nScore the dimensions")[0])).toBe(true);
+  });
+
   it("renders a vocab_recall draft with every documented field + Spec preamble", () => {
     const content: VocabRecallContent = {
       type: ExerciseType.VOCAB_RECALL,
@@ -785,7 +818,7 @@ describe("self-revealing / vocab_recall scoring notes", () => {
   });
 
   it("accepts word-class groups and citation-form variants for vocab_recall (2026-10-17)", () => {
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-11-21");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-11");
     const vocabSpec: GenerationSpec = {
       ...baseSpec,
       grammarPoint: { ...baseSpec.grammarPoint, kind: "vocab" as const },
@@ -1130,7 +1163,7 @@ describe("multi-construction grammarPointMatch guidance", () => {
   });
 
   it("bumps the prompt version to today", () => {
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-11-21");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-11");
   });
 });
 
