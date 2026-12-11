@@ -2491,6 +2491,73 @@ describe('POST /exercises/:id/submit — deterministic match branch', () => {
     expect(res.status).toBe(400);
   });
 
+  const phraseExercise = {
+    id: 'phrase-es-001',
+    type: 'translation',
+    language: 'ES',
+    difficulty: 'B1',
+    grammarPointKey: null,
+    contentJson: {
+      type: 'translation',
+      instructions: 'Translate the sentence into Spanish.',
+      sourceText: 'She played the lead role in the film.',
+      sourceLanguage: 'EN',
+      targetLanguage: 'ES',
+      referenceTranslation: 'Interpretó el papel principal en la película.',
+      targetPhrase: {
+        targetId: '11111111-1111-4111-8111-111111111111',
+        phrase: 'interpretar el papel principal',
+        variants: [],
+        avoid: ['jugar un papel principal'],
+        englishSpan: 'played the lead role',
+      },
+    },
+    audioS3Key: null,
+    createdAt: new Date(),
+  };
+
+  it('phrase translation exact match: deterministic, phraseUse used, stored in response_json, zero Claude', async () => {
+    queueExerciseAndMastery(phraseExercise);
+    const res = await submit('phrase-es-001', 'Interpretó el papel principal en la película.');
+    expect(res.status).toBe(200);
+    const body = await res.json() as AnyJson;
+    expect(body.score).toBe(1);
+    expect(body.evaluationSource).toBe('deterministic');
+    expect(body.phraseUse).toBe('used');
+    expect(mockEvaluateAnswer).not.toHaveBeenCalled();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const allValuesCalls = (mockValues.mock.calls as any[]).map((c: any[]) => c[0] as AnyJson);
+    const history = allValuesCalls.find((v) => v && v.responseJson);
+    expect(history?.responseJson.evaluation.phraseUse).toBe('used');
+    expect(allValuesCalls.some((v) => v && v.eventType === 'ai_evaluation')).toBe(false);
+  });
+
+  it('phrase translation LLM verdict carries phraseUse into the response and response_json', async () => {
+    mockLimit.mockResolvedValueOnce([phraseExercise]);
+    mockWhere
+      .mockImplementationOnce(() => ({ orderBy: mockOrderBy, limit: mockLimit })) // exercise fetch
+      .mockResolvedValueOnce([{ count: 0 }] as never); // usage count
+    mockEvaluateAnswer.mockResolvedValueOnce({
+      score: 1,
+      grammarAccuracy: 1,
+      vocabularyRange: 'B1',
+      taskAchievement: 1,
+      feedback: 'Natural, and natives also say «interpretó el papel principal».',
+      errors: [],
+      estimatedCefrEvidence: 'B1',
+      phraseUse: 'avoided',
+    });
+    const res = await submit('phrase-es-001', 'Actuó como protagonista en la película.');
+    expect(res.status).toBe(200);
+    const body = await res.json() as AnyJson;
+    expect(mockEvaluateAnswer).toHaveBeenCalledOnce();
+    expect(body.phraseUse).toBe('avoided');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const allValuesCalls = (mockValues.mock.calls as any[]).map((c: any[]) => c[0] as AnyJson);
+    const history = allValuesCalls.find((v) => v && v.responseJson);
+    expect(history?.responseJson.evaluation.phraseUse).toBe('avoided');
+  });
+
   it('cloze NON-match falls through to the LLM path and stamps evaluationSource: llm', async () => {
     // exercise fetch
     mockLimit.mockResolvedValueOnce([clozeExercise]);

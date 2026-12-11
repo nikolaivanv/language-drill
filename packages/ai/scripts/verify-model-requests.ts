@@ -65,6 +65,11 @@ export type VerifySurface = { surface: string; tool: Anthropic.Tool };
 /** Every migrated call site, with the real tool it sends (generation/validation for the two key exercise types). */
 export const VERIFY_SURFACES: readonly VerifySurface[] = [
   { surface: "evaluation", tool: buildEvaluationTool([{ key: "es-a1-ser-estar", name: "Ser vs estar" }]) },
+  // Phrase translations: the evaluation tool plus a required phraseUse enum.
+  {
+    surface: "evaluation-phrase",
+    tool: buildEvaluationTool([{ key: "es-a1-ser-estar", name: "Ser vs estar" }], { phraseTarget: true }),
+  },
   { surface: "validation-cloze", tool: buildValidationTool(ExerciseType.CLOZE) },
   { surface: "validation-free_writing", tool: buildValidationTool(ExerciseType.FREE_WRITING) },
   { surface: "generation-cloze", tool: GENERATION_TOOL_BY_TYPE[ExerciseType.CLOZE] },

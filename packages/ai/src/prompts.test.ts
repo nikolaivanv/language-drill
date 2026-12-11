@@ -3,6 +3,7 @@
  * Minimal translation fixture copied from evaluate.test.ts.
  */
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { buildUserPrompt, EVALUATION_SYSTEM_PROMPT, EVALUATION_SYSTEM_PROMPT_VERSION } from "./prompts.js";
 import { ExerciseType, Language, CefrLevel } from "@language-drill/shared";
 import type { TranslationContent, ClozeContent, VocabRecallContent } from "@language-drill/shared";
@@ -26,7 +27,7 @@ describe("attribution prompt wiring", () => {
   });
 
   it("version is bumped to today", () => {
-    expect(EVALUATION_SYSTEM_PROMPT_VERSION).toBe("evaluate@2026-11-21");
+    expect(EVALUATION_SYSTEM_PROMPT_VERSION).toBe("evaluate@2026-12-11");
   });
 
   // 2026-09-22 — a cloze meaning verdict must be made on the sentence with the
@@ -272,7 +273,7 @@ describe("vocab_recall citation-form rule (evaluate@2026-10-17a)", () => {
   });
 
   it("pins the evaluator version", () => {
-    expect(EVALUATION_SYSTEM_PROMPT_VERSION).toBe("evaluate@2026-11-21");
+    expect(EVALUATION_SYSTEM_PROMPT_VERSION).toBe("evaluate@2026-12-11");
   });
 });
 
@@ -339,5 +340,66 @@ describe("TR predicate plural agreement (evaluate@2026-11-21)", () => {
     );
     // The pro-drop list must cover `onlar`, the pronoun this exercise supplies.
     expect(prompt).toContain("Turkish ben/sen/o/biz/siz/onlar");
+  });
+});
+
+describe("phrase translations (evaluate@2026-12-11)", () => {
+  const phraseContent: TranslationContent = {
+    type: ExerciseType.TRANSLATION,
+    instructions: "Translate the sentence into Spanish.",
+    sourceText: "She played the lead role in the film.",
+    sourceLanguage: Language.EN,
+    targetLanguage: Language.ES,
+    referenceTranslation: "Interpretó el papel principal en la película.",
+    targetPhrase: {
+      targetId: "11111111-1111-4111-8111-111111111111",
+      phrase: "interpretar el papel principal",
+      variants: ["hacer el papel principal"],
+      avoid: ["jugar un papel principal", "actuar el papel principal"],
+      englishSpan: "played the lead role",
+    },
+  };
+  const prompt = buildUserPrompt(phraseContent, "Actuó como protagonista en la película.", Language.ES, CefrLevel.B1);
+
+  it("names the target phrase, its variants, the avoid list and the English cue", () => {
+    expect(prompt).toContain("## Target Phrase");
+    expect(prompt).toContain("**Target phrase:** interpretar el papel principal");
+    expect(prompt).toContain("**Accepted variants:** hacer el papel principal");
+    expect(prompt).toContain("**Mis-collocations to watch for:** jugar un papel principal; actuar el papel principal");
+    expect(prompt).toContain('**English cue:** "played the lead role"');
+  });
+
+  it("states the three phraseUse rules", () => {
+    expect(prompt).toMatch(/`used`: the answer contains the target phrase or one of its accepted variants, in any inflection/);
+    expect(prompt).toMatch(/`avoided`: the answer is a correct sentence that conveys the meaning WITHOUT the target phrase/);
+    expect(prompt).toMatch(/score the sentence normally/);
+    expect(prompt).toContain("Natural, and natives also say «interpretar el papel principal»");
+    expect(prompt).toMatch(/`mis-collocated`: the answer uses an entry from the mis-collocation list, or another wrong collocate or calque/);
+    expect(prompt).toMatch(/It IS an error — list it in `errors` and score it as one/);
+  });
+
+  it("keeps correctedAnswer verbatim for an avoided answer", () => {
+    expect(prompt).toMatch(/For `avoided`, the answer is correct: correctedAnswer repeats it verbatim/);
+  });
+
+  it("omits the variants line when there are none", () => {
+    const p = buildUserPrompt(
+      { ...phraseContent, targetPhrase: { ...phraseContent.targetPhrase!, variants: [], avoid: [] } },
+      "x",
+      Language.ES,
+      CefrLevel.B1,
+    );
+    expect(p).not.toContain("**Accepted variants:**");
+    expect(p).not.toContain("**Mis-collocations to watch for:**");
+  });
+
+  it("leaves a translation without targetPhrase byte-identical to the pre-phrases prompt", () => {
+    const p = buildUserPrompt(translationContent, "El gato está en la mesa.", Language.ES, CefrLevel.A2);
+    expect(p).not.toContain("Target Phrase");
+    expect(p).not.toContain("phraseUse");
+    // sha256 of the prompt captured before the phrases change.
+    expect(createHash("sha256").update(p).digest("hex")).toBe(
+      "02b267ae7393d67286422de654f287e6113d02d964b49fd712dc432c17fe7ad7",
+    );
   });
 });

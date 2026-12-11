@@ -110,7 +110,13 @@ const CEFR_DESCRIPTOR_BULLETS = (
 // SYSTEM prompt (TR notes) and the translation user-prompt builder's
 // optional-elements paragraph changed; the former needs a Langfuse push per
 // env, the latter ships with the Lambda.
-export const EVALUATION_SYSTEM_PROMPT_VERSION = "evaluate@2026-11-21";
+// 2026-12-11: phrase translations. A translation carrying `targetPhrase` gets a
+// "## Target Phrase" block in the USER prompt (phrase, variants, avoid list and
+// the used / avoided / mis-collocated rules) and a required `phraseUse` field in
+// the tool schema. User-builder + tool only — the SYSTEM prompt body is
+// unchanged, so no Langfuse push is needed; bumped because the effective prompt
+// changed. Exercises without `targetPhrase` get byte-identical prompts.
+export const EVALUATION_SYSTEM_PROMPT_VERSION = "evaluate@2026-12-11";
 
 export const EVALUATION_SYSTEM_PROMPT = `You are an expert language evaluator for a language-learning application. Your role is to evaluate user answers to language exercises with precision and pedagogical insight.
 
@@ -232,7 +238,46 @@ Evaluate the user's answer. If it matches **Correct Answer** or any entry in **A
 ${visibilityClause} Judge the user's answer as a response to what they actually saw. **Correct Answer** / **Acceptable Answers** are the intended fill and your reference, but not the only admissible answer: ${admissibilityClause}. Do NOT invent unstated context — a specific time, past event, place, or referent that is not present in the visible sentence — to justify marking a valid answer wrong. When the visible sentence does not itself fix the tense/aspect/number, any form the sentence licenses is correct: e.g. for "El portero no ___ entrar al edificio sin identificación" both the present "deja" (a standing rule) and the preterite "dejó" are correct, because nothing in the sentence forces one tense.${gloss ? ` When a **Meaning** line is present, it is part of what the learner saw and it constrains the answer: a fill that is grammatical in the sentence but contradicts the stated meaning is NOT correct — the Meaning is not "unstated context", it is context the learner was given.` : ""}`;
 }
 
+/**
+ * Phrases practice: the grading rules for a translation seeded to elicit one
+ * curated phrase. Accept a correct workaround (`avoided`) without crediting
+ * the phrase; treat a wrong collocate (`mis-collocated`) as an error. The
+ * verdict goes in the tool's required `phraseUse` field.
+ */
+function buildTargetPhraseBlock(
+  targetPhrase: NonNullable<TranslationContent["targetPhrase"]>,
+): string {
+  const { phrase, variants, avoid, englishSpan } = targetPhrase;
+  const lines = [
+    `## Target Phrase`,
+    `This exercise practises one phrase. The learner's sentence is graded as usual; separately, report in \`phraseUse\` whether they used the phrase.`,
+    ``,
+    `**Target phrase:** ${phrase}`,
+    ...(variants.length > 0 ? [`**Accepted variants:** ${variants.join("; ")}`] : []),
+    ...(avoid.length > 0 ? [`**Mis-collocations to watch for:** ${avoid.join("; ")}`] : []),
+    `**English cue:** "${englishSpan}"`,
+    ``,
+    `Set \`phraseUse\` to exactly one of:`,
+    `- \`used\`: the answer contains the target phrase or one of its accepted variants, in any inflection (any tense, person, number, gender or clitic placement). Score normally.`,
+    `- \`avoided\`: the answer is a correct sentence that conveys the meaning WITHOUT the target phrase (a paraphrase or synonym that works around it). This is NOT an error: score the sentence normally — do not lower score, grammarAccuracy or taskAchievement and do not list it in \`errors\`. In \`feedback\`, name the phrase as the natural alternative, e.g. "Natural, and natives also say «${phrase}»."`,
+    `- \`mis-collocated\`: the answer uses an entry from the mis-collocation list, or another wrong collocate or calque of the English cue (a word-for-word rendering a native would not say). It IS an error — list it in \`errors\` and score it as one, with the target phrase (inflected to fit the sentence) as its correction.`,
+    ``,
+    `correctedAnswer follows the same verdict. For \`avoided\`, the answer is correct: correctedAnswer repeats it verbatim (fixing only any unrelated listed errors) — do NOT rewrite it into the target phrase. For \`mis-collocated\`, correctedAnswer uses the target phrase in place of the wrong collocate.`,
+  ];
+  return lines.join("\n");
+}
+
 function buildTranslationUserPrompt(
+  content: TranslationContent,
+  userAnswer: string,
+  language: Language,
+  difficulty: CefrLevel,
+): string {
+  const base = buildTranslationUserPromptBase(content, userAnswer, language, difficulty);
+  return content.targetPhrase ? `${base}\n\n${buildTargetPhraseBlock(content.targetPhrase)}` : base;
+}
+
+function buildTranslationUserPromptBase(
   content: TranslationContent,
   userAnswer: string,
   language: Language,

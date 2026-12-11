@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { deterministicFluencyResult, tagWrongArticle } from '../lib/deterministic-grade';
+import {
+  deterministicFluencyResult,
+  deterministicPhraseTranslationResult,
+  tagWrongArticle,
+} from '../lib/deterministic-grade';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { z } from 'zod';
@@ -525,22 +529,28 @@ exercises.post('/exercises/:id/submit', async (c) => {
   }
 
   // Deterministic, zero-Claude short-circuit for exact-match cloze/vocab
-  // answers, the vocab article rule, and vocab give-ups. The evaluation prompt
-  // already mandates score 1.0 with no errors for exact matches, so the LLM
-  // call is a latency+cost rubber stamp. Same policy as the conjugation branch
-  // above: no ai_evaluation spend, no capacity/daily-cap gate, no Claude call,
-  // no Langfuse trace. NON-matching answers fall through to the LLM path —
+  // answers, the vocab article rule, and vocab give-ups — and for PHRASE
+  // translations (`targetPhrase` set) whose answer exactly matches a stored
+  // rendering, graded `phraseUse: 'used'`. The evaluation prompt already
+  // mandates score 1.0 with no errors for exact matches, so the LLM call is a
+  // latency+cost rubber stamp. Same policy as the conjugation branch above: no
+  // ai_evaluation spend, no capacity/daily-cap gate, no Claude call, no
+  // Langfuse trace. NON-matching answers fall through to the LLM path —
   // acceptable-answers lists are non-exhaustive, so an unlisted answer may
-  // still be valid.
+  // still be valid. Translations without `targetPhrase` always take the LLM
+  // path (unchanged).
   if (
     exercise.type === ExerciseType.CLOZE ||
-    exercise.type === ExerciseType.VOCAB_RECALL
+    exercise.type === ExerciseType.VOCAB_RECALL ||
+    exercise.type === ExerciseType.TRANSLATION
   ) {
     const content = exercise.contentJson as ExerciseContent;
     const result =
       isClozeContent(content) || isVocabRecallContent(content)
         ? deterministicFluencyResult(content, userAnswer, gaveUp, exercise.difficulty ?? '')
-        : null;
+        : isTranslationContent(content)
+          ? deterministicPhraseTranslationResult(content, userAnswer, exercise.difficulty ?? '')
+          : null;
     if (result) {
       const submissionId = randomUUID();
       await db.insert(userExerciseHistory).values({

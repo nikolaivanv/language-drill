@@ -2,11 +2,13 @@ import {
   gradeFluencyAnswer,
   gradeVocabArticle,
   isVocabRecallContent,
+  normalizeFluencyAnswer,
   VOCAB_MISSING_ARTICLE_SCORE,
 } from '@language-drill/shared';
 import type {
   ClozeContent,
   EvaluationResult,
+  TranslationContent,
   VocabRecallContent,
 } from '@language-drill/shared';
 
@@ -108,6 +110,43 @@ export function deterministicFluencyResult(
     };
   }
   return null;
+}
+
+/**
+ * Zero-Claude grading for a PHRASE translation (one carrying `targetPhrase`)
+ * whose answer exactly matches `referenceTranslation` or an
+ * `acceptableAnswers` entry — the stored renderings all use the target phrase
+ * (the generator writes them around it and the validator rejects a draft
+ * whose phrase is not the natural rendering), so the verdict is `used`.
+ * Matching uses the fluency grader's folds (case under the root AND Turkish
+ * locale, whitespace, trailing punctuation; diacritics kept). Returns null for
+ * any other answer and for every translation without `targetPhrase`, which
+ * stay on the LLM path exactly as before.
+ */
+export function deterministicPhraseTranslationResult(
+  content: TranslationContent,
+  userAnswer: string,
+  difficulty: string,
+): EvaluationResult | null {
+  if (!content.targetPhrase) return null;
+  const accepted = [content.referenceTranslation, ...(content.acceptableAnswers ?? [])];
+  const matches = accepted.some((a) =>
+    (['en', 'tr'] as const).some(
+      (locale) => normalizeFluencyAnswer(a, locale) === normalizeFluencyAnswer(userAnswer, locale),
+    ),
+  );
+  if (!matches) return null;
+  return {
+    score: 1,
+    grammarAccuracy: 1,
+    vocabularyRange: difficulty,
+    taskAchievement: 1,
+    feedback: `Correct — ${userAnswer.trim()}`,
+    errors: [],
+    estimatedCefrEvidence: difficulty,
+    evaluationSource: 'deterministic',
+    phraseUse: 'used',
+  };
 }
 
 /**
