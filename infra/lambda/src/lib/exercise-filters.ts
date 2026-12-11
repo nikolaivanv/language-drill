@@ -58,8 +58,19 @@ export function audioReadyFilter(table: typeof exercisesTable) {
  * scope: route tests mock `@language-drill/db` and most mocks do not define
  * `ALL_CURRICULA`, so touching it at import time would break every one of them.
  */
-function curriculumKeys(): string[] {
-  return ALL_CURRICULA.map((p) => p.key);
+function curriculumKeys(opts?: PhrasesKeyOpts): string[] {
+  return ALL_CURRICULA.filter(
+    (p) => p.kind !== 'phrases' || p.key === opts?.allowPhrasesKey,
+  ).map((p) => p.key);
+}
+
+export interface PhrasesKeyOpts {
+  /**
+   * The one phrases-kind key allowed through. Phrases topics produce
+   * translation rows that must be served ONLY by a targeted pull of their own
+   * topic, so every other caller omits this and phrases keys are excluded.
+   */
+  allowPhrasesKey?: string;
 }
 
 /**
@@ -79,6 +90,13 @@ function curriculumKeys(): string[] {
  * hydration) intentionally do NOT apply it, so an exercise already in a learner's
  * session stays playable and submittable.
  *
+ * Phrases-kind keys are excluded unless `allowPhrasesKey` names one: phrase
+ * rows are served only by a targeted pull of their own topic (POST /sessions
+ * with that grammarPointKey). Every call site below therefore keeps phrase rows
+ * out; only the targeted POST /sessions pull passes `allowPhrasesKey`. The
+ * grammar mastery map (GET /progress/curriculum) needs no filter: it is built
+ * from `grammarPointsAtOrBelow`, which is `kind === 'grammar'` only.
+ *
  * Filtered call sites (Drizzle form, `inCurriculumFilter`):
  *   - routes/exercises.ts: GET /exercises, GET /exercises/conjugation-set
  *   - routes/sessions.ts:  POST /sessions (targeted, single-type and top-up pulls)
@@ -87,8 +105,8 @@ function curriculumKeys(): string[] {
  *   - routes/sessions.ts:  sampleFreshPool (daily plan / untargeted POST /sessions)
  *   - routes/fluency.ts:   POST /fluency/session eligibility
  */
-export function inCurriculumFilter(table: typeof exercisesTable): SQL {
-  const keys = curriculumKeys();
+export function inCurriculumFilter(table: typeof exercisesTable, opts?: PhrasesKeyOpts): SQL {
+  const keys = curriculumKeys(opts);
   // An empty list would turn `inArray` into FALSE and empty every pool; the
   // curriculum is never empty in production, so fail open rather than closed.
   if (keys.length === 0) return sql`TRUE`;
@@ -103,8 +121,8 @@ export function inCurriculumFilter(table: typeof exercisesTable): SQL {
  * levels in sampleFreshPool), not a bound array passed to `ANY(...)`, which
  * typechecks and passes mocked tests but breaks against real Postgres.
  */
-export function inCurriculumSql(column: string): SQL {
-  const keys = curriculumKeys();
+export function inCurriculumSql(column: string, opts?: PhrasesKeyOpts): SQL {
+  const keys = curriculumKeys(opts);
   if (keys.length === 0) return sql`TRUE`;
   const col = sql.raw(column);
   return sql`(${col} IS NULL OR ${col} IN (${sql.join(

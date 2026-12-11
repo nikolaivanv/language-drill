@@ -503,6 +503,28 @@ describe('GET /progress/curriculum', () => {
     app.route('/', mod.default);
   });
 
+  it('omits a phrases-kind key even when the learner has a mastery row for it', async () => {
+    mockReviewWhere.mockImplementationOnce(() => makeChainResult([{ proficiencyLevel: 'A1' }]));
+    mockReviewWhere.mockImplementationOnce(() => makeChainResult([]));
+    mockReviewWhere.mockImplementationOnce(() =>
+      makeChainResult([
+        {
+          grammarPointKey: 'tr-a1-phrases-greetings',
+          masteryScore: 0.9,
+          confidence: 0.8,
+          evidenceCount: 5,
+          lastPracticedAt: new Date(NOW_MS - DAY),
+        },
+      ]),
+    );
+    mockWhere.mockImplementationOnce(() => makeChainResult([]));
+
+    const res = await app.request('/progress/curriculum?language=TR', undefined, authEnv);
+    const body = (await res.json()) as AnyJson;
+    const keys = body.levels.flatMap((l: AnyJson) => l.points.map((p: AnyJson) => p.key));
+    expect(keys).not.toContain('tr-a1-phrases-greetings');
+  });
+
   it('returns level-grouped classified points', async () => {
     // 1. Profile → A1
     mockReviewWhere.mockImplementationOnce(() =>
