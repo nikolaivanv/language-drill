@@ -34,6 +34,10 @@ describe("verify-model-requests", () => {
     }
   });
 
+  it("--surfaces covers the phrase-mode translation tool", () => {
+    expect(VERIFY_SURFACES.map((s) => s.surface)).toContain("generation-translation-phrase");
+  });
+
   it("every surface tool shapes without throwing for both auto-mode families", () => {
     for (const m of SURFACE_MODELS) {
       for (const { tool } of VERIFY_SURFACES) {

@@ -18,6 +18,7 @@ import {
   CONVERSATION_HINTS_TOOL,
   CONVERSATION_INTERLOCUTOR_TOOL,
   GENERATION_TOOL_BY_TYPE,
+  TRANSLATION_PHRASE_GENERATION_TOOL,
   QA_CRAFTER_TOOL,
   THEORY_GENERATION_TOOL,
   THEORY_VALIDATION_TOOL,
@@ -68,6 +69,8 @@ export const VERIFY_SURFACES: readonly VerifySurface[] = [
   { surface: "validation-free_writing", tool: buildValidationTool(ExerciseType.FREE_WRITING) },
   { surface: "generation-cloze", tool: GENERATION_TOOL_BY_TYPE[ExerciseType.CLOZE] },
   { surface: "generation-free_writing", tool: GENERATION_TOOL_BY_TYPE[ExerciseType.FREE_WRITING] },
+  // Phrase-mode translation: the translation tool plus a required targetPhraseSpan.
+  { surface: "generation-translation-phrase", tool: TRANSLATION_PHRASE_GENERATION_TOOL },
   { surface: "free-writing-evaluation", tool: buildFreeWritingEvalTool() },
   { surface: "free-writing-dedup", tool: FREE_WRITING_DEDUP_TOOL },
   { surface: "theory-generation", tool: THEORY_GENERATION_TOOL },

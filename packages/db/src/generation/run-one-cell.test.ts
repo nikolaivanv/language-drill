@@ -14,7 +14,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { generationModelFor } from '@language-drill/ai';
+import { GENERATION_MODEL, generationModelFor } from '@language-drill/ai';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -2068,6 +2068,22 @@ describe('runOneCell — phrases cell with zero approved targets', () => {
     expect(call.spec.count).toBe(0);
     expect(call.spec.seedWords).toEqual([]);
     expect(call.spec.phraseTargets).toEqual([]);
+  });
+
+  it('runs an ES B1 phrases translation cell on GENERATION_MODEL, not the fast model', async () => {
+    const { db } = queuedSelectDb([[{ id: 'skill-topic-row' }], [], []]);
+    const cell = phrasesTranslationCell();
+    await runOneCell({
+      db,
+      client: {} as never,
+      cell,
+      args: { count: 2, batchSeed: 'phrases-model', topicDomain: null, maxCostUsd: 5 },
+      jobId: randomUUID(),
+      trigger: 'scheduled',
+    });
+    // Without the kind, this cell would route to the fast model.
+    expect(generationModelFor(cell)).not.toBe(GENERATION_MODEL);
+    expect(vi.mocked(runGeneratorPool).mock.calls[0]![0].spec.modelOverride).toBe(GENERATION_MODEL);
   });
 });
 

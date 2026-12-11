@@ -7,6 +7,7 @@ import {
   type ConjugationContent,
   type DictationContent,
   type FreeWritingContent,
+  type PhraseTargetSeed,
   type TranslationContent,
   type VocabRecallContent,
 } from "@language-drill/shared";
@@ -384,7 +385,7 @@ describe("buildGenerationSystemPrompt", () => {
     // 14 polarity-slot rows in the live es-b1-superlatives-comparisons pool were
     // undetermined this way. Cure is an in-stem evaluative anchor, never
     // enumeration (más/menos are antonyms, not alternants).
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-11-21");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-11");
     // Polarity-determinacy rule pinned in the cached template prefix.
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain(
       "Polarity determinacy on comparative/superlative blanks",
@@ -558,7 +559,7 @@ describe("buildGenerationSystemPrompt", () => {
   it("bumps the generation prompt version to 2026-10-20", () => {
     // 2026-10-07: cell-history ("Already in this cell") prompt section for
     // cloze / translation / sentence_construction. Prompt edit → Langfuse push per env.
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-11-21");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-11");
   });
 
   it("pins the substitute-back rule in the cached template prefix", () => {
@@ -1945,7 +1946,7 @@ describe("historyStem", () => {
 
 describe("vocab_recall citation forms (2026-10-17)", () => {
   it("teaches vocab_recall citation forms for non-nouns", () => {
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-11-21");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-11");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain("vocab_recall citation forms");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain("acordarse de");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toMatch(/feminine.*acceptableAnswers/);
@@ -1958,5 +1959,124 @@ describe("vocab_recall non-noun rivals (2026-10-20)", () => {
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain("`kostenlos`/`gratis`");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toMatch(/list EVERY one in `acceptableAnswers`/);
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain("Do not lean on the hints to disambiguate");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phrase-mode translation (phrases feature, 2026-12-11)
+// ---------------------------------------------------------------------------
+
+describe("non-phrase translation prompts are byte-identical to pre-phrases (snapshot)", () => {
+  const translationInputs: GenerationPromptInputs = {
+    ...baseInputs,
+    exerciseType: ExerciseType.TRANSLATION,
+    priorPoolSurfaces: ["I hope you arrive on time."],
+  };
+
+  it("system prompt", async () => {
+    expect(await buildGenerationSystemPrompt(translationInputs, [])).toMatchSnapshot();
+  });
+
+  it("user prompt, unseeded", () => {
+    expect(buildGenerationUserPrompt(translationInputs, 3, "travel")).toMatchSnapshot();
+  });
+
+  it("user prompt, seeded", () => {
+    expect(buildGenerationUserPrompt(translationInputs, 3, "travel", "viajar")).toMatchSnapshot();
+  });
+});
+
+describe("phrase-mode translation prompts", () => {
+  const phrasesPoint = getGrammarPoint("es-b1-phrases-restaurant-cafe");
+  if (!phrasesPoint) throw new Error("test fixture missing: es-b1-phrases-restaurant-cafe");
+  const phraseInputs: GenerationPromptInputs = {
+    language: Language.ES,
+    cefrLevel: CefrLevel.B1,
+    exerciseType: ExerciseType.TRANSLATION,
+    grammarPoint: phrasesPoint,
+  };
+  const seed: PhraseTargetSeed = {
+    targetId: "11111111-2222-3333-4444-555555555555",
+    phrase: "reservar una mesa a nombre de",
+    displayForm: "reservar una mesa a nombre de (alguien)",
+    gloss: "to book a table under the name of",
+    variants: ["hacer una reserva a nombre de"],
+    avoid: ["reservar una mesa en el nombre de"],
+  };
+
+  it("bumps GENERATION_PROMPT_VERSION", () => {
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-11");
+  });
+
+  it("user prompt carries the phrase, display form, gloss, variants and the natural-rendering instruction", () => {
+    const prompt = buildGenerationUserPrompt(phraseInputs, 0, null, seed.targetId, undefined, seed);
+    expect(prompt).toContain(`"${seed.phrase}"`);
+    expect(prompt).toContain(seed.displayForm);
+    expect(prompt).toContain(seed.gloss);
+    expect(prompt).toContain("hacer una reserva a nombre de");
+    expect(prompt).toMatch(/most natural rendering of one span/);
+    expect(prompt).toContain("targetPhraseSpan");
+    // The seed id is a join key, never prompt content; the generic word-seed
+    // directive must not fire for a phrase id.
+    expect(prompt).not.toContain(seed.targetId);
+    expect(prompt).not.toContain("Build this exercise around the word");
+    expect(prompt).toContain("submit_translation_exercise");
+  });
+
+  it("user prompt names the avoid-list as wrong renderings", () => {
+    const prompt = buildGenerationUserPrompt(phraseInputs, 0, null, seed.targetId, undefined, seed);
+    expect(prompt).toContain("reservar una mesa en el nombre de");
+  });
+
+  it("user prompt omits the variants line when the seed has none", () => {
+    const prompt = buildGenerationUserPrompt(phraseInputs, 0, null, seed.targetId, undefined, {
+      ...seed,
+      variants: [],
+      avoid: [],
+    });
+    expect(prompt).not.toMatch(/Variants that also count/);
+    expect(prompt).not.toMatch(/never use these/i);
+  });
+
+  it("refuses to build a phrase-cell user prompt without a phrase seed", () => {
+    expect(() => buildGenerationUserPrompt(phraseInputs, 0, null, null)).toThrow(/phrase/i);
+  });
+
+  it("a phrase seed passed for a non-phrase cell changes nothing", () => {
+    const translationInputs = { ...baseInputs, exerciseType: ExerciseType.TRANSLATION };
+    expect(buildGenerationUserPrompt(translationInputs, 0, "travel", null, undefined, seed)).toBe(
+      buildGenerationUserPrompt(translationInputs, 0, "travel"),
+    );
+  });
+
+  it("system prompt frames a phrases cell as practising the topic's phrases, not a grammar point", async () => {
+    const system = await buildGenerationSystemPrompt(phraseInputs, []);
+    expect(system).toContain("## Phrase practice (this cell)");
+    expect(system).toMatch(/not a grammar point/);
+    expect(system).toContain("targetPhraseSpan");
+    expect(system).toMatch(/word-for-word gloss/);
+    // Stable across ordinals: no per-draft phrase content in the cached block
+    // (the topic's own examples may mention phrases; the seed's variant and id
+    // are per-draft only).
+    expect(system).not.toContain(seed.targetId);
+    expect(system).not.toContain(seed.variants[0]);
+  });
+
+  it("system prompt for a grammar translation cell has no phrase section", async () => {
+    const system = await buildGenerationSystemPrompt(
+      { ...baseInputs, exerciseType: ExerciseType.TRANSLATION },
+      [],
+    );
+    expect(system).not.toContain("Phrase practice");
+  });
+
+  it("template byte parity holds for a phrases cell", async () => {
+    const builderOutput = await buildGenerationSystemPrompt(phraseInputs, []);
+    const templateOutput = applyTemplate(
+      GENERATION_SYSTEM_PROMPT_TEMPLATE,
+      computeGenerationPromptVars(phraseInputs, []),
+    );
+    expect(templateOutput.missingVars).toEqual([]);
+    expect(templateOutput.text).toBe(builderOutput);
   });
 });

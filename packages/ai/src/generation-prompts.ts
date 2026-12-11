@@ -17,6 +17,7 @@ import {
   Language,
   PERSON_CODES,
   type PersonCode,
+  type PhraseTargetSeed,
   resolveConstructionVariant,
 } from "@language-drill/shared";
 
@@ -354,7 +355,27 @@ function renderRecentStems(recentStems: readonly string[]): string {
 // repair; the evaluator half of that fix is evaluate@2026-11-21. New rule:
 // drop the subject (then -lAr is forced) or enumerate the counterpart.
 // Mirrored by validate@2026-11-21. Template edit → Langfuse push per env.
-export const GENERATION_PROMPT_VERSION = "generate@2026-11-21";
+// Bumped 2026-12-11 — phrase-mode translation. A `kind: 'phrases'` cell drills
+// one curated phrase per draft: new `{{phraseSection}}` (system, whole cell)
+// frames the cell as phrase practice inside the topic's situation, and the
+// per-draft user prompt carries the phrase, its display form, gloss, variants
+// and avoid-list. The draft returns `targetPhraseSpan` (the English span the
+// phrase renders) through a phrase variant of the translation tool. Grammar
+// cells render byte-identically (the section is ""). Template edit → Langfuse
+// push per env.
+export const GENERATION_PROMPT_VERSION = "generate@2026-12-11";
+
+/**
+ * True for a translation cell of a `kind: 'phrases'` umbrella: the one shape
+ * that generates in phrase mode (phrase tool, phrase prompts, `targetPhrase`
+ * on the draft). Every other cell is untouched.
+ */
+export function isPhraseTranslationCell(
+  grammarPoint: Pick<GrammarPoint, "kind">,
+  exerciseType: ExerciseType,
+): boolean {
+  return grammarPoint.kind === "phrases" && exerciseType === ExerciseType.TRANSLATION;
+}
 
 /**
  * Exercise types whose `priorPoolSurfaces` is the cell's approved stems — a
@@ -515,6 +536,29 @@ This is an inflection drill: there is NO sentence and NO blank. You produce one 
 }
 
 /**
+ * Phrase-mode guidance block for a `kind: 'phrases'` translation cell. Returns
+ * "" for every other cell so grammar prompts stay byte-identical (cache prefix
+ * and Langfuse cohort). Cell-wide and stable across ordinals: the phrase each
+ * draft tests lives only in the per-draft user prompt.
+ */
+function renderPhraseSection(inputs: GenerationPromptInputs): string {
+  if (!isPhraseTranslationCell(inputs.grammarPoint, inputs.exerciseType)) return "";
+  const { language, cefrLevel } = inputs;
+  return `## Phrase practice (this cell)
+
+This cell practises the curated phrases of a topic, not a grammar point: "${inputs.grammarPoint.name}" above is the TOPIC, and its description is the situation every sentence must sit in. Each exercise tests ONE phrase, named in the user message, which the learner must produce translating English → ${language}. Where the sections above speak of the grammar point, read the phrase. The translation **Ambiguous**, **anti-leak**, vocabulary-band and **Safe, neutral topics** rules still apply, adapted as follows:
+
+- **The phrase must be the natural choice.** Write one natural English sentence, at CEFR ${cefrLevel} and inside the topic's situation, in which the given phrase is what a native ${language} translator would naturally choose for one span. If a competent translator would reach for a different expression there, rewrite the sentence until the phrase is the obvious rendering.
+- **Natural English, not a gloss.** The English must read as something a native English speaker would actually say. Never write a word-for-word gloss of the ${language} phrase — that hands the learner the phrase. The idiomatic English is the cue, and the gap between it and the literal rendering is what the learner practises.
+- **\`referenceTranslation\`** uses the phrase or one of its listed variants, inflected as the sentence needs; the rest of the sentence is natural ${language} at CEFR ${cefrLevel}.
+- **\`acceptableAnswers\`** lists the other correct renderings, including the sentence rendered with each listed variant of the phrase. Never list a rendering that uses one of the phrase's listed wrong forms.
+- **\`targetPhraseSpan\`** is the exact substring of \`sourceText\` that the phrase renders — copied character for character, same case and punctuation. Keep it to the words the phrase covers, not the whole sentence. A span that does not occur verbatim in \`sourceText\` invalidates the draft.
+- **Do not name the phrase.** \`instructions\` and \`sourceText\` must not contain the ${language} phrase or hint at it.
+
+`;
+}
+
+/**
  * Phase-2 Langfuse-registered template. Identical to the body
  * `buildGenerationSystemPrompt` returns, with every interpolation replaced
  * by a `{{flatVar}}` placeholder consumable by both `applyTemplate`
@@ -595,7 +639,7 @@ export const GENERATION_SYSTEM_PROMPT_TEMPLATE = `You are an expert language exe
 - One exercise per tool call. Do not batch multiple inside one tool call.
 - You MUST use the provided tool. Do not return plain text.
 
-{{sentenceConstructionSection}}{{contextualParaphraseSection}}{{conjugationSection}}## Output
+{{sentenceConstructionSection}}{{contextualParaphraseSection}}{{conjugationSection}}{{phraseSection}}## Output
 
 Use the {{toolName}} tool with all required fields populated.`;
 
@@ -657,6 +701,7 @@ export function computeGenerationPromptVars(
       cefrLevel,
       grammarPoint.name,
     ),
+    phraseSection: renderPhraseSection(inputs),
     recentStemsBlock: renderRecentStems(recentStems),
     toolName: TOOL_NAME_BY_TYPE[exerciseType as keyof typeof TOOL_NAME_BY_TYPE],
   };
@@ -865,11 +910,23 @@ export function buildGenerationUserPrompt(
   // (`coverageTargets[ordinal]`) from the scheduler. `undefined` → no coverage
   // directive (CLI/admin and non-spec cells). Length matches `count` when set.
   coverageTargets: readonly CoverageTarget[] | undefined = undefined,
+  // Phrases cells only: the curated phrase this draft tests
+  // (`spec.phraseTargets[ordinal]`). Ignored for every other cell; required
+  // for a phrases translation cell, where `seedWord` is the target id.
+  phraseTarget: PhraseTargetSeed | null = null,
 ): string {
   if (inputs.exerciseType === ExerciseType.DICTATION) {
     throw new Error(
       "Dictation exercises are not batch-generated; buildGenerationUserPrompt received a dictation cell.",
     );
+  }
+  if (isPhraseTranslationCell(inputs.grammarPoint, inputs.exerciseType)) {
+    if (!phraseTarget) {
+      throw new Error(
+        `buildGenerationUserPrompt: phrases cell ${inputs.grammarPoint.key} ordinal=${ordinal} has no phrase seed`,
+      );
+    }
+    return buildPhraseUserPrompt(inputs, ordinal, phraseTarget);
   }
   const toolName = TOOL_NAME_BY_TYPE[inputs.exerciseType as keyof typeof TOOL_NAME_BY_TYPE];
   const domain = topicDomain ?? "mixed";
@@ -1018,6 +1075,37 @@ Topic domain: ${domain}
 Prefer this everyday domain when building the exercise; if the grammar point does not fit it naturally, use the closest domain that does.
 
 ${modeBlock}${paraphraseBlock}${lexemeHintBlock}${coverageBlock}${digitFormBlock}${baseWordCueBlock}${seedBlock}Use the ${toolName} tool.`;
+}
+
+/**
+ * Per-draft user prompt for a phrases translation cell. The seed id is a join
+ * key, never prompt content, so none of the word-seed / topic-domain /
+ * coverage directives apply; the topic's situation comes from the system
+ * prompt.
+ */
+function buildPhraseUserPrompt(
+  inputs: GenerationPromptInputs,
+  ordinal: number,
+  seed: PhraseTargetSeed,
+): string {
+  const toolName = TOOL_NAME_BY_TYPE[inputs.exerciseType as keyof typeof TOOL_NAME_BY_TYPE];
+  const quoteList = (items: readonly string[]) => items.map((v) => `"${v}"`).join(", ");
+  const shownAs = seed.displayForm !== seed.phrase ? ` (shown to learners as "${seed.displayForm}")` : "";
+  const variantsLine =
+    seed.variants.length > 0
+      ? `Variants that also count as using the phrase: ${quoteList(seed.variants)}.\n`
+      : "";
+  const avoidLine =
+    seed.avoid.length > 0
+      ? `Wrong renderings learners produce — never use these in \`referenceTranslation\` or \`acceptableAnswers\`: ${quoteList(seed.avoid)}.\n`
+      : "";
+  return `Produce exercise #${ordinal + 1}.
+
+This exercise tests the ${inputs.language} phrase "${seed.phrase}"${shownAs}, meaning: ${seed.gloss}.
+${variantsLine}${avoidLine}
+Write an English sentence in which "${seed.phrase}" is the most natural rendering of one span — the expression a native ${inputs.language} translator would choose for it — at CEFR ${inputs.cefrLevel} and inside the topic's situation. The English must be natural, not a word-for-word gloss of the phrase. \`referenceTranslation\` must use the phrase or one of its variants; \`acceptableAnswers\` must list the renderings with each variant. Set \`targetPhraseSpan\` to that span, copied verbatim from \`sourceText\`.
+
+Use the ${toolName} tool.`;
 }
 
 // ---------------------------------------------------------------------------

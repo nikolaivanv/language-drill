@@ -1201,7 +1201,8 @@ export async function runOneCell(input: RunOneCellInput): Promise<CellResult> {
       topicTargets: args.topicTargets,
       // Per-cell generator model (Haiku 5.5 for ES/DE A1–B1, Sonnet 4.6
       // elsewhere). Retries reuse this spec, so they run on the same model.
-      modelOverride: generationModelFor(cell),
+      // Phrases cells always run on GENERATION_MODEL (`kind` pins it).
+      modelOverride: generationModelFor({ ...cell, kind: cell.grammarPoint.kind }),
     };
 
     const batch = await runGeneratorPool({

@@ -1,5 +1,95 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`generateBatch > request shape for a non-phrase translation draft is unchanged (phrases guard) 1`] = `
+{
+  "max_tokens": 1024,
+  "model": "claude-sonnet-4-6",
+  "output_config": null,
+  "system": [
+    {
+      "cache_control": {
+        "type": "ephemeral",
+      },
+      "type": "text",
+    },
+  ],
+  "temperature": 0.7,
+  "thinking": null,
+  "tool_choice": {
+    "name": "submit_translation_exercise",
+    "type": "tool",
+  },
+  "tools": [
+    {
+      "input_schema": {
+        "properties": {
+          "acceptableAnswers": {
+            "description": "Every OTHER structurally-distinct rendering that is equally correct — a different construction, not a surface tweak. REQUIRED whenever the source admits more than one natural rendering (e.g. TR 'In my opinion…' → both 'Bence …' and 'Bana göre …'). Do NOT repeat referenceTranslation here. Omit only when the source admits exactly one structure.",
+            "items": {
+              "type": "string",
+            },
+            "type": "array",
+          },
+          "instructions": {
+            "description": "Short imperative instructing the learner to translate the source text into the target language.",
+            "type": "string",
+          },
+          "referenceTranslation": {
+            "description": "A canonical correct translation. Other valid translations are accepted at evaluation time; this is the anchor.",
+            "type": "string",
+          },
+          "sourceLanguage": {
+            "description": "Always 'EN' in round 1 (resolved decision #2 in the exercise-generation plan).",
+            "type": "string",
+          },
+          "sourceText": {
+            "description": "The English sentence to translate. Must use vocabulary appropriate for the target CEFR level.",
+            "type": "string",
+          },
+          "targetLanguage": {
+            "description": "The target language code: 'ES', 'DE', or 'TR'. Must match the spec's language.",
+            "type": "string",
+          },
+          "topicHint": {
+            "description": "Optional topic theme (e.g. 'travel', 'work', 'family').",
+            "enum": [
+              "travel",
+              "food",
+              "home",
+              "work",
+              "health",
+              "shopping",
+              "weather",
+              "education",
+              "family",
+              "money",
+              "transport",
+              "technology",
+              "nature",
+              "media",
+              "sport",
+              "holidays",
+              "other",
+            ],
+            "type": "string",
+          },
+        },
+        "required": [
+          "instructions",
+          "sourceText",
+          "sourceLanguage",
+          "targetLanguage",
+          "referenceTranslation",
+        ],
+        "type": "object",
+      },
+      "name": "submit_translation_exercise",
+      "strict": null,
+    },
+  ],
+}
+`;
+
 exports[`generateBatch > request shape for the default model is unchanged (model-request shaping guard) 1`] = `
 {
   "max_tokens": 1024,
