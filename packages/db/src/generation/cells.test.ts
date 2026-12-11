@@ -54,6 +54,8 @@ describe('enumerateCurriculumCells', () => {
     const fwCount = ALL_CURRICULA.filter((g) => g.kind === 'free-writing').length;
     // A paraphrase umbrella yields exactly one cell (contextual_paraphrase only).
     const paraphraseCount = ALL_CURRICULA.filter((g) => g.kind === 'paraphrase').length;
+    // A phrases topic yields exactly one cell (translation only).
+    const phrasesCount = ALL_CURRICULA.filter((g) => g.kind === 'phrases').length;
     // A clozeUnsuitable grammar point yields 1 cell (translation) instead of 2,
     // so each flagged point drops the total by exactly one.
     const flaggedCount = ALL_CURRICULA.filter((g) => g.clozeUnsuitable === true).length;
@@ -64,7 +66,8 @@ describe('enumerateCurriculumCells', () => {
         vocabCount +
         dictationCount +
         fwCount +
-        paraphraseCount -
+        paraphraseCount +
+        phrasesCount -
         flaggedCount +
         scCount +
         conjugationCount,
@@ -358,5 +361,14 @@ describe('compatibleTypes (exported)', () => {
       paraphrase: { seeds: ["a"] },
     } as never;
     expect(compatibleTypes(umbrella)).toEqual([ExerciseType.CONTEXTUAL_PARAPHRASE]);
+  });
+
+  it('compatibleTypes returns translation only for a phrases topic', () => {
+    const topic = {
+      key: 'es-b1-phrases-restaurant-cafe',
+      kind: 'phrases',
+      phrases: { skeletonSlug: 'restaurant-cafe' },
+    } as never;
+    expect(compatibleTypes(topic)).toEqual([ExerciseType.TRANSLATION]);
   });
 });

@@ -1,4 +1,11 @@
-import { CefrLevel, ExerciseType, Language } from '@language-drill/shared';
+import {
+  CefrLevel,
+  ExerciseType,
+  Language,
+  PHRASE_TOPIC_SKELETON,
+  phraseTopicKey,
+  type PhraseTopicSlug,
+} from '@language-drill/shared';
 
 import type { GrammarPoint } from './types';
 
@@ -402,8 +409,32 @@ const { A1, A2, B1, B2 } = CefrLevel;
  *
  * `2026-10-18`: +20 vocab umbrellas (vocab expansion): 3 themed topics + 2
  * word-class groups per level; opens 20 new vocab_recall cells.
+ *
+ * `2026-12-11`: +26 `kind: 'phrases'` umbrellas (one per phrase-topic skeleton slug ×
+ * level, A2–B2); opens 26 translation cells for curated collocations.
  */
-export const CURRICULUM_VERSION_ES = '2026-11-01';
+export const CURRICULUM_VERSION_ES = '2026-12-11';
+
+type PhraseTopicSpec = Pick<
+  GrammarPoint,
+  'description' | 'examplesPositive' | 'examplesNegative' | 'commonErrors'
+> & { slug: PhraseTopicSlug; level: CefrLevel; scenarioKeys?: readonly string[] };
+
+/** Expands compact specs into `kind: 'phrases'` entries (key and name derived from the skeleton). */
+function phraseTopics(specs: readonly PhraseTopicSpec[]): GrammarPoint[] {
+  return specs.map(({ slug, level, scenarioKeys, ...content }) => {
+    const nameEn = PHRASE_TOPIC_SKELETON.find((t) => t.slug === slug)?.nameEn ?? slug;
+    return {
+      key: phraseTopicKey(ES, level, slug),
+      kind: 'phrases',
+      name: `${nameEn} (${level})`,
+      cefrLevel: level,
+      language: ES,
+      ...content,
+      phrases: { skeletonSlug: slug, ...(scenarioKeys ? { scenarioKeys } : {}) },
+    } as GrammarPoint;
+  });
+}
 
 const esCurriculum: readonly GrammarPoint[] = [
   // ---------------------------------------------------------------------------
@@ -8383,6 +8414,411 @@ const esCurriculum: readonly GrammarPoint[] = [
       ],
     },
   },
+  // ---------------------------------------------------------------------------
+  // Phrases umbrellas — kind: 'phrases' (curated collocations / situational
+  // phrases, drilled as translation). One per (skeleton slug × level); no theory
+  // page — the phrase list is the study material.
+  // ---------------------------------------------------------------------------
+  ...phraseTopics([
+    {
+      slug: 'restaurant-cafe',
+      level: A2,
+      scenarioKeys: ['es-a2-cafe-order'],
+      description:
+        'Eating out basics: ordering food and drinks at a café or restaurant, asking for the menu or the bill, saying what you want or cannot eat, paying, and simple thanks or compliments. Short everyday phrases that differ from word-for-word English.',
+      examplesPositive: [
+        'para llevar — to take away',
+        'la cuenta, por favor — the bill, please',
+      ],
+      examplesNegative: ['*¿Puedo tener la cuenta? — calque of "Can I have the bill?"'],
+      commonErrors: [
+        'Using tener for "to have" food or drink instead of tomar or the waiter\'s me pone.',
+        'Saying quiero bluntly where Spanish uses quería or ¿me pone…?',
+      ],
+    },
+    {
+      slug: 'restaurant-cafe',
+      level: B1,
+      scenarioKeys: ['es-b1-book-table'],
+      description:
+        'Eating out at B1: booking a table, special requests, dietary needs and allergies, asking what a dish contains, complaining politely about a dish or the wait, and splitting the bill or asking for the receipt. Functional phrases and collocations a diner needs.',
+      examplesPositive: [
+        'reservar una mesa a nombre de — to book a table under the name of',
+        'ir a pachas — to split the bill equally',
+      ],
+      examplesNegative: ['*en el nombre de López — calque of "in the name of" (use a nombre de)'],
+      commonErrors: [
+        'Saying en el nombre de for "under the name of" instead of a nombre de.',
+        'Saying "I am allergic of" instead of ser alérgico a.',
+      ],
+    },
+    {
+      slug: 'restaurant-cafe',
+      level: B2,
+      description:
+        'Eating out at B2: discussing food and wine with the waiter, recommending dishes, praising or criticising a meal with nuance, handling a mistake in the order or the bill, and idiomatic collocations about meals (sobremesa, menú del día, de tapeo).',
+      examplesPositive: [
+        'estar para chuparse los dedos — to be finger-licking good',
+        'dejar propina — to leave a tip',
+      ],
+      examplesNegative: ['*poner una queja sobre el plato — calque of "to put a complaint about the dish"'],
+      commonErrors: [
+        'Using hacer una queja instead of presentar / poner una queja or quejarse de.',
+        'Translating "it was cooked rare" literally instead of poco hecho.',
+      ],
+    },
+    {
+      slug: 'travel-transport',
+      level: A2,
+      scenarioKeys: ['es-a2-train-ticket'],
+      description:
+        'Getting around at A2: buying train, bus or metro tickets, asking about times, platforms and delays, taking a taxi, asking for directions to a place, and basic travel announcements. Fixed phrases such as single or return tickets and changing trains.',
+      examplesPositive: [
+        'un billete de ida y vuelta — a return ticket',
+        'hacer transbordo — to change (trains / lines)',
+      ],
+      examplesNegative: ['*cambiar los trenes en Sevilla — word for word of "to change trains" (use hacer transbordo)'],
+      commonErrors: [
+        'Using llevar el tren instead of coger / tomar el tren.',
+        'Saying por tren / por autobús instead of en tren / en autobús.',
+      ],
+    },
+    {
+      slug: 'travel-transport',
+      level: B1,
+      scenarioKeys: ['es-b1-directions'],
+      description:
+        'Getting around at B1: asking for and giving directions, understanding replies (seguir recto, girar a la izquierda), hiring a car, booking flights or hotels, delays and cancellations, and checking in. Collocations of travel and orientation.',
+      examplesPositive: [
+        'seguir todo recto — to go straight ahead',
+        'perder el vuelo — to miss the flight',
+      ],
+      examplesNegative: ['*tomar una derecha — calque of "take a right" (use girar a la derecha)'],
+      commonErrors: [
+        'Using perder vs. faltar or fallar for "to miss" a transport connection.',
+        'Saying dar la vuelta a la derecha instead of girar a la derecha.',
+      ],
+    },
+    {
+      slug: 'travel-transport',
+      level: B2,
+      scenarioKeys: ['es-b2-give-directions'],
+      description:
+        'Getting around at B2: giving detailed directions with landmarks and distances, advising on routes and transport options, handling cancellations, overbooking and lost luggage, and travel collocations (facturar el equipaje, embarcar, retrasarse el vuelo).',
+      examplesPositive: [
+        'facturar el equipaje — to check in luggage',
+        'estar a un tiro de piedra — to be a stone\'s throw away',
+      ],
+      examplesNegative: ['*chequear el equipaje — calque of "to check the luggage"'],
+      commonErrors: [
+        'Using chequear (anglicism) instead of facturar for luggage and comprobar for checking.',
+        'Using subir al avión only; embarcar is the collocation for boarding.',
+      ],
+    },
+    {
+      slug: 'shopping-returns',
+      level: A2,
+      description:
+        'Shopping at A2: asking prices and sizes, trying on clothes, asking for a different colour or size, paying by cash or card, and bargaining or asking for a discount. Everyday shop phrases such as ¿cuánto cuesta? and quedar bien.',
+      examplesPositive: [
+        'probarse una prenda — to try something on',
+        'quedarle bien (a alguien) — to fit / suit someone',
+      ],
+      examplesNegative: ['*probar la camisa — calque of "to try the shirt on"'],
+      commonErrors: [
+        'Using probar instead of probarse for trying clothes on.',
+        'Saying "it fits me well" as me ajusta bien instead of me queda bien.',
+      ],
+    },
+    {
+      slug: 'shopping-returns',
+      level: B1,
+      scenarioKeys: ['es-b1-return-item'],
+      description:
+        'Shopping at B1: returning or exchanging an item, asking for a refund or credit note, explaining a defect, keeping the receipt, warranty, sales and offers, and asking whether something is in stock. Phrases for dealing with an assistant about a purchase.',
+      examplesPositive: [
+        'devolver un artículo — to return an item',
+        'pedir el reembolso — to ask for a refund',
+      ],
+      examplesNegative: ['*dar atrás el producto — calque of "to give the product back"'],
+      commonErrors: [
+        'Using volver for transitive "to return" instead of devolver.',
+        'Calquing "on sale" as en venta where en rebajas is meant.',
+      ],
+    },
+    {
+      slug: 'health-doctor',
+      level: A2,
+      description:
+        'Health at A2: telling a doctor or pharmacist what hurts, naming symptoms (headache, fever, cough), making an appointment, understanding simple advice, and taking medicine. Core phrases such as dolor de and tener fiebre.',
+      examplesPositive: [
+        'me duele la cabeza — I have a headache',
+        'pedir cita con el médico — to make a doctor\'s appointment',
+      ],
+      examplesNegative: ['*tengo un dolor en mi cabeza — calque of "I have a pain in my head" (use me duele la cabeza)'],
+      commonErrors: [
+        'Using tener with body parts (tengo mi cabeza) instead of the doler construction.',
+        'Saying "I am cold/hot" as soy frío instead of tengo frío.',
+      ],
+    },
+    {
+      slug: 'health-doctor',
+      level: B1,
+      scenarioKeys: ['es-b1-pharmacy'],
+      description:
+        'Health at B1: describing symptoms and how long they have lasted at the pharmacy or a surgery, asking for medicine and dosage, allergies and side effects, prescriptions and sick notes, and understanding medical advice (guardar reposo, tomar cada ocho horas).',
+      examplesPositive: [
+        'tomar el medicamento cada ocho horas — to take the medicine every eight hours',
+        'guardar reposo — to rest / stay in bed',
+      ],
+      examplesNegative: ['*tomar una prescripción — calque of "to take a prescription"'],
+      commonErrors: [
+        'Using prescripción where receta is the normal word for a doctor\'s prescription.',
+        'Using estoy constipado for "I have a cold" — a false friend (it means having a cold in Spain, not constipation).',
+      ],
+    },
+    {
+      slug: 'health-doctor',
+      level: B2,
+      description:
+        'Health at B2: explaining a medical history or chronic condition, discussing test results, treatments and recovery, mental and physical wellbeing, and collocations such as pedir la baja, estar de baja, someterse a una operación and seguir un tratamiento.',
+      examplesPositive: [
+        'estar de baja por enfermedad — to be on sick leave',
+        'someterse a una operación — to undergo an operation',
+      ],
+      examplesNegative: ['*tomar un tratamiento largo — calque of "to take a long treatment"'],
+      commonErrors: [
+        'Using tomar with tratamiento instead of seguir un tratamiento.',
+        'Translating "to recover from" as recuperar de instead of recuperarse de.',
+      ],
+    },
+    {
+      slug: 'home-renting',
+      level: A2,
+      description:
+        'Home at A2: describing a flat or house (rooms, floor, furniture), looking for a place to rent, asking about rent and bills, and simple everyday home talk. Fixed phrases such as alquilar un piso and estar amueblado.',
+      examplesPositive: [
+        'alquilar un piso — to rent a flat',
+        'vivir en un tercer piso — to live on the third floor',
+      ],
+      examplesNegative: ['*vivir en el tercer suelo — calque of "third floor" (use tercer piso)'],
+      commonErrors: [
+        'Using suelo (ground) for "floor of a building" instead of piso / planta.',
+        'Saying el piso está por renta instead of se alquila / está en alquiler.',
+      ],
+    },
+    {
+      slug: 'home-renting',
+      level: B1,
+      description:
+        'Home at B1: viewing a flat, discussing a lease, deposit and monthly rent, utilities and community fees, flatmates and house rules, and reporting small problems. Phrases such as firmar el contrato, la fianza, gastos de comunidad and compartir piso.',
+      examplesPositive: [
+        'firmar el contrato de alquiler — to sign the rental contract',
+        'compartir piso — to share a flat',
+      ],
+      examplesNegative: ['*pagar un depósito de seguridad — calque of "security deposit"'],
+      commonErrors: [
+        'Saying depósito where Spanish says la fianza for a rental deposit.',
+        'Using renta for monthly rent where Spain uses alquiler.',
+      ],
+    },
+    {
+      slug: 'home-renting',
+      level: B2,
+      scenarioKeys: ['es-b2-landlord-repair'],
+      description:
+        'Home at B2: dealing with a landlord or agency, reporting and negotiating repairs, damp, leaks and broken appliances, contract clauses, notice periods and renewing or ending a lease, and formal collocations (hacerse cargo de, correr a cargo de, rescindir el contrato).',
+      examplesPositive: [
+        'correr a cargo del propietario — to be the landlord\'s responsibility',
+        'rescindir el contrato — to terminate the contract',
+      ],
+      examplesNegative: ['*arreglar una reparación — calque of "to fix a repair"'],
+      commonErrors: [
+        'Using hacer una reparación instead of realizar / arreglar una avería.',
+        'Calquing "to take care of" as tomar cuidado de instead of hacerse cargo de.',
+      ],
+    },
+    {
+      slug: 'social-plans',
+      level: A2,
+      description:
+        'Social plans at A2: inviting someone, accepting or declining, suggesting a time and place, arranging to meet, and apologising for being late or cancelling. Phrases such as quedar con alguien, ¿te apetece…? and tener planes.',
+      examplesPositive: [
+        'quedar con unos amigos — to meet up with friends',
+        '¿te apetece ir al cine? — do you fancy going to the cinema?',
+      ],
+      examplesNegative: ['*hacer una cita con mis amigos — calque of "to make a date with my friends"'],
+      commonErrors: [
+        'Using una cita (appointment/date) for casual meet-ups instead of quedar.',
+        'Translating "to have a good time" as tener un buen tiempo instead of pasarlo bien.',
+      ],
+    },
+    {
+      slug: 'social-plans',
+      level: B1,
+      description:
+        'Social plans at B1: organising an outing or a trip with friends, negotiating times and places, turning down or postponing politely with an excuse, changing plans at the last minute, and following up after an event. Phrases such as apuntarse, dar plantón and no me va bien.',
+      examplesPositive: [
+        'apuntarse a un plan — to join in / sign up for a plan',
+        'dar plantón a alguien — to stand someone up',
+      ],
+      examplesNegative: ['*levantar a alguien — calque of "to stand someone up" (use dar plantón)'],
+      commonErrors: [
+        'Using no puedo venir for every refusal and missing softer forms like me va fatal / no me viene bien.',
+        'Translating "I\'m busy" as estoy ocupado for a social refusal instead of tengo un compromiso.',
+      ],
+    },
+    {
+      slug: 'work-career',
+      level: B1,
+      description:
+        'Work at B1: describing your job and workplace, applying for a job and interviews, colleagues and meetings, deadlines and schedules, asking for leave or a day off, and everyday office collocations such as trabajar a tiempo completo and presentar una solicitud.',
+      examplesPositive: [
+        'trabajar a tiempo completo — to work full time',
+        'presentar una solicitud — to submit an application',
+      ],
+      examplesNegative: ['*aplicar para un trabajo — calque of "to apply for a job"'],
+      commonErrors: [
+        'Using aplicar para for "to apply for" instead of solicitar / presentarse a un puesto.',
+        'Translating "to make a decision" with hacer una decisión instead of tomar una decisión.',
+      ],
+    },
+    {
+      slug: 'work-career',
+      level: B2,
+      description:
+        'Work at B2: career development and negotiation (salary raise, promotion, contract terms), workplace relationships, managing teams and projects, giving feedback, burnout and work-life balance, resignation and redundancy. Collocations such as desempeñar un cargo and cumplir los plazos.',
+      examplesPositive: [
+        'desempeñar un papel — to play a role',
+        'cumplir los plazos — to meet the deadlines',
+      ],
+      examplesNegative: ['*jugar un papel importante en la empresa — calque of "to play a role"'],
+      commonErrors: [
+        'Using jugar un papel instead of desempeñar / tener un papel.',
+        'Translating "to meet a deadline" as encontrar un plazo instead of cumplir un plazo.',
+      ],
+    },
+    {
+      slug: 'films-media',
+      level: B1,
+      description:
+        'Films, books and media at B1: describing a film, series or book (plot, characters, setting), recommending or warning against it, saying what you enjoyed, and talking about news, social media and streaming. Collocations such as de qué va, estar basado en and ser aburrido.',
+      examplesPositive: [
+        'estar basado en hechos reales — to be based on a true story',
+        'engancharse a una serie — to get hooked on a series',
+      ],
+      examplesNegative: ['*miré la película ayer — calque of "I watched the film" (use ver)'],
+      commonErrors: [
+        'Using mirar instead of ver for watching a film or series.',
+        'Saying "it was boring" as estaba aburrido instead of era aburrido.',
+      ],
+    },
+    {
+      slug: 'films-media',
+      level: B2,
+      description:
+        'Films, books and media at B2: reviewing and critiquing a film, novel or series (plot twists, acting, direction, pacing, ending), comparing an adaptation with the book, discussing the press, headlines and media influence. Collocations such as dar un giro, estar a la altura and ganarse a la crítica.',
+      examplesPositive: [
+        'dar un giro inesperado — to take an unexpected turn',
+        'estar a la altura de las expectativas — to live up to expectations',
+      ],
+      examplesNegative: ['*vivir hasta las expectativas — calque of "to live up to expectations"'],
+      commonErrors: [
+        'Translating "to live up to expectations" word for word instead of estar a la altura.',
+        'Translating "to review a film" as revisar una película instead of reseñar / hacer una reseña.',
+      ],
+    },
+    {
+      slug: 'storytelling',
+      level: B1,
+      description:
+        'Telling a story at B1: recounting an anecdote or past event, sequencing (al principio, luego, al final), setting the scene, building suspense, reacting (¡no me lo puedo creer!), and ending the story. Narrative connectors and collocations such as resulta que and de repente.',
+      examplesPositive: [
+        'resulta que... — it turns out that...',
+        'para colmo — to top it all off',
+      ],
+      examplesNegative: ['*al fin del día — calque of "at the end of the day" (use al fin y al cabo)'],
+      commonErrors: [
+        'Calquing "in the end" as en el fin; the right forms are al final / por fin.',
+        'Using entonces for every transition instead of luego, después, de repente.',
+      ],
+    },
+    {
+      slug: 'storytelling',
+      level: B2,
+      description:
+        'Telling a story at B2: narrating a longer anecdote with background and foreground, flashbacks, digressions and returning to the point, quoting what people said, building humour or suspense, and idiomatic narrative collocations (el caso es que, sin ir más lejos, resultó ser).',
+      examplesPositive: [
+        'el caso es que... — the thing is that...',
+        'sin más ni más — all of a sudden / without further ado',
+      ],
+      examplesNegative: ['*cortando una larga historia corta — calque of "to cut a long story short"'],
+      commonErrors: [
+        'Translating "to cut a long story short" word for word instead of en resumen / para abreviar.',
+        'Using volver a la historia instead of volver al tema / retomar el hilo.',
+      ],
+    },
+    {
+      slug: 'opinions-discussion',
+      level: B1,
+      description:
+        'Giving opinions at B1: saying what you think, agreeing and disagreeing, asking for someone\'s view, giving reasons, and conceding a point. Opinion markers and collocations such as en mi opinión, estar de acuerdo and me parece que.',
+      examplesPositive: [
+        'estar de acuerdo con alguien — to agree with someone',
+        'tener razón — to be right',
+      ],
+      examplesNegative: ['*soy de acuerdo — calque of "I agree"'],
+      commonErrors: [
+        'Using ser/tener with acuerdo wrongly (soy de acuerdo) instead of estar de acuerdo.',
+        'Saying "I am right" as soy correcto instead of tengo razón.',
+      ],
+    },
+    {
+      slug: 'opinions-discussion',
+      level: B2,
+      description:
+        'Giving opinions at B2: defending a position in a debate, qualifying and conceding, challenging an argument politely, weighing pros and cons, and hedging. Collocations such as a mi modo de ver, dar la razón, ir en contra de and poner en tela de juicio.',
+      examplesPositive: [
+        'poner en tela de juicio — to call into question',
+        'tener en cuenta — to take into account',
+      ],
+      examplesNegative: ['*hacer un punto — calque of "to make a point" (use plantear una cuestión)'],
+      commonErrors: [
+        'Using de acuerdo a (calque of "according to") instead of según / de acuerdo con.',
+        'Using estar a favor de vs. estar a favor a (wrong preposition).',
+      ],
+    },
+    {
+      slug: 'problems-complaints',
+      level: B1,
+      description:
+        'Problems and complaints at B1: explaining that something does not work, a late delivery or a wrong order, complaining politely to a shop, hotel or service, asking for a solution, and apologising. Phrases such as no funciona, ponerse en contacto and hacer una reclamación.',
+      examplesPositive: [
+        'hacer una reclamación — to make / file a complaint',
+        'ponerse en contacto con alguien — to get in touch with someone',
+      ],
+      examplesNegative: ['*poner una queja — calque of "to put in a complaint" (use presentar una queja / reclamación)'],
+      commonErrors: [
+        'Saying "it is not working" as no está trabajando instead of no funciona.',
+        'Using hacer una queja instead of presentar una queja / reclamación.',
+      ],
+    },
+    {
+      slug: 'problems-complaints',
+      level: B2,
+      description:
+        'Problems and complaints at B2: formal and firm complaints to companies and authorities, demanding compensation, escalating a dispute, quoting rights and contracts, and defusing conflicts. Collocations such as exigir una indemnización, dar parte, tomar medidas and no es de recibo.',
+      examplesPositive: [
+        'exigir una indemnización — to demand compensation',
+        'tomar medidas — to take action',
+      ],
+      examplesNegative: ['*tomar acción contra la empresa — calque of "to take action against"'],
+      commonErrors: [
+        'Using tomar acción (anglicism) instead of tomar medidas / emprender acciones.',
+        'Translating "that is unacceptable" as eso no es aceptable where no es de recibo sounds natural.',
+      ],
+    },
+  ]),
 ];
 
 export { esCurriculum };

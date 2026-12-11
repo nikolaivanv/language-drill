@@ -2,6 +2,8 @@ import {
   COVERAGE_AXIS_VALUES,
   Language,
   MIN_PER_VARIANT,
+  PHRASE_TOPIC_SKELETON,
+  phraseTopicKey,
   VOCAB_GROUP_LABELS,
   VOCAB_POS,
   variantSeededTypeSet,
@@ -405,6 +407,37 @@ export function assertCurriculumInvariants(
       throw new Error(
         `Curriculum invariant violated: '${entry.key}' has paraphrase config but is not kind 'paraphrase'`,
       );
+    }
+
+    // 9j. phrases config is present iff the entry is a phrases umbrella; its key
+    // is derived from (language, level, skeletonSlug) and the level must be one
+    // the skeleton slug declares. Scenario links are checked in curriculum.test.ts
+    // (runtime curriculum code must not import scenario data).
+    if (entry.kind === 'phrases' && !entry.phrases) {
+      throw new Error(
+        `Curriculum invariant violated: '${entry.key}' is kind 'phrases' but has no phrases config`,
+      );
+    }
+    if (entry.kind !== 'phrases' && entry.phrases) {
+      throw new Error(
+        `Curriculum invariant violated: '${entry.key}' has phrases config but is not kind 'phrases'`,
+      );
+    }
+    if (entry.kind === 'phrases' && entry.phrases) {
+      const slug = entry.phrases.skeletonSlug;
+      const expectedKey = phraseTopicKey(entry.language, entry.cefrLevel, slug);
+      if (entry.key !== expectedKey) {
+        throw new Error(
+          `Curriculum invariant violated: phrases entry '${entry.key}' must have key '${expectedKey}'`,
+        );
+      }
+      const skeleton = PHRASE_TOPIC_SKELETON.find((t) => t.slug === slug);
+      const levels: readonly string[] = skeleton?.levels ?? [];
+      if (!levels.includes(entry.cefrLevel)) {
+        throw new Error(
+          `Curriculum invariant violated: phrases entry '${entry.key}' level ${entry.cefrLevel} is not in skeleton slug '${slug}' levels (${levels.join(', ')})`,
+        );
+      }
     }
 
     // 9d. coverageSpec (Phase 2): axis applicability, unique axes, legal floor
