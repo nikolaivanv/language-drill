@@ -160,6 +160,9 @@ export function replayHistory(
   );
   const out = new Map<string, MasteryState>();
   for (const r of sorted) {
+    // Weight 0 = no evidence (avoided/revealed phrase attempt): skip entirely so
+    // the rebuild agrees with the live submit path (no count, no lastPracticedAt).
+    if (r.evidenceWeight === 0) continue;
     const prev = out.get(r.grammarPointKey) ?? null;
     out.set(
       r.grammarPointKey,

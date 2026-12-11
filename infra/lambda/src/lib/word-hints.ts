@@ -1,4 +1,4 @@
-import type { WordHintUnit } from '@language-drill/shared';
+import type { PhraseUse, WordHintUnit } from '@language-drill/shared';
 
 export type ResolveWordHintsDeps = {
   /** Return cached units, or null on a cache miss. */
@@ -92,4 +92,18 @@ export function evidenceWeightFromHints(usage: HintUsage | undefined): number {
   if (!usage) return 1;
   if (usage.fullAnswerRevealed) return 0.1;
   return Math.max(0.4, 1 - 0.15 * Math.max(0, usage.wordsRevealed));
+}
+
+/**
+ * Phrase translations: an `avoided` attempt (correct workaround) or one whose
+ * full answer was revealed earns no phrase credit and no mastery evidence
+ * (weight 0). Otherwise the hint-penalty weight applies unchanged.
+ */
+export function phraseEvidenceWeight(
+  phraseUse: PhraseUse | undefined,
+  usage: HintUsage | undefined,
+  hintWeight: number,
+): number {
+  if (phraseUse === 'avoided' || usage?.fullAnswerRevealed) return 0;
+  return hintWeight;
 }

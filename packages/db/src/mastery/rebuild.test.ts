@@ -1098,6 +1098,37 @@ describe('run — host history excludes free-writing (Important-2 fix, 2026-08-0
   });
 });
 
+describe('run — zero-weight history rows (avoided / revealed phrase attempts)', () => {
+  const histRow = (evidenceWeight: number | null, day: string) => ({
+    userId: 'u1',
+    language: 'ES',
+    grammarPointKey: 'es-a1-fw-my-family',
+    score: 0.9,
+    difficulty: 'A1',
+    evaluatedAt: new Date(day),
+    evidenceWeight,
+    demotionReason: null,
+    exerciseType: ExerciseType.CLOZE,
+  });
+
+  it('replays a weight-0 row as no evidence, agreeing with the live path', async () => {
+    const withZero = await run(fakeDb({
+      history: [histRow(null, '2026-01-01'), histRow(0, '2026-02-01')],
+      observations: [],
+      existing: [],
+    }), { apply: false, includeDemoted: false });
+    const without = await run(fakeDb({
+      history: [histRow(null, '2026-01-01')],
+      observations: [],
+      existing: [],
+    }), { apply: false, includeDemoted: false });
+    const a = withZero.diff.shifts.find((s) => s.grammarPointKey === 'es-a1-fw-my-family');
+    const b = without.diff.shifts.find((s) => s.grammarPointKey === 'es-a1-fw-my-family');
+    expect(a).toBeDefined();
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Task 4 deletion vector — an incidental-only mastery row whose backing
 // error_observations are ALL later demoted loses its only evidence and is

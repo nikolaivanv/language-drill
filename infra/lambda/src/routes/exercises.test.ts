@@ -2558,6 +2558,87 @@ describe('POST /exercises/:id/submit — deterministic match branch', () => {
     expect(history?.responseJson.evaluation.phraseUse).toBe('avoided');
   });
 
+  describe('phrase credit and mastery evidence', () => {
+    const hosted = { ...phraseExercise, grammarPointKey: 'es-b1-test-point' };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const valuesCalls = () => (mockValues.mock.calls as any[]).map((c: any[]) => c[0] as AnyJson);
+    const masteryWrite = () => valuesCalls().find((v) => v && v.grammarPointKey === 'es-b1-test-point');
+    const history = () => valuesCalls().find((v) => v && v.responseJson);
+    const llmResult = (phraseUse: string) => ({
+      score: 0.9,
+      grammarAccuracy: 1,
+      vocabularyRange: 'B1',
+      taskAchievement: 1,
+      feedback: 'ok',
+      errors: [],
+      estimatedCefrEvidence: 'B1',
+      phraseUse,
+    });
+    function submitWith(answer: string, hintUsage?: { wordsRevealed: number; fullAnswerRevealed: boolean }) {
+      return app.request(
+        '/exercises/phrase-es-001/submit',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ answer, hintUsage }),
+        },
+        authEnv,
+      );
+    }
+    function queueLlm(withMasteryRead: boolean) {
+      mockLimit.mockResolvedValueOnce([hosted]);
+      mockWhere
+        .mockImplementationOnce(() => ({ orderBy: mockOrderBy, limit: mockLimit }))
+        .mockResolvedValueOnce([{ count: 0 }] as never);
+      if (withMasteryRead) {
+        mockWhere.mockImplementationOnce(() => ({ orderBy: mockOrderBy, limit: mockLimit }));
+        mockLimit.mockResolvedValueOnce([]);
+      }
+    }
+
+    it('avoided: history evidence_weight 0, no host mastery write, normal score and phraseUse in the response', async () => {
+      queueLlm(false);
+      mockEvaluateAnswer.mockResolvedValueOnce(llmResult('avoided'));
+      const res = await submitWith('Actuó como protagonista en la película.');
+      expect(res.status).toBe(200);
+      const body = await res.json() as AnyJson;
+      expect(body.score).toBe(0.9);
+      expect(body.phraseUse).toBe('avoided');
+      expect(history()?.evidenceWeight).toBe(0);
+      expect(masteryWrite()).toBeUndefined();
+    });
+
+    it('used + full answer revealed: weight 0, no host mastery write', async () => {
+      queueLlm(false);
+      mockEvaluateAnswer.mockResolvedValueOnce(llmResult('used'));
+      const res = await submitWith('Interpretó el papel principal.', { wordsRevealed: 0, fullAnswerRevealed: true });
+      expect(res.status).toBe(200);
+      expect(history()?.evidenceWeight).toBe(0);
+      expect(masteryWrite()).toBeUndefined();
+    });
+
+    it('deterministic exact match with full answer revealed: weight 0, no host mastery write', async () => {
+      mockLimit.mockResolvedValueOnce([hosted]);
+      mockWhere.mockImplementationOnce(() => ({ orderBy: mockOrderBy, limit: mockLimit }));
+      const res = await submitWith('Interpretó el papel principal en la película.', { wordsRevealed: 0, fullAnswerRevealed: true });
+      expect(res.status).toBe(200);
+      const body = await res.json() as AnyJson;
+      expect(body.score).toBe(1);
+      expect(body.phraseUse).toBe('used');
+      expect(history()?.evidenceWeight).toBe(0);
+      expect(masteryWrite()).toBeUndefined();
+    });
+
+    it('mis-collocated keeps the normal weight and updates host mastery', async () => {
+      queueLlm(true);
+      mockEvaluateAnswer.mockResolvedValueOnce(llmResult('mis-collocated'));
+      const res = await submitWith('Jugó el papel principal en la película.');
+      expect(res.status).toBe(200);
+      expect(history()?.evidenceWeight).toBe(1);
+      expect(masteryWrite()).toBeDefined();
+    });
+  });
+
   it('cloze NON-match falls through to the LLM path and stamps evaluationSource: llm', async () => {
     // exercise fetch
     mockLimit.mockResolvedValueOnce([clozeExercise]);

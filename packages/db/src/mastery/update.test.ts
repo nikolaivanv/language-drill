@@ -288,3 +288,25 @@ describe('loss weight (halved asymmetry)', () => {
     expect(next.masteryScore).toBeCloseTo((10 * 0.75 + 0.5) / 10.5, 6);
   });
 });
+
+describe('replayHistory zero-weight evidence', () => {
+  const row = (key: string, day: string, evidenceWeight?: number) => ({
+    grammarPointKey: key, score: 1, difficulty: CefrLevel.A1, evaluatedAt: d(day), evidenceWeight,
+  });
+
+  it('skips rows with evidenceWeight 0: no count increment, no lastPracticedAt change', () => {
+    const out = replayHistory([row('p', '2026-01-01'), row('p', '2026-02-01', 0)]).get('p')!;
+    const only = replayHistory([row('p', '2026-01-01')]).get('p')!;
+    expect(out).toEqual(only);
+    expect(out.evidenceCount).toBe(1);
+    expect(out.lastPracticedAt).toEqual(d('2026-01-01'));
+  });
+
+  it('a point whose only evidence has weight 0 has no state', () => {
+    expect(replayHistory([row('p', '2026-01-01', 0)]).has('p')).toBe(false);
+  });
+
+  it('still counts a small positive weight', () => {
+    expect(replayHistory([row('p', '2026-01-01', 0.1)]).get('p')!.evidenceCount).toBe(1);
+  });
+});

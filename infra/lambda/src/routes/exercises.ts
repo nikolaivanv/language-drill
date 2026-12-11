@@ -60,7 +60,7 @@ import {
   inCurriculumFilter,
 } from '../lib/exercise-filters';
 import { resolveTargetedDifficulty } from '../lib/targeted-difficulty';
-import { resolveWordHints, evidenceWeightFromHints } from '../lib/word-hints';
+import { resolveWordHints, evidenceWeightFromHints, phraseEvidenceWeight } from '../lib/word-hints';
 import {
   conjugationSignature,
   dedupeBySignature,
@@ -143,6 +143,8 @@ async function applyGrammarMastery(opts: {
   evidenceWeight?: number;
 }): Promise<void> {
   if (!opts.grammarPointKey) return;
+  // Weight 0 (avoided / revealed phrase attempt) contributes no evidence at all.
+  if (opts.evidenceWeight === 0) return;
   try {
     const at = new Date();
     const existing = await db
@@ -554,6 +556,9 @@ exercises.post('/exercises/:id/submit', async (c) => {
           : null;
     if (result) {
       const submissionId = randomUUID();
+      const detWeight = isTranslationContent(content) && content.targetPhrase
+        ? phraseEvidenceWeight(result.phraseUse, hintUsage, evidenceWeight)
+        : evidenceWeight;
       await db.insert(userExerciseHistory).values({
         id: submissionId,
         userId,
@@ -565,7 +570,7 @@ exercises.post('/exercises/:id/submit', async (c) => {
         // view justifies (see the explain route below).
         responseJson: { userAnswer, evaluation: result, optionsRevealed },
         evaluatedAt: new Date(),
-        evidenceWeight,
+        evidenceWeight: detWeight,
       });
 
       await applyGrammarMastery({
@@ -574,7 +579,7 @@ exercises.post('/exercises/:id/submit', async (c) => {
         grammarPointKey: exercise.grammarPointKey,
         difficulty: exercise.difficulty as CefrLevel,
         score: result.score,
-        evidenceWeight,
+        evidenceWeight: detWeight,
       });
 
       const spoken = spokenTextFor({ exerciseLanguage: exercise.language ?? '', content, userAnswer, evaluation: result });
@@ -735,6 +740,12 @@ exercises.post('/exercises/:id/submit', async (c) => {
       evaluationSource: 'llm' as const,
     };
 
+    // Phrase translations: an `avoided` verdict or a revealed answer earns no
+    // evidence (weight 0). The learner still sees their normal score.
+    const llmWeight = isTranslationContent(content) && content.targetPhrase
+      ? phraseEvidenceWeight(result.phraseUse, hintUsage, evidenceWeight)
+      : evidenceWeight;
+
     // 6. Record history and usage on success — `id: submissionId` makes the
     // history row id equal to the Langfuse trace tag (see step 4 above).
     await db.insert(userExerciseHistory).values({
@@ -745,7 +756,7 @@ exercises.post('/exercises/:id/submit', async (c) => {
       score: result.score,
       responseJson: { userAnswer, evaluation: stamped },
       evaluatedAt: new Date(),
-      evidenceWeight,
+      evidenceWeight: llmWeight,
     });
 
     await recordErrorObservations(db, {
@@ -789,7 +800,7 @@ exercises.post('/exercises/:id/submit', async (c) => {
       grammarPointKey: exercise.grammarPointKey,
       difficulty: exercise.difficulty as CefrLevel,
       score: result.score,
-      evidenceWeight,
+      evidenceWeight: llmWeight,
     });
 
     if (isDictation) return c.json({ ...stamped, submissionId });
