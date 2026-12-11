@@ -10,9 +10,11 @@ export type AdminAuditAction =
   | 'invite.create'
   | 'invite.revoke'
   | 'user_flag.reject'
-  | 'user_flag.dismiss';
+  | 'user_flag.dismiss'
+  | 'vocab.edit'
+  | 'vocab.approve-all';
 
-export type AdminAuditTargetType = 'exercise' | 'theory_topic' | 'cell' | 'invite' | 'exercise_flag';
+export type AdminAuditTargetType = 'exercise' | 'theory_topic' | 'cell' | 'invite' | 'exercise_flag' | 'vocab_target';
 
 export type AdminAuditEntry = {
   adminUserId: string;

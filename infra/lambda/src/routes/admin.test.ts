@@ -81,11 +81,18 @@ function makeChain() {
 // other inserts (e.g. the auth middleware's user upsert) that share the mock.
 const insertedValuesByTable: Record<string, unknown> = {};
 
+// Every select() chain, in call order, so a test can render its WHERE clause.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const dbSelectChains: any[] = [];
+// Every admin_audit_log insert, in order (insertedValuesByTable keeps only the last).
+const auditInserts: unknown[] = [];
+
 const dbInsert = vi.fn((table: AnyJson) => {
   const chain = makeChain();
   const key = (table?.__mock as string) ?? 'unknown';
   chain.values = vi.fn((rows: unknown) => {
     insertedValuesByTable[key] = rows;
+    if (key === 'adminAuditLog') auditInserts.push(rows);
     return chain;
   });
   return chain;
@@ -94,7 +101,11 @@ const dbUpdate = vi.fn((_table: unknown) => makeChain());
 
 vi.mock('../db', () => ({
   db: {
-    select: () => makeChain(),
+    select: () => {
+      const ch = makeChain();
+      dbSelectChains.push(ch);
+      return ch;
+    },
     insert: (table: unknown) => dbInsert(table as AnyJson),
     update: (table: unknown) => dbUpdate(table),
     execute: () =>
@@ -173,6 +184,8 @@ beforeEach(async () => {
   vi.clearAllMocks();
   sqsSend.mockClear();
   queryQueue.length = 0;
+  dbSelectChains.length = 0;
+  auditInserts.length = 0;
   for (const k of Object.keys(insertedValuesByTable)) {
     delete insertedValuesByTable[k];
   }
@@ -2103,5 +2116,241 @@ describe('GET /admin/activity/sessions', () => {
     const res = await app.request('/admin/activity/sessions', undefined,
       { event: { requestContext: { authorizer: { jwt: { claims: { sub: 'nope' } } } } } });
     expect(res.status).toBe(403);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Flagged vocab / phrases
+// ---------------------------------------------------------------------------
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function renderWhere(chain: any, nth = 0): { sql: string; params: unknown[] } {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { PgDialect } = require('drizzle-orm/pg-core') as typeof import('drizzle-orm/pg-core');
+  const q = new PgDialect().sqlToQuery(chain.where.mock.calls[nth][0]);
+  return { sql: q.sql, params: q.params };
+}
+
+function vocabRow(over: Partial<AnyJson> = {}): AnyJson {
+  return {
+    id: VALID_UUID,
+    language: 'ES',
+    umbrellaKey: 'es-a1-phrases-cafe',
+    cefrLevel: 'A1',
+    lemma: 'la cuenta, por favor',
+    displayForm: 'La cuenta, por favor',
+    gloss: 'the bill, please',
+    exampleSentence: 'La cuenta, por favor.',
+    freqRank: null,
+    tier: 'core',
+    pos: 'phrase',
+    status: 'flagged',
+    source: 'llm',
+    variants: ['Nos trae la cuenta'],
+    avoid: ['el bill'],
+    createdAt: new Date('2026-12-01T00:00:00Z'),
+    ...over,
+  };
+}
+
+async function patchVocab(body: unknown) {
+  return app.request(
+    `/admin/flagged/vocab/${VALID_UUID}`,
+    { method: 'PATCH', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } },
+    adminEnv,
+  );
+}
+
+describe('GET /admin/flagged/vocab', () => {
+  it('returns mapped items with total and defaults kind to vocab', async () => {
+    queryQueue.push([vocabRow({ pos: 'noun', variants: [], avoid: [] })]);
+    queryQueue.push([{ count: 7 }]);
+    const res = await app.request('/admin/flagged/vocab?language=ES&level=C2&umbrella=u1&limit=5', undefined, adminEnv);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as AnyJson;
+    expect(body.total).toBe(7);
+    expect(body.items[0]).toEqual({
+      id: VALID_UUID, language: 'ES', level: 'A1', umbrellaKey: 'es-a1-phrases-cafe',
+      lemma: 'la cuenta, por favor', displayForm: 'La cuenta, por favor', gloss: 'the bill, please',
+      exampleSentence: 'La cuenta, por favor.', pos: 'noun', variants: [], avoid: [], source: 'llm',
+      createdAt: '2026-12-01T00:00:00.000Z',
+    });
+  });
+
+  it('splits kinds: vocab uses IS DISTINCT FROM phrase, phrase uses = phrase', async () => {
+    queryQueue.push([], [{ count: 0 }]);
+    await app.request('/admin/flagged/vocab', undefined, adminEnv);
+    queryQueue.push([], [{ count: 0 }]);
+    await app.request('/admin/flagged/vocab?kind=phrase', undefined, adminEnv);
+    const sqls: string[] = [];
+    for (const r of dbSelectChains) {
+      if (r.where.mock.calls.length > 0) sqls.push(renderWhere(r).sql);
+    }
+    expect(sqls.some((s) => s.includes('IS DISTINCT FROM'))).toBe(true);
+    expect(sqls.some((s) => s.includes('= \'phrase\''))).toBe(true);
+  });
+
+  it('rejects an unknown kind and level', async () => {
+    expect((await app.request('/admin/flagged/vocab?kind=x', undefined, adminEnv)).status).toBe(400);
+    expect((await app.request('/admin/flagged/vocab?level=D1', undefined, adminEnv)).status).toBe(400);
+  });
+});
+
+describe('POST /admin/flagged/vocab/:id/approve|reject', () => {
+  it.each([['approve', 'approved', 'flagged.approve'], ['reject', 'rejected', 'flagged.reject']])(
+    '%s sets status and audits on vocab_target',
+    async (action, outcome, audit) => {
+      queryQueue.push([{ id: VALID_UUID }]);
+      const res = await app.request(`/admin/flagged/vocab/${VALID_UUID}/${action}`, { method: 'POST' }, adminEnv);
+      expect(((await res.json()) as AnyJson).outcome).toBe(outcome);
+      expect(dbUpdate.mock.results[0]!.value.set).toHaveBeenCalledWith({ status: outcome });
+      expect(insertedValuesByTable.adminAuditLog).toMatchObject({
+        action: audit, targetType: 'vocab_target', targetId: VALID_UUID,
+      });
+    },
+  );
+
+  it('already_resolved writes no audit row', async () => {
+    queryQueue.push([], [{ status: 'approved' }]);
+    const res = await app.request(`/admin/flagged/vocab/${VALID_UUID}/approve`, { method: 'POST' }, adminEnv);
+    expect(((await res.json()) as AnyJson).outcome).toBe('already_resolved');
+    expect(insertedValuesByTable.adminAuditLog).toBeUndefined();
+  });
+
+  it('not_found when no row exists', async () => {
+    queryQueue.push([], []);
+    const res = await app.request(`/admin/flagged/vocab/${VALID_UUID}/reject`, { method: 'POST' }, adminEnv);
+    expect(((await res.json()) as AnyJson).outcome).toBe('not_found');
+  });
+
+  it('400 on a non-uuid id', async () => {
+    const res = await app.request('/admin/flagged/vocab/nope/approve', { method: 'POST' }, adminEnv);
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('PATCH /admin/flagged/vocab/:id', () => {
+  it('trims and dedupes case-insensitively, marks source edited, returns the item', async () => {
+    queryQueue.push([vocabRow()]); // pre-read
+    queryQueue.push([vocabRow({ gloss: 'the check', variants: ['A', 'b'], source: 'edited' })]); // update returning
+    const res = await patchVocab({ gloss: '  the check ', variants: [' A ', 'a', 'b'] });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as AnyJson;
+    expect(body.outcome).toBe('edited');
+    expect(body.item.gloss).toBe('the check');
+    expect(dbUpdate.mock.results[0]!.value.set).toHaveBeenCalledWith({
+      gloss: 'the check', variants: ['A', 'b'], source: 'edited',
+    });
+    expect(insertedValuesByTable.adminAuditLog).toMatchObject({
+      action: 'vocab.edit',
+      targetType: 'vocab_target',
+      metadata: {
+        fields: ['gloss', 'variants'],
+        variants: { before: ['Nos trae la cuenta'], after: ['A', 'b'] },
+      },
+    });
+  });
+
+  it('400 when an entry is in both variants and avoid (same body)', async () => {
+    const res = await patchVocab({ variants: ['Foo'], avoid: ['foo'] });
+    expect(res.status).toBe(400);
+    expect(dbUpdate).not.toHaveBeenCalled();
+  });
+
+  it('400 when an edited list collides with the stored other list', async () => {
+    queryQueue.push([vocabRow()]);
+    const res = await patchVocab({ variants: ['EL BILL'] });
+    expect(res.status).toBe(400);
+    expect(dbUpdate).not.toHaveBeenCalled();
+  });
+
+  it('400 on immutable key lemma, empty body, blank string and >12 entries', async () => {
+    expect((await patchVocab({ lemma: 'x' })).status).toBe(400);
+    expect((await patchVocab({})).status).toBe(400);
+    expect((await patchVocab({ gloss: '   ' })).status).toBe(400);
+    expect((await patchVocab({ avoid: Array.from({ length: 13 }, (_, i) => `a${i}`) })).status).toBe(400);
+    expect(dbUpdate).not.toHaveBeenCalled();
+  });
+
+  it('empty arrays are a valid clearing edit', async () => {
+    queryQueue.push([vocabRow()]);
+    queryQueue.push([vocabRow({ variants: [], avoid: [] })]);
+    const res = await patchVocab({ variants: [], avoid: [] });
+    expect(res.status).toBe(200);
+    expect(dbUpdate.mock.results[0]!.value.set).toHaveBeenCalledWith({ variants: [], avoid: [], source: 'edited' });
+  });
+
+  it('non-flagged row returns already_resolved and writes nothing', async () => {
+    queryQueue.push([vocabRow({ status: 'approved' })]);
+    const res = await patchVocab({ gloss: 'x' });
+    expect(((await res.json()) as AnyJson).outcome).toBe('already_resolved');
+    expect(dbUpdate).not.toHaveBeenCalled();
+    expect(insertedValuesByTable.adminAuditLog).toBeUndefined();
+  });
+
+  it('lost race (update returns no row) is already_resolved with no audit', async () => {
+    queryQueue.push([vocabRow()], []);
+    const res = await patchVocab({ gloss: 'x' });
+    expect(((await res.json()) as AnyJson).outcome).toBe('already_resolved');
+    expect(insertedValuesByTable.adminAuditLog).toBeUndefined();
+  });
+
+  it('not_found for a missing row', async () => {
+    queryQueue.push([]);
+    const res = await patchVocab({ gloss: 'x' });
+    expect(((await res.json()) as AnyJson).outcome).toBe('not_found');
+  });
+
+  it('approve:true sets status approved and writes two audit rows', async () => {
+    queryQueue.push([vocabRow()], [vocabRow({ status: 'approved' })]);
+    const res = await patchVocab({ gloss: 'the check', approve: true });
+    const body = (await res.json()) as AnyJson;
+    expect(body.outcome).toBe('approved');
+    expect(dbUpdate.mock.results[0]!.value.set).toHaveBeenCalledWith({
+      gloss: 'the check', source: 'edited', status: 'approved',
+    });
+    expect((auditInserts as AnyJson[]).map((a) => a.action)).toEqual(['vocab.edit', 'flagged.approve']);
+  });
+});
+
+describe('POST /admin/flagged/vocab/approve-all', () => {
+  async function approveAll(body: unknown) {
+    return app.request(
+      '/admin/flagged/vocab/approve-all',
+      { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } },
+      adminEnv,
+    );
+  }
+
+  it('scopes to flagged + umbrella + kind, returns the count and audits once', async () => {
+    queryQueue.push([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    const res = await approveAll({ umbrella: 'es-a1-phrases-cafe', kind: 'phrase' });
+    expect(((await res.json()) as AnyJson).approved).toBe(3);
+    const chain = dbUpdate.mock.results[0]!.value;
+    expect(chain.set).toHaveBeenCalledWith({ status: 'approved' });
+    const w = renderWhere(chain);
+    expect(w.sql).toContain('"status"');
+    expect(w.sql).toContain('"umbrella_key"');
+    expect(w.sql).toContain(`= 'phrase'`);
+    expect(w.params).toEqual(expect.arrayContaining(['flagged', 'es-a1-phrases-cafe']));
+    expect(insertedValuesByTable.adminAuditLog).toMatchObject({
+      action: 'vocab.approve-all',
+      targetType: 'vocab_target',
+      targetId: null,
+      metadata: { umbrella: 'es-a1-phrases-cafe', kind: 'phrase', count: 3 },
+    });
+  });
+
+  it('kind=vocab excludes phrases via IS DISTINCT FROM', async () => {
+    queryQueue.push([]);
+    const res = await approveAll({ umbrella: 'es-a1-phrases-cafe', kind: 'vocab' });
+    expect(((await res.json()) as AnyJson).approved).toBe(0);
+    expect(renderWhere(dbUpdate.mock.results[0]!.value).sql).toContain('IS DISTINCT FROM');
+  });
+
+  it('400 without umbrella or kind', async () => {
+    expect((await approveAll({ umbrella: 'x' })).status).toBe(400);
+    expect((await approveAll({ kind: 'vocab' })).status).toBe(400);
+    expect(dbUpdate).not.toHaveBeenCalled();
   });
 });

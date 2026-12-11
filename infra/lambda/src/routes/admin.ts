@@ -24,6 +24,7 @@ import {
   usageEvents,
   userExerciseHistory,
   users,
+  vocabTarget,
   type CandidateRow,
   type ReviewStatus,
 } from '@language-drill/db';
@@ -1035,6 +1036,239 @@ for (const [kind, resolve] of [
     });
   }
 }
+
+// ---------------------------------------------------------------------------
+// Flagged vocabulary / phrases (vocab_target rows, status='flagged')
+//   GET   /admin/flagged/vocab
+//   POST  /admin/flagged/vocab/:id/approve|reject
+//   PATCH /admin/flagged/vocab/:id          — edit (optionally approve)
+//   POST  /admin/flagged/vocab/approve-all  — topic bulk approve
+// Every write only touches rows still status='flagged'.
+// ---------------------------------------------------------------------------
+
+const VocabKindSchema = z.enum(['vocab', 'phrase']);
+
+function vocabKindCond(kind: 'vocab' | 'phrase'): SQL {
+  return kind === 'phrase'
+    ? sql`${vocabTarget.pos} = 'phrase'`
+    : sql`${vocabTarget.pos} IS DISTINCT FROM 'phrase'`;
+}
+
+const FlaggedVocabQuerySchema = z.object({
+  language: z.enum(['ES', 'DE', 'TR']).optional(),
+  level: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).optional(),
+  umbrella: z.string().min(1).optional(),
+  kind: VocabKindSchema.default('vocab'),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+
+type VocabRow = typeof vocabTarget.$inferSelect;
+
+function toFlaggedVocabItem(r: VocabRow) {
+  return {
+    id: r.id,
+    language: r.language,
+    level: r.cefrLevel,
+    umbrellaKey: r.umbrellaKey,
+    lemma: r.lemma,
+    displayForm: r.displayForm,
+    gloss: r.gloss,
+    exampleSentence: r.exampleSentence,
+    pos: r.pos,
+    variants: r.variants,
+    avoid: r.avoid,
+    source: r.source,
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+admin.get('/admin/flagged/vocab', async (c) => {
+  const parsed = FlaggedVocabQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid query parameters', code: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+  }
+  const { language, level, umbrella, kind, limit } = parsed.data;
+  const conds: SQL[] = [eq(vocabTarget.status, 'flagged'), vocabKindCond(kind)];
+  if (language) conds.push(eq(vocabTarget.language, language));
+  if (level) conds.push(eq(vocabTarget.cefrLevel, level));
+  if (umbrella) conds.push(eq(vocabTarget.umbrellaKey, umbrella));
+  const where = and(...conds);
+  const [rows, totalRows] = await Promise.all([
+    db.select().from(vocabTarget).where(where).orderBy(asc(vocabTarget.createdAt)).limit(limit ?? 100),
+    db.select({ count: count() }).from(vocabTarget).where(where),
+  ]);
+  return c.json({ items: rows.map(toFlaggedVocabItem), total: Number(totalRows[0]?.count ?? 0) });
+});
+
+async function resolveVocabFlagged(id: string, action: 'approve' | 'reject'): Promise<ResolveOutcome> {
+  const status = action === 'approve' ? ('approved' as const) : ('rejected' as const);
+  const updated = await db
+    .update(vocabTarget)
+    .set({ status })
+    .where(and(eq(vocabTarget.id, id), eq(vocabTarget.status, 'flagged')))
+    .returning({ id: vocabTarget.id });
+  if (updated.length > 0) return status;
+  const existing = await db
+    .select({ status: vocabTarget.status })
+    .from(vocabTarget)
+    .where(eq(vocabTarget.id, id))
+    .limit(1);
+  return existing.length > 0 ? 'already_resolved' : 'not_found';
+}
+
+// Static route first: `approve-all` has a different shape from `:id/approve`,
+// but keep it ahead so no future `:id` POST can shadow it.
+const ApproveAllVocabSchema = z.object({ umbrella: z.string().min(1), kind: VocabKindSchema }).strict();
+
+admin.post('/admin/flagged/vocab/approve-all', async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const parsed = ApproveAllVocabSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid body', code: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+  }
+  const { umbrella, kind } = parsed.data;
+  const updated = await db
+    .update(vocabTarget)
+    .set({ status: 'approved' })
+    .where(
+      and(
+        eq(vocabTarget.status, 'flagged'),
+        eq(vocabTarget.umbrellaKey, umbrella),
+        vocabKindCond(kind),
+      ),
+    )
+    .returning({ id: vocabTarget.id });
+  await recordAdminAction(db, {
+    adminUserId: c.get('userId'),
+    action: 'vocab.approve-all',
+    targetType: 'vocab_target',
+    targetId: null,
+    metadata: { umbrella, kind, count: updated.length },
+  });
+  return c.json({ approved: updated.length });
+});
+
+for (const action of ['approve', 'reject'] as const) {
+  admin.post(`/admin/flagged/vocab/:id/${action}`, async (c) => {
+    const idParsed = FlaggedIdSchema.safeParse(c.req.param('id'));
+    if (!idParsed.success) {
+      return c.json({ error: 'Invalid id', code: 'VALIDATION_ERROR' }, 400);
+    }
+    const outcome = await resolveVocabFlagged(idParsed.data, action);
+    if (EFFECTIVE_FLAGGED.has(outcome)) {
+      await recordAdminAction(db, {
+        adminUserId: c.get('userId'),
+        action: action === 'approve' ? 'flagged.approve' : 'flagged.reject',
+        targetType: 'vocab_target',
+        targetId: idParsed.data,
+        metadata: { outcome },
+      });
+    }
+    return c.json({ outcome });
+  });
+}
+
+const VOCAB_LIST_MAX = 12;
+const trimmedNonEmpty = z.string().trim().min(1);
+
+function dedupeCaseInsensitive(values: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of values) {
+    const k = v.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(v);
+  }
+  return out;
+}
+
+const vocabList = z
+  .array(trimmedNonEmpty)
+  .transform(dedupeCaseInsensitive)
+  .pipe(z.array(z.string()).max(VOCAB_LIST_MAX));
+
+const PatchVocabSchema = z
+  .object({
+    displayForm: trimmedNonEmpty.optional(),
+    gloss: trimmedNonEmpty.optional(),
+    exampleSentence: trimmedNonEmpty.optional(),
+    variants: vocabList.optional(),
+    avoid: vocabList.optional(),
+    approve: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'At least one field is required' })
+  .refine(
+    (v) => {
+      if (!v.variants || !v.avoid) return true;
+      const a = new Set(v.avoid.map((x) => x.toLowerCase()));
+      return !v.variants.some((x) => a.has(x.toLowerCase()));
+    },
+    { message: 'An entry cannot appear in both variants and avoid', path: ['avoid'] },
+  );
+
+admin.patch('/admin/flagged/vocab/:id', async (c) => {
+  const idParsed = FlaggedIdSchema.safeParse(c.req.param('id'));
+  if (!idParsed.success) {
+    return c.json({ error: 'Invalid id', code: 'VALIDATION_ERROR' }, 400);
+  }
+  const body = await c.req.json().catch(() => null);
+  const parsed = PatchVocabSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: 'Invalid body', code: 'VALIDATION_ERROR', details: parsed.error.flatten() }, 400);
+  }
+  const id = idParsed.data;
+  const { approve, ...edits } = parsed.data;
+
+  const existing = await db.select().from(vocabTarget).where(eq(vocabTarget.id, id)).limit(1);
+  const before = existing[0];
+  if (!before) return c.json({ outcome: 'not_found' as const });
+  if (before.status !== 'flagged') return c.json({ outcome: 'already_resolved' as const });
+
+  // Cross-check against the stored list when only one side is being edited.
+  const nextVariants = edits.variants ?? before.variants;
+  const nextAvoid = edits.avoid ?? before.avoid;
+  const avoidSet = new Set(nextAvoid.map((x) => x.toLowerCase()));
+  if (nextVariants.some((x) => avoidSet.has(x.toLowerCase()))) {
+    return c.json(
+      { error: 'An entry cannot appear in both variants and avoid', code: 'VALIDATION_ERROR' },
+      400,
+    );
+  }
+
+  const updated = await db
+    .update(vocabTarget)
+    .set({ ...edits, source: 'edited', ...(approve ? { status: 'approved' as const } : {}) })
+    .where(and(eq(vocabTarget.id, id), eq(vocabTarget.status, 'flagged')))
+    .returning();
+  const after = updated[0];
+  if (!after) return c.json({ outcome: 'already_resolved' as const });
+
+  const adminUserId = c.get('userId');
+  const changed = Object.keys(edits);
+  await recordAdminAction(db, {
+    adminUserId,
+    action: 'vocab.edit',
+    targetType: 'vocab_target',
+    targetId: id,
+    metadata: {
+      fields: changed,
+      ...(edits.variants !== undefined ? { variants: { before: before.variants, after: edits.variants } } : {}),
+      ...(edits.avoid !== undefined ? { avoid: { before: before.avoid, after: edits.avoid } } : {}),
+    },
+  });
+  if (approve) {
+    await recordAdminAction(db, {
+      adminUserId,
+      action: 'flagged.approve',
+      targetType: 'vocab_target',
+      targetId: id,
+      metadata: { outcome: 'approved' },
+    });
+  }
+  return c.json({ outcome: approve ? ('approved' as const) : ('edited' as const), item: toFlaggedVocabItem(after) });
+});
 
 // ---------------------------------------------------------------------------
 // POST /admin/generate — enqueue an admin-triggered generation job
