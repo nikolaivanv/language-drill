@@ -272,7 +272,7 @@ export type ValidateAndInsertOpts = {
 
 /**
  * The one-draft spec a dedup retry generates from. `generateBatch` reads the
- * per-ordinal inputs (`seedWords`, `coverageTargets`, `topicTargets`) by the
+ * per-ordinal inputs (`seedWords`, `phraseTargets`, `coverageTargets`, `topicTargets`) by the
  * index WITHIN its own batch, and a retry is a batch of one — so passing the
  * cell spec through unchanged regenerated every retry under ORDINAL 0's seed,
  * person target and topic, while the row was still labelled with the retried
@@ -293,6 +293,10 @@ export function retrySpecForOrdinal(
     count: 1,
     batchSeed: `${spec.batchSeed}::retry-${retryN}`,
     seedWords: spec.seedWords ? [spec.seedWords[ordinal] ?? null] : undefined,
+    // Aligned with seedWords (`seedWords[i] === phraseTargets[i].targetId`),
+    // so it must be narrowed the same way or a retried phrase draft would test
+    // ordinal 0's phrase while labelled with its own target id.
+    phraseTargets: spec.phraseTargets ? [spec.phraseTargets[ordinal] ?? null] : undefined,
     coverageTargets: coverageTarget !== undefined ? [coverageTarget] : undefined,
     topicTargets: topicTarget !== undefined ? [topicTarget] : undefined,
   };

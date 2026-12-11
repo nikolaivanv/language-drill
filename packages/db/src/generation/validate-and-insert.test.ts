@@ -1300,6 +1300,28 @@ describe('retrySpecForOrdinal', () => {
     expect(retry.topicTargets).toEqual(['travel']);
   });
 
+  it("narrows phraseTargets with seedWords so index 0 is the retried ordinal's phrase", () => {
+    const phrase = (id: string) => ({
+      targetId: id,
+      phrase: `p-${id}`,
+      displayForm: `p-${id}`,
+      gloss: `g-${id}`,
+      variants: [],
+      avoid: [],
+    });
+    const phraseSpec: GenerationSpec = {
+      ...spec,
+      count: 3,
+      seedWords: ['t0', 't1', 't2'],
+      phraseTargets: [phrase('t0'), phrase('t1'), phrase('t2')],
+    };
+    const retry = retrySpecForOrdinal(phraseSpec, 2, 1);
+    expect(retry.seedWords).toEqual(['t2']);
+    expect(retry.phraseTargets).toEqual([phrase('t2')]);
+    expect(retry.phraseTargets![0]!.targetId).toBe(retry.seedWords![0]);
+    expect(retrySpecForOrdinal(phraseSpec, 7, 1).phraseTargets).toEqual([null]);
+  });
+
   it('keeps an unseeded ordinal unseeded rather than borrowing ordinal 0', () => {
     expect(retrySpecForOrdinal(cellSpec, 1, 1).seedWords).toEqual([null]);
   });
@@ -1309,6 +1331,7 @@ describe('retrySpecForOrdinal', () => {
     expect(retry.seedWords).toBeUndefined();
     expect(retry.coverageTargets).toBeUndefined();
     expect(retry.topicTargets).toBeUndefined();
+    expect(retry.phraseTargets).toBeUndefined();
   });
 
   it('drops a target array shorter than the ordinal instead of misindexing it', () => {
