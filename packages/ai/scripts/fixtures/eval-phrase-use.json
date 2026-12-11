@@ -1,0 +1,193 @@
+{
+  "description": "Phrases practice: hand-authored phraseUse cases for the answer evaluator (pnpm eval:phrase-use). Fresh sentences — none are taken from the Target Phrase block's own examples in packages/ai/src/prompts.ts.",
+  "phrases": {
+    "desempenar-un-papel": {
+      "targetId": "f1a2b3c4-0001-4000-8000-000000000001",
+      "phrase": "desempeñar un papel",
+      "variants": ["interpretar un papel", "hacer un papel"],
+      "avoid": ["jugar un papel"],
+      "grammarPointKey": "es-b1-phrases-films-media"
+    },
+    "sacar-del-bolsillo": {
+      "targetId": "f1a2b3c4-0002-4000-8000-000000000002",
+      "phrase": "sacar del bolsillo",
+      "variants": ["sacarse del bolsillo"],
+      "avoid": ["producir del bolsillo", "tomar del bolsillo"],
+      "grammarPointKey": "es-b1-phrases-storytelling"
+    },
+    "tener-una-peticion-especial": {
+      "targetId": "f1a2b3c4-0003-4000-8000-000000000003",
+      "phrase": "tener una petición especial",
+      "variants": ["hacer una petición especial"],
+      "avoid": ["tener una demanda especial"],
+      "grammarPointKey": "es-b1-phrases-restaurant-cafe"
+    }
+  },
+  "cases": [
+    {
+      "id": "papel-used",
+      "phrase": "desempenar-un-papel",
+      "sourceText": "That actress played a small role in his first film.",
+      "englishSpan": "played a small role",
+      "referenceTranslation": "Esa actriz desempeñó un papel pequeño en su primera película.",
+      "acceptableAnswers": ["Esa actriz interpretó un papel pequeño en su primera película."],
+      "userAnswer": "Esa actriz desempeñó un pequeño papel en su primera película.",
+      "expectedPhraseUse": "used",
+      "why": "Target verb + papel, preterite, adjective moved before the noun."
+    },
+    {
+      "id": "papel-variant-reordered",
+      "phrase": "desempenar-un-papel",
+      "sourceText": "In that series, the young actor played the role of a detective.",
+      "englishSpan": "played the role of a detective",
+      "referenceTranslation": "En esa serie, el joven actor interpretó el papel de un detective.",
+      "acceptableAnswers": ["En esa serie, el joven actor hizo el papel de detective."],
+      "userAnswer": "En esa serie, el papel de detective lo interpretó el joven actor.",
+      "expectedPhraseUse": "used",
+      "why": "Variant interpretar, object fronted with a resumptive clitic (non-contiguous), un → el."
+    },
+    {
+      "id": "papel-avoided",
+      "phrase": "desempenar-un-papel",
+      "sourceText": "Luck played a big part in our success.",
+      "englishSpan": "played a big part",
+      "referenceTranslation": "La suerte desempeñó un papel importante en nuestro éxito.",
+      "acceptableAnswers": ["La suerte tuvo mucho que ver con nuestro éxito."],
+      "userAnswer": "La suerte influyó mucho en nuestro éxito.",
+      "expectedPhraseUse": "avoided",
+      "why": "influir en is a correct, natural workaround with no papel."
+    },
+    {
+      "id": "papel-mis-collocated-tocar",
+      "phrase": "desempenar-un-papel",
+      "sourceText": "Music plays an essential role in her new novel.",
+      "englishSpan": "plays an essential role",
+      "referenceTranslation": "La música desempeña un papel esencial en su nueva novela.",
+      "acceptableAnswers": [],
+      "userAnswer": "La música toca un papel esencial en su nueva novela.",
+      "expectedPhraseUse": "mis-collocated",
+      "why": "tocar is 'play' an instrument — a calque, not on the avoid list."
+    },
+    {
+      "id": "papel-mis-collocated-jugar",
+      "phrase": "desempenar-un-papel",
+      "sourceText": "Chance played a decisive role in the outcome of the match.",
+      "englishSpan": "played a decisive role",
+      "referenceTranslation": "El azar desempeñó un papel decisivo en el resultado del partido.",
+      "acceptableAnswers": [],
+      "userAnswer": "El azar jugó un papel decisivo en el resultado del partido.",
+      "expectedPhraseUse": "mis-collocated",
+      "why": "Avoid-list entry; shares the object noun papel with the target, so it must not count as used."
+    },
+    {
+      "id": "bolsillo-used",
+      "phrase": "sacar-del-bolsillo",
+      "sourceText": "He took a coin out of his pocket and gave it to the boy.",
+      "englishSpan": "took a coin out of his pocket",
+      "referenceTranslation": "Sacó una moneda del bolsillo y se la dio al niño.",
+      "acceptableAnswers": ["Se sacó una moneda del bolsillo y se la dio al niño."],
+      "userAnswer": "Sacó una moneda del bolsillo y se la dio al chico.",
+      "expectedPhraseUse": "used",
+      "why": "Canonical phrase with the object in the slot."
+    },
+    {
+      "id": "bolsillo-variant-imperative",
+      "phrase": "sacar-del-bolsillo",
+      "sourceText": "Take your hands out of your pockets when you talk to the teacher!",
+      "englishSpan": "Take your hands out of your pockets",
+      "referenceTranslation": "¡Saca las manos de los bolsillos cuando hables con la profesora!",
+      "acceptableAnswers": ["¡Sácate las manos de los bolsillos cuando hables con la profesora!"],
+      "userAnswer": "¡Sácate las manos de los bolsillos cuando hables con el profesor!",
+      "expectedPhraseUse": "used",
+      "why": "Variant sacarse, imperative with enclitic, plural determiner de los bolsillos."
+    },
+    {
+      "id": "bolsillo-variant-coat",
+      "phrase": "sacar-del-bolsillo",
+      "sourceText": "Before paying, she took her phone out of her coat pocket.",
+      "englishSpan": "took her phone out of her coat pocket",
+      "referenceTranslation": "Antes de pagar, sacó el móvil del bolsillo del abrigo.",
+      "acceptableAnswers": ["Antes de pagar, se sacó el móvil del bolsillo del abrigo."],
+      "userAnswer": "Antes de pagar, se sacó el teléfono del bolsillo del abrigo.",
+      "expectedPhraseUse": "used",
+      "why": "Variant sacarse with a modifier (del abrigo) after bolsillo."
+    },
+    {
+      "id": "bolsillo-avoided",
+      "phrase": "sacar-del-bolsillo",
+      "sourceText": "The old man pulled a key out of his pocket and opened the door.",
+      "englishSpan": "pulled a key out of his pocket",
+      "referenceTranslation": "El anciano sacó una llave del bolsillo y abrió la puerta.",
+      "acceptableAnswers": [],
+      "userAnswer": "El anciano metió la mano en el bolsillo, cogió una llave y abrió la puerta.",
+      "expectedPhraseUse": "avoided",
+      "why": "No sacar: meter la mano en el bolsillo + coger is a correct, natural workaround that keeps the pulling-out action."
+    },
+    {
+      "id": "bolsillo-mis-collocated",
+      "phrase": "sacar-del-bolsillo",
+      "sourceText": "The magician produced a rabbit from his pocket.",
+      "englishSpan": "produced a rabbit from his pocket",
+      "referenceTranslation": "El mago sacó un conejo del bolsillo.",
+      "acceptableAnswers": [],
+      "userAnswer": "El mago produjo un conejo de su bolsillo.",
+      "expectedPhraseUse": "mis-collocated",
+      "why": "producir is a calque of 'produce' (avoid-list entry, inflected)."
+    },
+    {
+      "id": "peticion-used",
+      "phrase": "tener-una-peticion-especial",
+      "sourceText": "Hello, I'd like to book a table for four tonight, and I have a special request.",
+      "englishSpan": "I have a special request",
+      "referenceTranslation": "Hola, quería reservar una mesa para cuatro esta noche y tengo una petición especial.",
+      "acceptableAnswers": ["Hola, quisiera reservar una mesa para cuatro esta noche y tengo una petición especial."],
+      "userAnswer": "Hola, quería reservar una mesa para cuatro personas para esta noche y tengo una petición especial.",
+      "expectedPhraseUse": "used",
+      "why": "Canonical phrase, present tense."
+    },
+    {
+      "id": "peticion-inflected-plural",
+      "phrase": "tener-una-peticion-especial",
+      "sourceText": "We had a couple of special requests for the chef.",
+      "englishSpan": "had a couple of special requests",
+      "referenceTranslation": "Teníamos un par de peticiones especiales para el chef.",
+      "acceptableAnswers": ["Tuvimos un par de peticiones especiales para el chef."],
+      "userAnswer": "Teníamos un par de peticiones especiales para el cocinero.",
+      "expectedPhraseUse": "used",
+      "why": "tener in the imperfect, plural noun, un → un par de."
+    },
+    {
+      "id": "peticion-variant-hacer",
+      "phrase": "tener-una-peticion-especial",
+      "sourceText": "Did any of the guests make a special request?",
+      "englishSpan": "make a special request",
+      "referenceTranslation": "¿Alguno de los invitados hizo una petición especial?",
+      "acceptableAnswers": ["¿Alguno de los invitados tenía alguna petición especial?"],
+      "userAnswer": "¿Alguno de los invitados hizo alguna petición especial?",
+      "expectedPhraseUse": "used",
+      "why": "Variant hacer, preterite, una → alguna."
+    },
+    {
+      "id": "peticion-avoided",
+      "phrase": "tener-una-peticion-especial",
+      "sourceText": "I have a special request: could we sit on the terrace?",
+      "englishSpan": "I have a special request",
+      "referenceTranslation": "Tengo una petición especial: ¿podríamos sentarnos en la terraza?",
+      "acceptableAnswers": [],
+      "userAnswer": "Quería pedirles un favor: ¿podríamos sentarnos en la terraza?",
+      "expectedPhraseUse": "avoided",
+      "why": "pedir un favor is a correct, polite workaround with no petición."
+    },
+    {
+      "id": "peticion-mis-collocated",
+      "phrase": "tener-una-peticion-especial",
+      "sourceText": "Excuse me, my son has a special request about his meal.",
+      "englishSpan": "has a special request",
+      "referenceTranslation": "Perdone, mi hijo tiene una petición especial sobre su comida.",
+      "acceptableAnswers": [],
+      "userAnswer": "Perdone, mi hijo tiene una demanda especial sobre su comida.",
+      "expectedPhraseUse": "mis-collocated",
+      "why": "demanda is a false friend (claim / lawsuit) — avoid-list entry."
+    }
+  ]
+}

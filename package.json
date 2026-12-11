@@ -44,6 +44,7 @@
     "eval:fw-dedup-judge": "dotenv -e .env -- pnpm --filter @language-drill/ai eval:fw-dedup-judge",
     "eval:fw-dedup": "dotenv -e .env -- pnpm --filter @language-drill/ai eval:fw-dedup",
     "eval:conversation": "dotenv -e .env -- pnpm --filter @language-drill/ai eval:conversation",
+    "eval:phrase-use": "dotenv -e .env -- pnpm --filter @language-drill/ai eval:phrase-use",
     "verify:model-requests": "dotenv -e .env -- pnpm --filter @language-drill/ai verify:model-requests",
     "qa:sample": "dotenv -e .env -- pnpm --filter @language-drill/ai qa:sample",
     "audit:collapse": "dotenv -e .env -- pnpm --filter @language-drill/ai audit:collapse",
