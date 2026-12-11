@@ -23,8 +23,21 @@ describe('vocab_target schema', () => {
         'status',
         'tier',
         'umbrella_key',
+        'variants',
+        'avoid',
       ].sort(),
     );
+  });
+
+  it('declares variants and avoid as NOT NULL text[] defaulting to empty', () => {
+    const cfg = getTableConfig(vocabTarget);
+    for (const name of ['variants', 'avoid']) {
+      const col = cfg.columns.find((c) => c.name === name)!;
+      expect(col.getSQLType()).toBe('text[]');
+      expect(col.notNull).toBe(true);
+      expect(col.hasDefault).toBe(true);
+      expect(col.default).toEqual([]);
+    }
   });
 
   it('declares a unique index on (language, umbrella_key, lemma)', () => {
