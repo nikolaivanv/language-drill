@@ -393,7 +393,7 @@ describe("buildValidationSystemPrompt", () => {
     // generate@2026-09-22). Ceiling raised to 21000 (~1.1KB headroom over the
     // 19,900-byte body) per the concurrent-edit note below.
     //
-    // validate@2026-12-11 added the Turkish 3pl-predicate-determinacy
+    // validate@2026-11-21 added the Turkish 3pl-predicate-determinacy
     // sub-bullet (~730 bytes, mirrors generate@2026-11-21), which tripped this
     // at 21,959. The bullet was first CUT to ~730 bytes — one worked example
     // instead of three, carve-outs compressed — and only then was the ceiling

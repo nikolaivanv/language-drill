@@ -241,6 +241,15 @@ function renderBulletList(items: readonly string[]): string {
 // the Spanish clitic-doubling bullet above: a CLOSED two-member rival set, so
 // enumeration is the cure rather than a teaching error. Template edit ->
 // Langfuse push per env.
+// 2026-12-11 (validate@2026-12-11): phrases practice. A translation drafted for
+// a `kind: 'phrases'` cell carries `targetPhrase`, and its USER prompt gains a
+// "Target phrase check" (renderTargetPhraseCheck): the validator tags
+// `target-phrase-unnatural` when a native translator would not naturally render
+// the English span with the phrase or a variant, when the reference uses
+// neither, or when acceptableAnswers contains an avoid entry. Routing turns
+// that tag into a deterministic rejection (routing.ts), whatever the scores.
+// Drafts without `targetPhrase` render byte-identically; the system template
+// is unchanged, so no Langfuse push is needed for validation.
 export const VALIDATION_PROMPT_VERSION = "validate@2026-12-11";
 
 export const VALIDATION_SYSTEM_PROMPT_TEMPLATE = `You are a strict reviewer of language exercises for {{language}} learners at CEFR {{cefrLevel}}. Your job is to validate one already-generated exercise that targets the grammar point: {{grammarPointName}}.
