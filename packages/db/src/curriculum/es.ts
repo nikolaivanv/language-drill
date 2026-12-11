@@ -8800,7 +8800,7 @@ const esCurriculum: readonly GrammarPoint[] = [
       examplesNegative: ['*dar una reclamación al hotel — calque of "to give a complaint" (use presentar / hacer una reclamación)'],
       commonErrors: [
         'Saying "it is not working" as no está trabajando instead of no funciona.',
-        'Using hacer una queja instead of presentar una queja / reclamación.',
+        'Using dar una queja instead of presentar una queja / reclamación.',
       ],
     },
     {
