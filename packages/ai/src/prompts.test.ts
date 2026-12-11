@@ -378,6 +378,35 @@ describe("phrase translations (evaluate@2026-12-11)", () => {
     expect(prompt).toMatch(/It IS an error — list it in `errors` and score it as one/);
   });
 
+  it("counts the phrase's lexical core as used through article changes, insertions and restructuring", () => {
+    expect(prompt).toContain("Judge `used` by the phrase's lexical core, not its exact surface string");
+    expect(prompt).toMatch(/a changed or added determiner/);
+    expect(prompt).toMatch(/adjectives, adverbs or other words inserted inside it/);
+    expect(prompt).toMatch(/reordering/);
+    expect(prompt).toMatch(/passive or relative-clause restructuring/);
+    expect(prompt).toMatch(/a different noun phrase filling an open slot/);
+  });
+
+  it("renders a slot phrase whose stored reference uses a changed article and an inserted modifier", () => {
+    const slot: TranslationContent = {
+      ...phraseContent,
+      sourceText: "He played a key role in the negotiations.",
+      referenceTranslation: "Desempeñó un papel clave en las negociaciones.",
+      targetPhrase: {
+        targetId: "22222222-2222-4222-8222-222222222222",
+        phrase: "desempeñar un papel",
+        variants: ["interpretar un papel"],
+        avoid: ["jugar un papel"],
+        englishSpan: "played a key role",
+      },
+    };
+    // Non-contiguous, article changed: the core `interpretar … papel` is present.
+    const p = buildUserPrompt(slot, "Interpretó el papel más importante en las negociaciones.", Language.ES, CefrLevel.B1);
+    expect(p).toContain("**Target phrase:** desempeñar un papel");
+    expect(p).toContain("**Accepted variants:** interpretar un papel");
+    expect(p).toContain("Judge `used` by the phrase's lexical core");
+  });
+
   it("keeps correctedAnswer verbatim for an avoided answer", () => {
     expect(prompt).toMatch(/For `avoided`, the answer is correct: correctedAnswer repeats it verbatim/);
   });

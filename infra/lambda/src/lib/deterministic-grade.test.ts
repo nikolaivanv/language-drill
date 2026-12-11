@@ -98,10 +98,23 @@ describe('deterministicPhraseTranslationResult', () => {
     expect(r).toMatchObject({ score: 1, errors: [], phraseUse: 'used', evaluationSource: 'deterministic' });
   });
 
-  it('matches an acceptable answer under the fluency folds (case, trailing punctuation)', () => {
-    const r = deterministicPhraseTranslationResult(phrase, '  ella interpretó el papel principal en la película', 'B1');
+  it('matches the reference under the fluency folds (case, whitespace, trailing punctuation)', () => {
+    const r = deterministicPhraseTranslationResult(phrase, '  interpretó  el papel principal en la película', 'B1');
     expect(r?.phraseUse).toBe('used');
     expect(r?.score).toBe(1);
+  });
+
+  it('never grades an acceptableAnswers match here (it may avoid the phrase) — the LLM decides', () => {
+    const withParaphrase: TranslationContent = {
+      ...phrase,
+      acceptableAnswers: ['Actuó como protagonista en la película.'],
+    };
+    // A stored phrase-free rendering typed verbatim must not come back `used`.
+    expect(deterministicPhraseTranslationResult(withParaphrase, 'Actuó como protagonista en la película.', 'B1')).toBeNull();
+    // Nor an acceptable answer that does contain the phrase: only the reference is guaranteed to.
+    expect(
+      deterministicPhraseTranslationResult(phrase, 'Ella interpretó el papel principal en la película.', 'B1'),
+    ).toBeNull();
   });
 
   it('falls through (null) on any other answer', () => {

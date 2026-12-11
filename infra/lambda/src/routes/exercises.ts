@@ -530,8 +530,9 @@ exercises.post('/exercises/:id/submit', async (c) => {
 
   // Deterministic, zero-Claude short-circuit for exact-match cloze/vocab
   // answers, the vocab article rule, and vocab give-ups — and for PHRASE
-  // translations (`targetPhrase` set) whose answer exactly matches a stored
-  // rendering, graded `phraseUse: 'used'`. The evaluation prompt already
+  // translations (`targetPhrase` set) whose answer exactly matches the
+  // referenceTranslation (not acceptableAnswers, which may avoid the phrase),
+  // graded `phraseUse: 'used'`. The evaluation prompt already
   // mandates score 1.0 with no errors for exact matches, so the LLM call is a
   // latency+cost rubber stamp. Same policy as the conjugation branch above: no
   // ai_evaluation spend, no capacity/daily-cap gate, no Claude call, no

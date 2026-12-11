@@ -114,10 +114,13 @@ export function deterministicFluencyResult(
 
 /**
  * Zero-Claude grading for a PHRASE translation (one carrying `targetPhrase`)
- * whose answer exactly matches `referenceTranslation` or an
- * `acceptableAnswers` entry — the stored renderings all use the target phrase
- * (the generator writes them around it and the validator rejects a draft
- * whose phrase is not the natural rendering), so the verdict is `used`.
+ * whose answer exactly matches `referenceTranslation` — the one rendering the
+ * validator guarantees uses the target phrase or a variant, so the verdict is
+ * `used`. `acceptableAnswers` is deliberately NOT matched: the phrase-mode
+ * generation contract lets it hold other correct renderings, including
+ * phrase-free paraphrases (the validator only flags one containing an avoid
+ * entry), and a verbatim match on one of those would award phrase credit to
+ * an avoided answer. Those answers go to the LLM, which judges `phraseUse`.
  * Matching uses the fluency grader's folds (case under the root AND Turkish
  * locale, whitespace, trailing punctuation; diacritics kept). Returns null for
  * any other answer and for every translation without `targetPhrase`, which
@@ -129,11 +132,9 @@ export function deterministicPhraseTranslationResult(
   difficulty: string,
 ): EvaluationResult | null {
   if (!content.targetPhrase) return null;
-  const accepted = [content.referenceTranslation, ...(content.acceptableAnswers ?? [])];
-  const matches = accepted.some((a) =>
-    (['en', 'tr'] as const).some(
-      (locale) => normalizeFluencyAnswer(a, locale) === normalizeFluencyAnswer(userAnswer, locale),
-    ),
+  const reference = content.referenceTranslation;
+  const matches = (['en', 'tr'] as const).some(
+    (locale) => normalizeFluencyAnswer(reference, locale) === normalizeFluencyAnswer(userAnswer, locale),
   );
   if (!matches) return null;
   return {

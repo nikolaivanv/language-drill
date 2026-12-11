@@ -258,7 +258,7 @@ function buildTargetPhraseBlock(
     `**English cue:** "${englishSpan}"`,
     ``,
     `Set \`phraseUse\` to exactly one of:`,
-    `- \`used\`: the answer contains the target phrase or one of its accepted variants, in any inflection (any tense, person, number, gender or clitic placement). Score normally.`,
+    `- \`used\`: the answer contains the target phrase or one of its accepted variants, in any inflection (any tense, person, number, gender or clitic placement). Score normally. Judge \`used\` by the phrase's lexical core, not its exact surface string: the core still counts as \`used\` with a changed or added determiner (un → el), adjectives, adverbs or other words inserted inside it (un papel → el papel más importante), reordering, passive or relative-clause restructuring (el papel que interpretó), and a different noun phrase filling an open slot. It is \`avoided\` only when the phrase's key words are absent (a different verb or noun carries the meaning).`,
     `- \`avoided\`: the answer is a correct sentence that conveys the meaning WITHOUT the target phrase (a paraphrase or synonym that works around it). This is NOT an error: score the sentence normally — do not lower score, grammarAccuracy or taskAchievement and do not list it in \`errors\`. In \`feedback\`, name the phrase as the natural alternative, e.g. "Natural, and natives also say «${phrase}»."`,
     `- \`mis-collocated\`: the answer uses an entry from the mis-collocation list, or another wrong collocate or calque of the English cue (a word-for-word rendering a native would not say). It IS an error — list it in \`errors\` and score it as one, with the target phrase (inflected to fit the sentence) as its correction.`,
     ``,
