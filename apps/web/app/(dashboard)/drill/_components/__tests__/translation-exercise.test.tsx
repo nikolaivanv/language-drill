@@ -445,3 +445,56 @@ describe('hear the corrected sentence', () => {
     expect(screen.queryByTestId('spoken-sentence')).not.toBeInTheDocument();
   });
 });
+
+describe('phrase feedback (phraseUse)', () => {
+  const phraseContent: TranslationContent = {
+    ...baseContent,
+    sourceText: 'Can we ask for the bill?',
+    referenceTranslation: '¿Podemos pedir la cuenta?',
+    targetPhrase: {
+      targetId: 't1',
+      phrase: 'pedir la cuenta',
+      variants: [],
+      avoid: ['preguntar por la cuenta'],
+      englishSpan: 'ask for the bill',
+    },
+  };
+  const withPhraseUse = (phraseUse?: 'used' | 'avoided' | 'mis-collocated'): SubmissionState => ({
+    kind: 'evaluated',
+    result: {
+      ...(evaluatedSubmission as Extract<SubmissionState, { kind: 'evaluated' }>).result,
+      ...(phraseUse ? { phraseUse } : {}),
+    },
+    meta: {},
+  });
+
+  it('avoided: names the phrase natives would also say', () => {
+    renderTranslation({ content: phraseContent, submission: withPhraseUse('avoided') });
+    expect(screen.getByTestId('phrase-use')).toHaveTextContent(
+      'Correct — natives would also say «pedir la cuenta»',
+    );
+  });
+
+  it('mis-collocated: shows the phrase as the correction', () => {
+    renderTranslation({ content: phraseContent, submission: withPhraseUse('mis-collocated') });
+    const note = screen.getByTestId('phrase-use');
+    expect(note).toHaveTextContent('pedir la cuenta');
+    expect(note).not.toHaveTextContent(/natives would also say/);
+    expect(screen.getByTestId('phrase-correction')).toHaveTextContent('pedir la cuenta');
+  });
+
+  it('used: shows nothing extra', () => {
+    renderTranslation({ content: phraseContent, submission: withPhraseUse('used') });
+    expect(screen.queryByTestId('phrase-use')).not.toBeInTheDocument();
+  });
+
+  it('absent phraseUse: shows nothing extra', () => {
+    renderTranslation({ content: phraseContent, submission: withPhraseUse() });
+    expect(screen.queryByTestId('phrase-use')).not.toBeInTheDocument();
+  });
+
+  it('phraseUse without a targetPhrase in the content: shows nothing', () => {
+    renderTranslation({ submission: withPhraseUse('avoided') });
+    expect(screen.queryByTestId('phrase-use')).not.toBeInTheDocument();
+  });
+});

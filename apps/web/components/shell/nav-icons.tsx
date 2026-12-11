@@ -87,3 +87,14 @@ export function TalkIcon() {
     </svg>
   );
 }
+
+export function PhrasesIcon() {
+  // Opening quotation marks — "phrases" as things people say, distinct from
+  // the talk speech bubble.
+  return (
+    <svg {...SHARED_PROPS} aria-hidden="true">
+      <path d="M3 11.5c1.6 0 2.5-1 2.5-2.5V8H3V4.5h3.5V9c0 2.6-1.5 4-3.5 4" />
+      <path d="M9.5 11.5c1.6 0 2.5-1 2.5-2.5V8H9.5V4.5H13V9c0 2.6-1.5 4-3.5 4" />
+    </svg>
+  );
+}

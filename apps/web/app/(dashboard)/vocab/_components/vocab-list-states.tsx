@@ -1,8 +1,8 @@
 import { Button } from '../../../../components/ui/button';
 
 // Shared frame for the non-list states so they sit consistently in the page
-// (mirrors theory-list-states.tsx's StateFrame).
-function StateFrame({ children }: { children: React.ReactNode }) {
+// (mirrors theory-list-states.tsx's StateFrame). Also used by the phrases pages.
+export function StateFrame({ children }: { children: React.ReactNode }) {
   return (
     <div
       className="vocab-list-state"

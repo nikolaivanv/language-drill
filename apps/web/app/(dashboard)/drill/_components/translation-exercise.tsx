@@ -4,6 +4,7 @@ import * as React from 'react';
 import type {
   EvaluationError,
   LearningLanguage,
+  PhraseUse,
   TranslationContent,
   WordHintUnit,
 } from '@language-drill/shared';
@@ -51,6 +52,43 @@ const SEVERITY_COLOR: Record<EvaluationError['severity'], string> = {
   minor: 'text-ok',
   major: 'text-accent-2',
 };
+
+/**
+ * Phrase translations only: the evaluator's verdict on the target phrase.
+ * `avoided` = a correct workaround, so name the phrase natives would also
+ * use; `mis-collocated` = a calque / wrong collocate, so show the phrase as
+ * the correction. `used` (or no verdict / no target phrase) adds nothing.
+ */
+function PhraseUseNote({
+  phraseUse,
+  phrase,
+}: {
+  phraseUse: PhraseUse | undefined;
+  phrase: string | undefined;
+}) {
+  if (!phrase) return null;
+  if (phraseUse === 'avoided') {
+    return (
+      <p data-testid="phrase-use" className="t-body text-ink-soft">
+        Correct — natives would also say «{phrase}»
+      </p>
+    );
+  }
+  if (phraseUse === 'mis-collocated') {
+    return (
+      <div data-testid="phrase-use" className="flex flex-wrap items-baseline gap-s-2">
+        <span className="t-micro text-ink-mute">natives say</span>
+        <span aria-hidden="true" className="text-ink-mute">
+          &rarr;
+        </span>
+        <span data-testid="phrase-correction" className="text-accent-2">
+          {phrase}
+        </span>
+      </div>
+    );
+  }
+  return null;
+}
 
 export function TranslationExercise({
   content,
@@ -304,6 +342,10 @@ export function TranslationExercise({
                 {submission.result.feedback && (
                   <p className="t-body">{submission.result.feedback}</p>
                 )}
+                <PhraseUseNote
+                  phraseUse={submission.result.phraseUse}
+                  phrase={content.targetPhrase?.phrase}
+                />
                 {errors.length > 0 && (
                   <ul className="flex flex-col gap-s-3">
                     {errors.map((err, idx) => {
