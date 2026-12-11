@@ -453,6 +453,10 @@ export {
   FlaggedExerciseSchema, FlaggedExercisesResponseSchema,
   FlaggedTheorySchema, FlaggedTheoryResponseSchema,
   ResolveOutcomeSchema, ResolveResponseSchema,
+  FlaggedVocabItemSchema, FlaggedVocabResponseSchema,
+  EditFlaggedVocabResponseSchema, ApproveAllFlaggedVocabResponseSchema,
+  type FlaggedVocabItem, type FlaggedVocabFilters, type FlaggedVocabEdit,
+  type EditFlaggedVocabResponse,
   type FlaggedReason,
   type FlaggedExercise, type FlaggedTheory,
   type FlaggedExerciseFilters, type FlaggedTheoryFilters,
@@ -461,6 +465,7 @@ export {
 export {
   useFlaggedExercises, useFlaggedTheory,
   useResolveFlaggedExercise, useResolveFlaggedTheory,
+  useFlaggedVocab, useResolveFlaggedVocab, useEditFlaggedVocab, useApproveAllFlaggedVocab,
 } from './hooks/useFlaggedQueue';
 export {
   ContentExerciseSchema, ContentExercisesResponseSchema,
