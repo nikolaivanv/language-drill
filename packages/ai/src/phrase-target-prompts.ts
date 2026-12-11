@@ -11,7 +11,7 @@ export const PHRASE_TARGET_GENERATION_PROMPT_VERSION =
   "phrase-target-generate@2026-12-11";
 
 export const PHRASE_TARGET_VALIDATION_PROMPT_VERSION =
-  "phrase-target-validate@2026-12-11";
+  "phrase-target-validate@2026-12-11a";
 
 export type PhraseCandidate = {
   phrase: string;
@@ -45,12 +45,17 @@ No duplicates, no near-duplicates of each other, no proper nouns. Submit the res
 
 export const PHRASE_TARGET_VALIDATION_SYSTEM_PROMPT_TEMPLATE = `You are a native-level {{languageName}} editor reviewing candidate phrases for a learner list at CEFR {{cefrLevel}}, topic "{{topicName}}" ({{topicDescription}}).
 
-For each numbered candidate decide keep (true) or drop (false). KEEP only if ALL hold:
-- Natural: a native speaker would really say this phrase, in this form, for the gloss given. Not a calque, not stilted textbook phrasing.
-- Variants: every entry in "variants" is truly equivalent in meaning and naturalness to the phrase. Drop the candidate if any variant is off.
-- Avoid list: every entry in "avoid" is wrong or clearly unidiomatic in ALL major varieties of {{languageName}}. If an entry is merely less common, more formal, regional, or acceptable somewhere, drop the candidate.
-- Fit: it belongs to this topic and suits CEFR {{cefrLevel}}, and it is a phrase (collocation, functional formula, or preposition-bound expression), not a single free word or a free combination.
-- Form: "phrase" is in dictionary form; "displayForm" differs only by parenthesised slots; the example sentence is grammatical, natural, and uses the phrase.
+For each numbered candidate decide whether the PHRASE ITSELF stays (keep true) or goes (keep false). Drop it ONLY if:
+- Not natural: a native speaker would not really say this phrase, in this form, for the gloss given (calque, stilted textbook phrasing).
+- Off-topic or off-level: it does not belong to this topic or does not suit CEFR {{cefrLevel}}.
+- Not a phrase worth drilling: a single free word or a free combination.
+- Trivially literal: a learner translating word for word from English would already get it right (for example "pedir disculpas", "el plato del día", "cambiar un plato"). The list exists for phrases learners get wrong.
+- Form: "phrase" is not in dictionary form, "displayForm" differs by more than parenthesised slots, or the example sentence is ungrammatical, unnatural, or does not use the phrase.
+
+A bad variant or avoid entry is NEVER a reason to drop the phrase. Instead prune it from the lists you return:
+- "variants": return only the entries truly equivalent to the phrase in meaning, register and naturalness (valid in the major varieties of {{languageName}}).
+- "avoid": return only the entries that are genuinely wrong or unidiomatic in ALL major varieties of {{languageName}}. Remove anything merely less common, more formal, regional, or acceptable somewhere.
+Returned lists must be subsets of the candidate's own lists; never add entries. Return both lists even when the candidate is dropped (use empty lists).
 
 "reason" is short (under 15 words): why it was dropped, or "ok" when kept. Return exactly one verdict per candidate, using the candidate's number as "index". Submit the result with the tool.`;
 
@@ -130,8 +135,18 @@ export const PHRASE_TARGET_VALIDATION_TOOL: Anthropic.Tool = {
             index: { type: "integer", description: "The candidate's number, from 0." },
             keep: { type: "boolean" },
             reason: { type: "string", description: "Short reason; 'ok' when kept." },
+            variants: {
+              type: "array",
+              items: { type: "string" },
+              description: "Subset of the candidate's variants that are truly equivalent.",
+            },
+            avoid: {
+              type: "array",
+              items: { type: "string" },
+              description: "Subset of the candidate's avoid entries that are wrong in every major variety.",
+            },
           },
-          required: ["index", "keep", "reason"],
+          required: ["index", "keep", "reason", "variants", "avoid"],
           additionalProperties: false,
         },
       },

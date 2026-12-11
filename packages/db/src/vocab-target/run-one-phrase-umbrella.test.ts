@@ -25,11 +25,13 @@ function toolUse(name: string, input: unknown) {
   return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't', name, input }] };
 }
 
-function mockClient(phrases: unknown[], verdicts: { index: number; keep: boolean; reason: string }[]) {
+function mockClient(phrases: unknown[], verdicts: { index: number; keep: boolean; reason: string; variants?: string[]; avoid?: string[] }[]) {
   const create = vi
     .fn()
     .mockResolvedValueOnce(toolUse('submit_phrases', { phrases }))
-    .mockResolvedValueOnce(toolUse('submit_phrase_verdicts', { verdicts }));
+    .mockResolvedValueOnce(toolUse('submit_phrase_verdicts', {
+      verdicts: verdicts.map((v) => ({ variants: ['v1'], avoid: ['a1'], ...v })),
+    }));
   return { messages: { create } };
 }
 
@@ -77,6 +79,38 @@ describe('runOnePhraseUmbrella', () => {
     expect(out.rawCount).toBe(3);
     const validateUser = client.messages.create.mock.calls[1][0].messages[0].content as string;
     expect(validateUser).not.toContain('pedir la cuenta');
+  });
+
+  it('applies pruned lists and ignores entries not in the original', async () => {
+    const client = mockClient(
+      [cand('uno', { variants: ['v1', 'v2'], avoid: ['a1', 'a2'] })],
+      [{ index: 0, keep: true, reason: 'ok', variants: ['v2', 'invented'], avoid: [] }],
+    );
+    const out = await run(client);
+    expect(out.rows[0].variants).toEqual(['v2']);
+    expect(out.rows[0].avoid).toEqual([]);
+  });
+
+  it('reports token usage per call', async () => {
+    const client = mockClient([cand('uno')], [{ index: 0, keep: true, reason: 'ok' }]);
+    client.messages.create.mock.results; // eslint-disable-line @typescript-eslint/no-unused-expressions
+    const seen: string[] = [];
+    await runOnePhraseUmbrella({
+      db: {} as never,
+      client: {
+        messages: {
+          create: vi.fn().mockImplementation(async (...a: unknown[]) => ({
+            ...(await client.messages.create(...(a as []))),
+            usage: { input_tokens: 5, output_tokens: 7 },
+          })),
+        },
+      } as never,
+      umbrella,
+      count: 1,
+      avoidPhrases: [],
+      onUsage: (u) => seen.push(`${u.label}:${u.inputTokens}/${u.outputTokens}`),
+    });
+    expect(seen).toEqual(['Phrase generator:5/7', 'Phrase validator:5/7']);
   });
 
   it('drops validator rejections and reports them', async () => {

@@ -36,12 +36,16 @@ const LANGUAGE_NAME: Record<LearningLanguage, string> = {
 const GENERATION_MAX_TOKENS = 8000;
 const VALIDATION_MAX_TOKENS = 4000;
 
+export type TokenUsage = { label: string; inputTokens: number; outputTokens: number };
+
 export type RunOnePhraseUmbrellaDeps = {
   db: Db;
   client: Pick<Anthropic, 'messages'>;
   umbrella: GrammarPoint;
   count: number;
   avoidPhrases: readonly string[];
+  /** Called once per Claude call with its token usage. */
+  onUsage?: (u: TokenUsage) => void;
 };
 
 export type RunOnePhraseUmbrellaResult = {
@@ -86,14 +90,16 @@ function parseCandidates(input: unknown): PhraseCandidate[] {
   });
 }
 
-function parseVerdicts(input: unknown): Map<number, { keep: boolean; reason: string }> {
+type Verdict = { keep: boolean; reason: string; variants: string[]; avoid: string[] };
+
+function parseVerdicts(input: unknown): Map<number, Verdict> {
   const verdicts = (input as { verdicts?: unknown } | null)?.verdicts;
   if (!Array.isArray(verdicts)) throw new Error('Phrase validation returned malformed tool input (no verdicts array)');
-  const out = new Map<number, { keep: boolean; reason: string }>();
+  const out = new Map<number, Verdict>();
   for (const v of verdicts) {
     const o = (v ?? {}) as Record<string, unknown>;
     if (typeof o.index === 'number' && typeof o.keep === 'boolean') {
-      out.set(o.index, { keep: o.keep, reason: str(o.reason) });
+      out.set(o.index, { keep: o.keep, reason: str(o.reason), variants: strList(o.variants), avoid: strList(o.avoid) });
     }
   }
   return out;
@@ -106,6 +112,7 @@ async function callTool(
   user: string,
   maxTokens: number,
   label: string,
+  onUsage?: (u: TokenUsage) => void,
 ): Promise<unknown> {
   const shaped = shapeToolRequest(GENERATION_MODEL, { tool, thinking: 'off' });
   const response = await client.messages.create(
@@ -119,6 +126,8 @@ async function callTool(
       shaped,
     ),
   );
+  const usage = (response as { usage?: { input_tokens?: number; output_tokens?: number } }).usage;
+  if (usage) onUsage?.({ label, inputTokens: usage.input_tokens ?? 0, outputTokens: usage.output_tokens ?? 0 });
   return extractToolUse(response, tool.name, { label });
 }
 
@@ -143,6 +152,7 @@ export async function runOnePhraseUmbrella(
       buildPhraseTargetUserPrompt({ avoidPhrases }),
       GENERATION_MAX_TOKENS,
       'Phrase generator',
+      deps.onUsage,
     ),
   );
 
@@ -168,11 +178,19 @@ export async function runOnePhraseUmbrella(
         buildPhraseValidationUserPrompt(candidates),
         VALIDATION_MAX_TOKENS,
         'Phrase validator',
+        deps.onUsage,
       ),
     );
     candidates.forEach((c, i) => {
       const v = verdicts.get(i);
-      if (v?.keep) kept.push(c);
+      if (v?.keep) {
+        // Pruned lists: only entries the candidate originally carried survive.
+        const inList = (orig: string[], ret: string[]): string[] => {
+          const allowed = new Set(orig);
+          return ret.filter((x) => allowed.has(x));
+        };
+        kept.push({ ...c, variants: inList(c.variants, v.variants), avoid: inList(c.avoid, v.avoid) });
+      }
       else droppedByValidator.push({ phrase: c.phrase, reason: v ? v.reason : 'no verdict returned' });
     });
   }

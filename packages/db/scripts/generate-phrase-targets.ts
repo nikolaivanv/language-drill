@@ -102,7 +102,15 @@ async function main(): Promise<void> {
     const avoidPhrases = await loadAvoidPhrases(db, language, ALL_CURRICULA);
     let result;
     try {
-      result = await runOnePhraseUmbrella({ db, client, umbrella, count, avoidPhrases });
+      result = await runOnePhraseUmbrella({
+        db,
+        client,
+        umbrella,
+        count,
+        avoidPhrases,
+        onUsage: (u) =>
+          process.stdout.write(`[${umbrella.key}] ${u.label}: ${u.inputTokens} in / ${u.outputTokens} out tokens\n`),
+      });
     } catch (err) {
       process.stderr.write(
         `[${umbrella.key}] ABORTED, nothing inserted: ${err instanceof Error ? err.message : String(err)}\n`,

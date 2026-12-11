@@ -33,7 +33,7 @@ function assertStrict(schema: any): void {
 describe('phrase-target prompts', () => {
   it('versions are dated surface tags', () => {
     expect(PHRASE_TARGET_GENERATION_PROMPT_VERSION).toBe('phrase-target-generate@2026-12-11');
-    expect(PHRASE_TARGET_VALIDATION_PROMPT_VERSION).toBe('phrase-target-validate@2026-12-11');
+    expect(PHRASE_TARGET_VALIDATION_PROMPT_VERSION).toBe('phrase-target-validate@2026-12-11a');
   });
 
   it('generation template exposes every substitution slot', () => {
@@ -76,6 +76,6 @@ describe('phrase-target prompts', () => {
       ['avoid', 'displayForm', 'exampleSentence', 'gloss', 'phrase', 'variants'],
     );
     const v = PHRASE_TARGET_VALIDATION_TOOL.input_schema.properties as any;
-    expect(Object.keys(v.verdicts.items.properties).sort()).toEqual(['index', 'keep', 'reason']);
+    expect(Object.keys(v.verdicts.items.properties).sort()).toEqual(['avoid', 'index', 'keep', 'reason', 'variants']);
   });
 });
