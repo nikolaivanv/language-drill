@@ -633,3 +633,15 @@ export {
   type DebriefAnalysis,
   type DebriefIssue,
 } from "./conversation-debrief.js";
+
+export {
+  PHRASE_TARGET_GENERATION_PROMPT_VERSION,
+  PHRASE_TARGET_GENERATION_SYSTEM_PROMPT_TEMPLATE,
+  PHRASE_TARGET_GENERATION_TOOL,
+  PHRASE_TARGET_VALIDATION_PROMPT_VERSION,
+  PHRASE_TARGET_VALIDATION_SYSTEM_PROMPT_TEMPLATE,
+  PHRASE_TARGET_VALIDATION_TOOL,
+  buildPhraseTargetUserPrompt,
+  buildPhraseValidationUserPrompt,
+} from "./phrase-target-prompts.js";
+export type { PhraseCandidate } from "./phrase-target-prompts.js";

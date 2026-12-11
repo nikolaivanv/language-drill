@@ -123,10 +123,10 @@ function baseOpts(
 // ---------------------------------------------------------------------------
 
 describe("PROMPTS manifest", () => {
-  it("contains exactly twenty-three entries — one per registered Langfuse prompt", () => {
+  it("contains exactly twenty-five entries — one per registered Langfuse prompt", () => {
     // Bumps here are intentional: adding/removing a prompt should be a
     // PR-level conversation, not silently slip past the test gate.
-    expect(PROMPTS).toHaveLength(23);
+    expect(PROMPTS).toHaveLength(25);
   });
 
   it("registers every surface listed in design Component 4", () => {
@@ -152,6 +152,8 @@ describe("PROMPTS manifest", () => {
         "dictation-generate",
         "dictation-validate",
         "vocab-target-generate",
+        "phrase-target-generate",
+        "phrase-target-validate",
         "word-hint",
         "conversation-interlocutor",
         "conversation-hints",
@@ -191,6 +193,12 @@ describe("PROMPTS manifest", () => {
     expect(PROMPTS.map((p) => p.name)).toContain(
       "vocab-target-generate-system-prompt",
     );
+  });
+
+  it("includes the phrase-target generate and validate prompts", () => {
+    const names = PROMPTS.map((p) => p.name);
+    expect(names).toContain("phrase-target-generate-system-prompt");
+    expect(names).toContain("phrase-target-validate-system-prompt");
   });
 
   it("uses unique Langfuse prompt names (manifest is a registry key set)", () => {
