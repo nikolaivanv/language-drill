@@ -27,6 +27,7 @@ import {
   Language,
   deterministicUuid,
   type GrammarPoint,
+  type PhraseTargetSeed,
   type SentenceConstructionContent,
   TOPIC_HINT_VALUES,
   type TranslationContent,
@@ -39,6 +40,7 @@ import {
   buildGenerationSystemPrompt,
   buildGenerationUserPrompt,
   canonicalSurface,
+  isPhraseTranslationCell,
   type GenerationPromptInputs,
 } from "./generation-prompts.js";
 import {
@@ -95,12 +97,19 @@ const FAST_GENERATION_TYPES: ReadonlySet<string> = new Set([
  * construction, and untested types such as dictation, conjugation and
  * contextual paraphrase). A partial switch, so each
  * night's per-model costs and approval can confirm it before it widens.
+ *
+ * A `kind: 'phrases'` cell always gets GENERATION_MODEL: phrase-mode
+ * translation (natural English around a curated collocation, plus a verbatim
+ * span) was never part of the Haiku A/B.
  */
 export function generationModelFor(cell: {
   language: string;
   cefrLevel: string;
   exerciseType: string;
+  /** The grammar point's curriculum kind; `'phrases'` pins GENERATION_MODEL. */
+  kind?: string;
 }): string {
+  if (cell.kind === "phrases") return GENERATION_MODEL;
   return FAST_GENERATION_LANGUAGES.has(cell.language) &&
     FAST_GENERATION_LEVELS.has(cell.cefrLevel) &&
     FAST_GENERATION_TYPES.has(cell.exerciseType)
@@ -328,6 +337,31 @@ export const TRANSLATION_GENERATION_TOOL: Anthropic.Tool = {
       "targetLanguage",
       "referenceTranslation",
     ],
+  },
+};
+
+/**
+ * The translation tool for a `kind: 'phrases'` cell: the grammar translation
+ * tool plus a required `targetPhraseSpan`. Same name, so `extractToolUse` and
+ * the translation parser serve both; selected by `generationToolFor`. The
+ * grammar tool above is left untouched so grammar cells send byte-identical
+ * requests.
+ */
+export const TRANSLATION_PHRASE_GENERATION_TOOL: Anthropic.Tool = {
+  name: TOOL_NAME_BY_TYPE.translation,
+  description:
+    "Submit a single translation exercise (English source → target language) that tests the curated phrase named in the user message.",
+  input_schema: {
+    ...TRANSLATION_GENERATION_TOOL.input_schema,
+    properties: {
+      ...(TRANSLATION_GENERATION_TOOL.input_schema.properties as Record<string, unknown>),
+      targetPhraseSpan: {
+        type: "string",
+        description:
+          "The exact substring of sourceText — copied character for character, same case — that the target phrase renders. Only the words the phrase covers, not the whole sentence.",
+      },
+    },
+    required: [...(TRANSLATION_GENERATION_TOOL.input_schema.required ?? []), "targetPhraseSpan"],
   },
 };
 
@@ -696,6 +730,15 @@ export const GENERATION_TOOL_BY_TYPE: Readonly<Record<ExerciseType, Anthropic.To
   contextual_paraphrase: CONTEXTUAL_PARAPHRASE_GENERATION_TOOL,
 });
 
+/** The tool a cell sends: the phrase translation tool for a phrases cell, else the type's tool. */
+export function generationToolFor(
+  spec: Pick<GenerationSpec, "exerciseType" | "grammarPoint">,
+): Anthropic.Tool {
+  return isPhraseTranslationCell(spec.grammarPoint, spec.exerciseType)
+    ? TRANSLATION_PHRASE_GENERATION_TOOL
+    : GENERATION_TOOL_BY_TYPE[spec.exerciseType];
+}
+
 // ---------------------------------------------------------------------------
 // Public types
 // ---------------------------------------------------------------------------
@@ -759,6 +802,13 @@ export type GenerationSpec = {
    * (task 15); `undefined` → every ordinal unseeded.
    */
   seedWords?: readonly (string | null)[];
+  /**
+   * Phrases cells only: the curated phrase each ordinal must test, aligned
+   * with `seedWords` (`seedWords[i] === phraseTargets[i].targetId`). Resolved
+   * by `runOneCell` from the umbrella's approved `vocab_target` rows (ai must
+   * not import db). `undefined` for every non-phrases cell.
+   */
+  phraseTargets?: readonly (PhraseTargetSeed | null)[];
   /**
    * Phase 2 coverage controller: explicit per-ordinal axis targets
    * (`coverageTargets[ordinal]`) from the scheduler. `undefined` → no coverage
@@ -1000,6 +1050,8 @@ export function parseGeneratedClozeDraft(
 export function parseGeneratedTranslationDraft(
   input: unknown,
   spec: GenerationSpec,
+  /** Required for a phrases cell: indexes `spec.phraseTargets`. */
+  ordinal?: number,
 ): TranslationContent {
   const ctx = "translation draft";
   if (!isObject(input)) {
@@ -1063,6 +1115,40 @@ export function parseGeneratedTranslationDraft(
       ? { acceptableAnswers }
       : {}),
     ...(topicHint !== undefined ? { topicHint } : {}),
+    ...(isPhraseTranslationCell(spec.grammarPoint, spec.exerciseType)
+      ? { targetPhrase: parseTargetPhrase(input, spec, ordinal, sourceText, ctx) }
+      : {}),
+  };
+}
+
+/**
+ * `targetPhrase` for a phrases-cell draft: every field from the ordinal's seed
+ * (never from model output) except `englishSpan`, which is the model's
+ * `targetPhraseSpan` and must occur verbatim (case-sensitive) in `sourceText`.
+ */
+function parseTargetPhrase(
+  input: Record<string, unknown>,
+  spec: GenerationSpec,
+  ordinal: number | undefined,
+  sourceText: string,
+  ctx: string,
+): NonNullable<TranslationContent["targetPhrase"]> {
+  const seed = ordinal === undefined ? undefined : spec.phraseTargets?.[ordinal];
+  if (!seed) {
+    throw new Error(`${ctx}: phrases cell has no phrase seed for ordinal ${String(ordinal)}`);
+  }
+  const englishSpan = requireString(input, "targetPhraseSpan", ctx);
+  if (englishSpan.trim().length === 0 || !sourceText.includes(englishSpan)) {
+    throw new Error(
+      `${ctx}: invalid targetPhraseSpan: must be a non-blank verbatim substring of sourceText, got ${JSON.stringify(englishSpan)}`,
+    );
+  }
+  return {
+    targetId: seed.targetId,
+    phrase: seed.phrase,
+    variants: [...seed.variants],
+    avoid: [...seed.avoid],
+    englishSpan,
   };
 }
 
@@ -1576,6 +1662,21 @@ export async function generateOneDraft(
   // path is byte-identical to before.
   const isDictation = spec.exerciseType === ExerciseType.DICTATION;
   const isFreeWriting = spec.exerciseType === ExerciseType.FREE_WRITING;
+  const phraseTarget = spec.phraseTargets?.[ordinal] ?? null;
+
+  // A phrases cell never emits a draft without its phrase: an ordinal with no
+  // seed is malformed before any tokens are spent.
+  if (isPhraseTranslationCell(spec.grammarPoint, spec.exerciseType) && !phraseTarget) {
+    return {
+      kind: "malformed",
+      malformed: {
+        ordinal,
+        errorMessage: `Draft ordinal=${ordinal} malformed: phrases cell has no phrase seed for this ordinal`,
+        errorKind: "other",
+      },
+      usage: ZERO_USAGE,
+    };
+  }
 
   const systemText =
     spec.systemPromptOverride ??
@@ -1599,9 +1700,10 @@ export async function generateOneDraft(
           resolveTopicDomain(spec, ordinal),
           spec.seedWords?.[ordinal] ?? null,
           spec.coverageTargets,
+          phraseTarget,
         );
 
-  const tool = GENERATION_TOOL_BY_TYPE[spec.exerciseType];
+  const tool = generationToolFor(spec);
 
   // Infrastructure-level failures (network, rate-limit, auth) propagate
   // — they're not per-ordinal data quality issues. Only the parse path
@@ -1641,7 +1743,7 @@ export async function generateOneDraft(
       ? parseGeneratedDictationDraft(input, spec, ordinal)
       : isFreeWriting
         ? parseGeneratedFreeWritingDraft(input, spec)
-        : parseToolInput(input, spec);
+        : parseToolInput(input, spec, ordinal);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return {
@@ -1748,12 +1850,13 @@ export async function generateBatch(
 function parseToolInput(
   input: unknown,
   spec: GenerationSpec,
+  ordinal: number,
 ): ExerciseContent {
   switch (spec.exerciseType) {
     case ExerciseType.CLOZE:
       return parseGeneratedClozeDraft(input, spec);
     case ExerciseType.TRANSLATION:
-      return parseGeneratedTranslationDraft(input, spec);
+      return parseGeneratedTranslationDraft(input, spec, ordinal);
     case ExerciseType.VOCAB_RECALL:
       return parseGeneratedVocabRecallDraft(input, spec);
     case ExerciseType.SENTENCE_CONSTRUCTION:

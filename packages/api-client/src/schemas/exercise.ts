@@ -78,6 +78,8 @@ export const EvaluationResultSchema = z.object({
   // responses from before the feature.
   correctedAnswer: z.string().optional(),
   spokenText: z.string().nullable().optional(),
+  // Phrases practice only: how the learner handled the target phrase.
+  phraseUse: z.enum(['used', 'avoided', 'mis-collocated']).optional(),
 });
 
 export type EvaluationResultResponse = z.infer<typeof EvaluationResultSchema>;

@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { deterministicFluencyResult, tagWrongArticle } from '../lib/deterministic-grade';
+import {
+  deterministicFluencyResult,
+  deterministicPhraseTranslationResult,
+  tagWrongArticle,
+} from '../lib/deterministic-grade';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { z } from 'zod';
@@ -56,7 +60,7 @@ import {
   inCurriculumFilter,
 } from '../lib/exercise-filters';
 import { resolveTargetedDifficulty } from '../lib/targeted-difficulty';
-import { resolveWordHints, evidenceWeightFromHints } from '../lib/word-hints';
+import { resolveWordHints, evidenceWeightFromHints, phraseEvidenceWeight } from '../lib/word-hints';
 import {
   conjugationSignature,
   dedupeBySignature,
@@ -139,6 +143,8 @@ async function applyGrammarMastery(opts: {
   evidenceWeight?: number;
 }): Promise<void> {
   if (!opts.grammarPointKey) return;
+  // Weight 0 (avoided / revealed phrase attempt) contributes no evidence at all.
+  if (opts.evidenceWeight === 0) return;
   try {
     const at = new Date();
     const existing = await db
@@ -525,24 +531,34 @@ exercises.post('/exercises/:id/submit', async (c) => {
   }
 
   // Deterministic, zero-Claude short-circuit for exact-match cloze/vocab
-  // answers, the vocab article rule, and vocab give-ups. The evaluation prompt
-  // already mandates score 1.0 with no errors for exact matches, so the LLM
-  // call is a latency+cost rubber stamp. Same policy as the conjugation branch
-  // above: no ai_evaluation spend, no capacity/daily-cap gate, no Claude call,
-  // no Langfuse trace. NON-matching answers fall through to the LLM path —
+  // answers, the vocab article rule, and vocab give-ups — and for PHRASE
+  // translations (`targetPhrase` set) whose answer exactly matches the
+  // referenceTranslation (not acceptableAnswers, which may avoid the phrase),
+  // graded `phraseUse: 'used'`. The evaluation prompt already
+  // mandates score 1.0 with no errors for exact matches, so the LLM call is a
+  // latency+cost rubber stamp. Same policy as the conjugation branch above: no
+  // ai_evaluation spend, no capacity/daily-cap gate, no Claude call, no
+  // Langfuse trace. NON-matching answers fall through to the LLM path —
   // acceptable-answers lists are non-exhaustive, so an unlisted answer may
-  // still be valid.
+  // still be valid. Translations without `targetPhrase` always take the LLM
+  // path (unchanged).
   if (
     exercise.type === ExerciseType.CLOZE ||
-    exercise.type === ExerciseType.VOCAB_RECALL
+    exercise.type === ExerciseType.VOCAB_RECALL ||
+    exercise.type === ExerciseType.TRANSLATION
   ) {
     const content = exercise.contentJson as ExerciseContent;
     const result =
       isClozeContent(content) || isVocabRecallContent(content)
         ? deterministicFluencyResult(content, userAnswer, gaveUp, exercise.difficulty ?? '')
-        : null;
+        : isTranslationContent(content)
+          ? deterministicPhraseTranslationResult(content, userAnswer, exercise.difficulty ?? '')
+          : null;
     if (result) {
       const submissionId = randomUUID();
+      const detWeight = isTranslationContent(content) && content.targetPhrase
+        ? phraseEvidenceWeight(result.phraseUse, hintUsage, evidenceWeight)
+        : evidenceWeight;
       await db.insert(userExerciseHistory).values({
         id: submissionId,
         userId,
@@ -554,7 +570,7 @@ exercises.post('/exercises/:id/submit', async (c) => {
         // view justifies (see the explain route below).
         responseJson: { userAnswer, evaluation: result, optionsRevealed },
         evaluatedAt: new Date(),
-        evidenceWeight,
+        evidenceWeight: detWeight,
       });
 
       await applyGrammarMastery({
@@ -563,7 +579,7 @@ exercises.post('/exercises/:id/submit', async (c) => {
         grammarPointKey: exercise.grammarPointKey,
         difficulty: exercise.difficulty as CefrLevel,
         score: result.score,
-        evidenceWeight,
+        evidenceWeight: detWeight,
       });
 
       const spoken = spokenTextFor({ exerciseLanguage: exercise.language ?? '', content, userAnswer, evaluation: result });
@@ -724,6 +740,12 @@ exercises.post('/exercises/:id/submit', async (c) => {
       evaluationSource: 'llm' as const,
     };
 
+    // Phrase translations: an `avoided` verdict or a revealed answer earns no
+    // evidence (weight 0). The learner still sees their normal score.
+    const llmWeight = isTranslationContent(content) && content.targetPhrase
+      ? phraseEvidenceWeight(result.phraseUse, hintUsage, evidenceWeight)
+      : evidenceWeight;
+
     // 6. Record history and usage on success — `id: submissionId` makes the
     // history row id equal to the Langfuse trace tag (see step 4 above).
     await db.insert(userExerciseHistory).values({
@@ -734,7 +756,7 @@ exercises.post('/exercises/:id/submit', async (c) => {
       score: result.score,
       responseJson: { userAnswer, evaluation: stamped },
       evaluatedAt: new Date(),
-      evidenceWeight,
+      evidenceWeight: llmWeight,
     });
 
     await recordErrorObservations(db, {
@@ -778,7 +800,7 @@ exercises.post('/exercises/:id/submit', async (c) => {
       grammarPointKey: exercise.grammarPointKey,
       difficulty: exercise.difficulty as CefrLevel,
       score: result.score,
-      evidenceWeight,
+      evidenceWeight: llmWeight,
     });
 
     if (isDictation) return c.json({ ...stamped, submissionId });
@@ -1212,6 +1234,9 @@ exercises.post('/exercises/:id/word-hints', async (c) => {
 
   try {
     const result = await resolveWordHints({
+      phraseMask: content.targetPhrase
+        ? { sourceText: content.sourceText, englishSpan: content.targetPhrase.englishSpan }
+        : undefined,
       readCache: async () => {
         const hit = await db
           .select({ units: exerciseWordHints.unitsJson })

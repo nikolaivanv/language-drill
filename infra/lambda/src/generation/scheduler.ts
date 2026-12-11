@@ -71,6 +71,7 @@ import {
   SUPPRESSION_LAPSE_DAYS,
 } from './scheduler-decision';
 import { decideTopicTargets } from './topic-decision';
+import { loadPhraseTargetCoveragePerUmbrella } from './phrase-target-coverage';
 import { loadVocabTargetCoveragePerUmbrella } from './vocab-target-coverage';
 
 // ---------------------------------------------------------------------------
@@ -417,6 +418,19 @@ export async function handler(): Promise<void> {
   //     converges to 100% then the cell stops.
   const vocabCoverageByUmbrella = await loadVocabTargetCoveragePerUmbrella(db);
 
+  // 4d. Phrases (R7): per-umbrella phrase-target coverage in exercise slots
+  //     (2 approved exercises per approved phrase). A phrases cell with no
+  //     approved targets is skipped below — it must never free-generate.
+  const phraseUmbrellaKeys = [
+    ...new Set(
+      allCells.filter((c) => c.grammarPoint.kind === 'phrases').map((c) => c.grammarPoint.key),
+    ),
+  ];
+  const phraseCoverageByUmbrella = await loadPhraseTargetCoveragePerUmbrella(
+    db,
+    phraseUmbrellaKeys,
+  );
+
   // 5. Decide per cell. `decideEnqueue` is pure — see scheduler-decision.ts
   //    for the precedence rules. Aggregate counters per skip reason so the
   //    final summary log surfaces the imbalance.
@@ -433,8 +447,19 @@ export async function handler(): Promise<void> {
     lowYield: 0,
     saturatedDedup: 0,
     c2: 0,
+    noPhraseTargets: 0,
   };
   for (const cell of allCells) {
+    const phraseCoverage =
+      cell.grammarPoint.kind === 'phrases'
+        ? phraseCoverageByUmbrella.get(`${cell.language}|${cell.grammarPoint.key}`)
+        : undefined;
+    if (cell.grammarPoint.kind === 'phrases' && !phraseCoverage?.approvedTargets) {
+      // Un-authored phrases umbrella: nothing to seed, so nothing to generate.
+      // Silent like skip-target-reached (one per un-authored umbrella).
+      suppressed.noPhraseTargets += 1;
+      continue;
+    }
     const vocabCoverage =
       cell.exerciseType === ExerciseType.VOCAB_RECALL
         ? vocabCoverageByUmbrella.get(`${cell.language}|${cell.grammarPoint.key}`)
@@ -448,7 +473,15 @@ export async function handler(): Promise<void> {
     let usingTargets: boolean;
     let approvedInPool: number;
     let target: number;
-    if (vocabCoverage !== undefined && vocabCoverage.approvedTargets > 0) {
+    if (phraseCoverage !== undefined) {
+      // Phrases (R7): exercise-slot units — target = 2 × approved targets,
+      // approvedInPool = Σ min(approved per target, 2) — so need is exactly
+      // the missing exercises. Target-seeded like vocab: the converging tail
+      // must not trip low-yield.
+      usingTargets = true;
+      approvedInPool = phraseCoverage.approvedInPool;
+      target = phraseCoverage.target;
+    } else if (vocabCoverage !== undefined && vocabCoverage.approvedTargets > 0) {
       usingTargets = true;
       approvedInPool = vocabCoverage.coveredTargets;
       // R3: per-cell target — for a target-seeded umbrella, the target IS

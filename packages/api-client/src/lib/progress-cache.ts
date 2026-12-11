@@ -24,6 +24,8 @@ export const PROGRESS_DERIVED_QUERY_KEY_PREFIXES: readonly (readonly string[])[]
   ['fluencyStats'], // GET /fluency/stats        — Fluency tab
   ['todayPlan'], // GET /sessions/today          — dashboard timeline
   ['vocab', 'topics'], // GET /vocab/topics      — Words tab
+  ['phrases', 'topics'], // GET /phrases/topics   — Phrases tab
+  ['phrases', 'topic'], // GET /phrases/topics/:key — phrase topic page
   ['progress', 'point'], // GET /progress/points/:key — theory "drill this point"
 ];
 

@@ -18,6 +18,7 @@
     "eval:fw-dedup-judge": "tsx scripts/fw-dedup-judge-eval.ts",
     "eval:fw-dedup": "tsx scripts/fw-dedup-eval.ts",
     "eval:conversation": "tsx scripts/eval-conversation.ts",
+    "eval:phrase-use": "tsx scripts/eval-phrase-use.ts",
     "propose:coverage-spec": "tsx scripts/propose-coverage-spec.ts",
     "propose:book-coverage": "tsx scripts/propose-book-coverage.ts",
     "qa:sample": "tsx scripts/qa-sample-run.ts",

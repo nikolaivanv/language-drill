@@ -78,6 +78,13 @@ export enum GenerationReasonCode {
    * invisible homoglyph. `detail` lists the offending words with their path.
    */
   MixedScript = "mixed-script",
+  /**
+   * Phrases practice: the validator found the target phrase is not what a
+   * native translator would naturally use for the English span (or the
+   * reference/acceptable answers contradict it). `detail` holds the validator's
+   * reason text.
+   */
+  TargetPhraseUnnatural = "target-phrase-unnatural",
 
   // -- Flag branch ----------------------------------------------------------
   /** 0.5 <= qualityScore < 0.7 → flagged. */
@@ -157,6 +164,8 @@ export const REASON_LABELS: Record<GenerationReasonCode, string> = {
   [GenerationReasonCode.AnswerStemOverlap]:
     "Answer restates a stem word beside the blank",
   [GenerationReasonCode.MixedScript]: "Non-Latin letter inside a word",
+  [GenerationReasonCode.TargetPhraseUnnatural]:
+    "Target phrase is not the natural rendering",
   [GenerationReasonCode.SuspectedAnswerStemOverlap]:
     "Suspected answer/stem overlap beside the blank",
   [GenerationReasonCode.LowQualityFlag]: "Low quality score (<0.7)",
@@ -186,6 +195,7 @@ export const REJECTED_BRANCH_CODES: readonly GenerationReasonCode[] = [
   GenerationReasonCode.SeedTargetMismatch,
   GenerationReasonCode.AnswerStemOverlap,
   GenerationReasonCode.MixedScript,
+  GenerationReasonCode.TargetPhraseUnnatural,
 ];
 
 /**

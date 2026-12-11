@@ -85,6 +85,23 @@ export type RoutingDecision = {
 export function routeValidationResult(
   result: ValidationResult,
 ): RoutingDecision {
+  // Phrases practice: the validator tags an unnatural target phrase in
+  // flaggedReasons (see buildValidationUserPrompt). Deterministic reject —
+  // never depends on the model also lowering qualityScore. Case-insensitive
+  // substring match so minor tag formatting drift still hits.
+  const unnatural = result.flaggedReasons.filter((r) =>
+    r.toLowerCase().includes('target-phrase-unnatural'),
+  );
+  if (unnatural.length > 0) {
+    return {
+      reviewStatus: 'rejected',
+      flaggedReasons: unnatural.map((detail) => ({
+        code: GenerationReasonCode.TargetPhraseUnnatural,
+        detail,
+      })),
+    };
+  }
+
   // -- Rejected branch: hard veto on low score OR cultural issues OR a context
   // that gives away the answer. `contextSpoilsAnswer` joins `culturalIssues`
   // as a content-level veto: the draft can never become useful (the spoiler

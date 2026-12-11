@@ -35,6 +35,11 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ sessionId: 's1' }),
 }));
 vi.mock('@clerk/nextjs', () => ({ useAuth: () => ({ getToken: vi.fn() }) }));
+// The brief links phrase topics for the active language (dashboard pages sit
+// inside ActiveLanguageProvider in the app).
+vi.mock('../../../../../components/shell/active-language-provider', () => ({
+  useActiveLanguage: () => ({ activeLanguage: 'ES' }),
+}));
 vi.mock('@language-drill/api-client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@language-drill/api-client')>();
   return { ...actual, createAuthenticatedFetch: () => fakeFetch };
@@ -159,6 +164,7 @@ beforeEach(() => {
   session = baseSession();
   routes = {
     'GET /conversations/s1': () => ({ status: 200, body: session }),
+    'GET /phrases/topics?language=ES': () => ({ status: 200, body: { topics: [] } }),
     'POST /conversations/s1/audio': (b) => ({
       status: 200,
       body: { audioUrl: `https://cdn.test/${String(b?.ref)}.mp3`, durationSec: 2 },

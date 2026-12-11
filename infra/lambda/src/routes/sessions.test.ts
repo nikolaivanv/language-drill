@@ -173,16 +173,24 @@ const mockAudioReadyFilter = vi.fn((table: unknown) => ({
 }));
 const mockFreshFirstOrderBy = vi.fn((userId: string) => ({ __mockToken: 'fresh-first-order-by', userId }));
 const mockScoringEvidenceFilter = vi.fn((table: unknown) => ({ __mockToken: 'scoring-evidence-filter', table }));
-const mockInCurriculumFilter = vi.fn((table: unknown) => ({ __mockToken: 'in-curriculum-filter', table }));
+const mockInCurriculumFilter = vi.fn((table: unknown, _opts?: unknown) => ({ __mockToken: 'in-curriculum-filter', table }));
 const mockInCurriculumSql = vi.fn((column: string) => ({ __mockToken: 'in-curriculum-sql', column }));
+const mockListedPhraseExerciseFilter = vi.fn(() => ({ __mockToken: 'listed-phrase-exercise-filter' }));
+const mockLoadPhraseStats = vi.fn(async () => new Map());
+vi.mock('../lib/phrase-coverage', async (orig) => ({
+  ...(await orig<typeof import('../lib/phrase-coverage')>()),
+  loadPhraseStats: (...a: unknown[]) => mockLoadPhraseStats(...(a as [])),
+}));
+
 vi.mock('../lib/exercise-filters', () => ({
-  inCurriculumFilter: (table: unknown) => mockInCurriculumFilter(table),
+  inCurriculumFilter: (table: unknown, opts?: unknown) => mockInCurriculumFilter(table, opts),
   inCurriculumSql: (column: string) => mockInCurriculumSql(column),
   APPROVED_STATUSES: ['auto-approved', 'manual-approved'] as const,
   approvedStatusFilter: (table: unknown) => mockApprovedStatusFilter(table),
   audioReadyFilter: (table: unknown) => mockAudioReadyFilter(table),
   freshFirstOrderBy: (userId: string) => mockFreshFirstOrderBy(userId),
   scoringEvidenceFilter: (table: unknown) => mockScoringEvidenceFilter(table),
+  listedPhraseExerciseFilter: () => mockListedPhraseExerciseFilter(),
 }));
 
 // presignAudioUrl hits the AWS SDK and is env-gated (returns null when
@@ -802,7 +810,111 @@ describe('POST /sessions', () => {
     // pull (nor its top-up, which shares the same base predicates).
     expect(mockInCurriculumFilter).toHaveBeenCalledWith(
       expect.objectContaining({ grammarPointKey: 'grammar_point_key' }),
+      undefined,
     );
+  });
+
+  describe('phrases topics (served only by their own targeted pull)', () => {
+    const PHRASES_KEY = 'es-b1-phrases-restaurant-cafe';
+    const phrasesBody = JSON.stringify({
+      language: 'ES',
+      difficulty: 'B1',
+      exerciseCount: 5,
+      grammarPointKey: PHRASES_KEY,
+    });
+    const post = () =>
+      app.request(
+        '/sessions',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: phrasesBody },
+        authEnv,
+      );
+
+    beforeEach(() => {
+      mockGetGrammarPoint.mockImplementation((key: string) =>
+        key === PHRASES_KEY ? { key, cefrLevel: 'B1', kind: 'phrases', prerequisiteKeys: [] } : undefined,
+      );
+      mockSelectAwait.mockResolvedValueOnce([]);
+      mockSelectAwait.mockResolvedValueOnce([]);
+    });
+    afterEach(() => {
+      mockGetGrammarPoint.mockReset();
+      mockGetGrammarPoint.mockImplementation(() => undefined);
+    });
+
+    it('admits its own key past the curriculum filter, returns only that topic rows even when short, and runs no top-up', async () => {
+      mockLimit.mockResolvedValueOnce(['p1', 'p2'].map((id) => targetedRow(id, 'B1')));
+      mockReturning.mockResolvedValueOnce([{ id: 'session-phrases' }]);
+
+      const res = await post();
+
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as AnyJson;
+      expect(body.exercises).toHaveLength(2);
+      expect(mockInCurriculumFilter).toHaveBeenCalledWith(
+        expect.anything(),
+        { allowPhrasesKey: PHRASES_KEY },
+      );
+      // Exactly one pool pull (the targeted one): no top-up from the broader pool.
+      expect(mockLimit).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps only rows whose targetPhrase.targetId is still a listed phrase (approved, pos=phrase)', async () => {
+      mockListedPhraseExerciseFilter.mockClear();
+      mockLimit.mockResolvedValueOnce(['p1'].map((id) => targetedRow(id, 'B1')));
+      mockReturning.mockResolvedValueOnce([{ id: 'session-phrases' }]);
+      const res = await post();
+      expect(res.status).toBe(200);
+      expect(mockListedPhraseExerciseFilter).toHaveBeenCalledTimes(1);
+    });
+
+    it('orders exercises of not-yet-strong phrases first: untested, weak, strong', async () => {
+      const phraseRow = (id: string, targetId: string) => ({
+        ...targetedRow(id, 'B1'),
+        type: 'translation',
+        grammarPointKey: PHRASES_KEY,
+        contentJson: { targetPhrase: { targetId } },
+      });
+      mockLoadPhraseStats.mockResolvedValueOnce(
+        new Map([
+          ['strong', { exercises: 1, attempts: 2, bestUsedScore: 0.9 }],
+          ['weak', { exercises: 1, attempts: 1, bestUsedScore: 0.5 }],
+          ['fresh', { exercises: 1, attempts: 0, bestUsedScore: null }],
+        ]),
+      );
+      mockLimit.mockResolvedValueOnce([
+        phraseRow('s', 'strong'),
+        phraseRow('w', 'weak'),
+        phraseRow('f', 'fresh'),
+      ]);
+      mockReturning.mockResolvedValueOnce([{ id: 'session-phrases' }]);
+      const res = await post();
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as AnyJson;
+      expect(body.exercises.map((e: AnyJson) => e.id)).toEqual(['f', 'w', 's']);
+      expect(mockLoadPhraseStats).toHaveBeenCalledWith(expect.any(String), 'ES', PHRASES_KEY);
+    });
+
+    it('still 422s when the topic has no rows at all', async () => {
+      mockLimit.mockResolvedValueOnce([]);
+      const res = await post();
+      expect(res.status).toBe(422);
+    });
+
+    it('non-phrases targeted pulls never pass allowPhrasesKey', async () => {
+      mockLimit.mockResolvedValueOnce(['t1', 't2', 't3', 't4', 't5'].map((id) => targetedRow(id, 'B1')));
+      mockReturning.mockResolvedValueOnce([{ id: 'session-x' }]);
+      await app.request(
+        '/sessions',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ language: 'ES', difficulty: 'B1', exerciseCount: 5, grammarPointKey: 'es-a2-ser-vs-estar' }),
+        },
+        authEnv,
+      );
+      for (const call of mockInCurriculumFilter.mock.calls) expect(call[1]).toBeUndefined();
+      expect(mockListedPhraseExerciseFilter).not.toHaveBeenCalled();
+    });
   });
 
   it('targeted: keeps the requested difficulty when the key is not in the curriculum', async () => {

@@ -241,7 +241,16 @@ function renderBulletList(items: readonly string[]): string {
 // the Spanish clitic-doubling bullet above: a CLOSED two-member rival set, so
 // enumeration is the cure rather than a teaching error. Template edit ->
 // Langfuse push per env.
-export const VALIDATION_PROMPT_VERSION = "validate@2026-11-21";
+// 2026-12-11 (validate@2026-12-11): phrases practice. A translation drafted for
+// a `kind: 'phrases'` cell carries `targetPhrase`, and its USER prompt gains a
+// "Target phrase check" (renderTargetPhraseCheck): the validator tags
+// `target-phrase-unnatural` when a native translator would not naturally render
+// the English span with the phrase or a variant, when the reference uses
+// neither, or when acceptableAnswers contains an avoid entry. Routing turns
+// that tag into a deterministic rejection (routing.ts), whatever the scores.
+// Drafts without `targetPhrase` render byte-identically; the system template
+// is unchanged, so no Langfuse push is needed for validation.
+export const VALIDATION_PROMPT_VERSION = "validate@2026-12-11";
 
 export const VALIDATION_SYSTEM_PROMPT_TEMPLATE = `You are a strict reviewer of language exercises for {{language}} learners at CEFR {{cefrLevel}}. Your job is to validate one already-generated exercise that targets the grammar point: {{grammarPointName}}.
 
@@ -529,6 +538,26 @@ ${content.context ? `**Context (shown to the learner):** ${content.context}` : "
 Score the dimensions in the system prompt and submit via the tool.`;
 }
 
+/**
+ * Phrases practice only: the per-draft check that the curated target phrase is
+ * what a native translator would naturally use for the English span. Empty for
+ * drafts without a `targetPhrase`, so their prompt is byte-identical to before.
+ */
+function renderTargetPhraseCheck(content: TranslationContent): string {
+  const tp = content.targetPhrase;
+  if (!tp) return "";
+  const variants = tp.variants.length > 0 ? tp.variants.join("; ") : "(none)";
+  const avoid = tp.avoid.length > 0 ? tp.avoid.join("; ") : "(none)";
+  return `
+
+**Target phrase check (phrases practice):** this exercise is seeded to elicit a curated phrase.
+**Target Phrase:** ${tp.phrase}
+**Accepted Variants:** ${variants}
+**Avoid (literal / mis-collocated renderings):** ${avoid}
+**English Span:** ${tp.englishSpan}
+Check that a reasonable native translator would naturally render the English span with the target phrase or one of its variants. If not, add the tag \`target-phrase-unnatural\` to \`flaggedReasons\` (the draft is then rejected automatically; no score adjustment is needed). The same flag applies when the Reference Translation uses neither the target phrase nor a variant, or when Acceptable Answers contains an Avoid entry.`;
+}
+
 function buildTranslationValidationUserPrompt(
   content: TranslationContent,
   spec: GenerationSpec,
@@ -540,7 +569,7 @@ function buildTranslationValidationUserPrompt(
 **Source Text (${content.sourceLanguage}):** ${content.sourceText}
 **Target Language:** ${content.targetLanguage}
 **Reference Translation:** ${content.referenceTranslation}
-${content.acceptableAnswers && content.acceptableAnswers.length > 0 ? `**Acceptable Answers (structurally-different renderings, also accepted):** ${content.acceptableAnswers.join(", ")}` : "**Acceptable Answers (structurally-different renderings, also accepted):** (none declared — the source must admit only one natural structure)"}${selfRevealingScoringNote(spec)}
+${content.acceptableAnswers && content.acceptableAnswers.length > 0 ? `**Acceptable Answers (structurally-different renderings, also accepted):** ${content.acceptableAnswers.join(", ")}` : "**Acceptable Answers (structurally-different renderings, also accepted):** (none declared — the source must admit only one natural structure)"}${selfRevealingScoringNote(spec)}${renderTargetPhraseCheck(content)}
 
 Score the dimensions in the system prompt and submit via the tool.`;
 }

@@ -20,7 +20,16 @@ import type { Cell } from './cells';
 export function seedKindFor(
   cell: Cell,
 ): | 'frequency' | 'verb' | 'noun' | 'predicate-nominal' | 'elicitation-values'
-  | 'vocab-target' | 'construction-variants' | null {
+  | 'vocab-target' | 'construction-variants' | 'phrase-target' | null {
+  if (cell.grammarPoint.kind === 'phrases') {
+    // Phrases umbrella (translation only): every draft is seeded with ONE
+    // curated phrase from the umbrella's approved `vocab_target` rows. Checked
+    // before every other branch — a phrases cell must never fall through to
+    // frequency/variant seeding, which would free-generate sentences testing
+    // phrases the topic page does not list. Zero approved targets → zero
+    // drafts (runOneCell), never free generation.
+    return 'phrase-target';
+  }
   if (
     (cell.exerciseType === ExerciseType.CLOZE ||
       cell.exerciseType === ExerciseType.TRANSLATION) &&

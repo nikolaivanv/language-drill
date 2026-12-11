@@ -34,6 +34,16 @@ describe("verify-model-requests", () => {
     }
   });
 
+  it("--surfaces covers the phrase-translation evaluation tool", () => {
+    const surface = VERIFY_SURFACES.find((s) => s.surface === "evaluation-phrase");
+    expect(surface).toBeDefined();
+    expect((surface!.tool.input_schema as { required: string[] }).required).toContain("phraseUse");
+  });
+
+  it("--surfaces covers the phrase-mode translation tool", () => {
+    expect(VERIFY_SURFACES.map((s) => s.surface)).toContain("generation-translation-phrase");
+  });
+
   it("every surface tool shapes without throwing for both auto-mode families", () => {
     for (const m of SURFACE_MODELS) {
       for (const { tool } of VERIFY_SURFACES) {

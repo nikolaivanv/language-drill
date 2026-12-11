@@ -2,11 +2,13 @@ import {
   gradeFluencyAnswer,
   gradeVocabArticle,
   isVocabRecallContent,
+  normalizeFluencyAnswer,
   VOCAB_MISSING_ARTICLE_SCORE,
 } from '@language-drill/shared';
 import type {
   ClozeContent,
   EvaluationResult,
+  TranslationContent,
   VocabRecallContent,
 } from '@language-drill/shared';
 
@@ -108,6 +110,44 @@ export function deterministicFluencyResult(
     };
   }
   return null;
+}
+
+/**
+ * Zero-Claude grading for a PHRASE translation (one carrying `targetPhrase`)
+ * whose answer exactly matches `referenceTranslation` — the one rendering the
+ * validator guarantees uses the target phrase or a variant, so the verdict is
+ * `used`. `acceptableAnswers` is deliberately NOT matched: the phrase-mode
+ * generation contract lets it hold other correct renderings, including
+ * phrase-free paraphrases (the validator only flags one containing an avoid
+ * entry), and a verbatim match on one of those would award phrase credit to
+ * an avoided answer. Those answers go to the LLM, which judges `phraseUse`.
+ * Matching uses the fluency grader's folds (case under the root AND Turkish
+ * locale, whitespace, trailing punctuation; diacritics kept). Returns null for
+ * any other answer and for every translation without `targetPhrase`, which
+ * stay on the LLM path exactly as before.
+ */
+export function deterministicPhraseTranslationResult(
+  content: TranslationContent,
+  userAnswer: string,
+  difficulty: string,
+): EvaluationResult | null {
+  if (!content.targetPhrase) return null;
+  const reference = content.referenceTranslation;
+  const matches = (['en', 'tr'] as const).some(
+    (locale) => normalizeFluencyAnswer(reference, locale) === normalizeFluencyAnswer(userAnswer, locale),
+  );
+  if (!matches) return null;
+  return {
+    score: 1,
+    grammarAccuracy: 1,
+    vocabularyRange: difficulty,
+    taskAchievement: 1,
+    feedback: `Correct — ${userAnswer.trim()}`,
+    errors: [],
+    estimatedCefrEvidence: difficulty,
+    evaluationSource: 'deterministic',
+    phraseUse: 'used',
+  };
 }
 
 /**

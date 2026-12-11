@@ -18,10 +18,10 @@ type WordsTabProps = {
 const LEVEL_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 /** Topics sectioned by CEFR level, A1 first; unknown levels after, in first-seen order. */
-export function groupTopicsByLevel(
-  topics: readonly VocabTopicSummary[],
-): { level: string; topics: VocabTopicSummary[] }[] {
-  const byLevel = new Map<string, VocabTopicSummary[]>();
+export function groupTopicsByLevel<T extends Pick<VocabTopicSummary, 'cefrLevel'>>(
+  topics: readonly T[],
+): { level: string; topics: T[] }[] {
+  const byLevel = new Map<string, T[]>();
   for (const t of topics) {
     const list = byLevel.get(t.cefrLevel);
     if (list) list.push(t);

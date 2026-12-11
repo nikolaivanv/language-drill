@@ -62,11 +62,14 @@ const PARAPHRASE_KIND_TYPES: ReadonlyArray<ExerciseType> = [
   ExerciseType.CONTEXTUAL_PARAPHRASE,
 ];
 
+const PHRASES_KIND_TYPES: ReadonlyArray<ExerciseType> = [ExerciseType.TRANSLATION];
+
 export function compatibleTypes(entry: GrammarPoint): ReadonlyArray<ExerciseType> {
   if (entry.kind === 'dictation') return DICTATION_KIND_TYPES;
   if (entry.kind === 'free-writing') return FREE_WRITING_KIND_TYPES;
   if (entry.kind === 'vocab') return VOCAB_KIND_TYPES;
   if (entry.kind === 'paraphrase') return PARAPHRASE_KIND_TYPES;
+  if (entry.kind === 'phrases') return PHRASES_KIND_TYPES;
   // `clozeUnsuitable` grammar points drop the cloze cell (the blank's answer is
   // leaked by the other half of the construction, or near-synonym alternants
   // both fit) and keep only `translation`.

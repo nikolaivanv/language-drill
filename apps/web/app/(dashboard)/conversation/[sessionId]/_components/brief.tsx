@@ -1,6 +1,12 @@
 'use client';
 
-import type { AuthenticatedFetch, SessionView } from '@language-drill/api-client';
+import Link from 'next/link';
+import {
+  usePhraseTopics,
+  type AuthenticatedFetch,
+  type SessionView,
+} from '@language-drill/api-client';
+import { useActiveLanguage } from '../../../../../components/shell/active-language-provider';
 import { Button, Card, Chip } from '../../../../../components/ui';
 import { ConversationAudio } from './conversation-audio';
 
@@ -17,6 +23,14 @@ export interface BriefProps {
  */
 export function Brief({ session, fetchFn, onBegin }: BriefProps) {
   const { scenario } = session;
+  // Phrase topics linked to this scenario. The scenario list is driven by the
+  // active language, and the API omits topics with no approved phrase, so a
+  // link only appears when there is something to study.
+  const { activeLanguage } = useActiveLanguage();
+  const phraseTopics = usePhraseTopics({ language: activeLanguage, fetchFn });
+  const prepTopics = (phraseTopics.data?.topics ?? []).filter((t) =>
+    t.scenarioKeys.includes(scenario.key),
+  );
   return (
     <div className="max-w-[800px] mobile:max-w-none">
       <div className="t-micro mb-[6px]">CONVERSATION PRACTICE</div>
@@ -60,6 +74,24 @@ export function Brief({ session, fetchFn, onBegin }: BriefProps) {
           </div>
         )}
       </Card>
+
+      {prepTopics.length > 0 && (
+        <section className="mb-[24px]">
+          <div className="t-micro mb-[6px] text-ink-mute">Prepare: phrases for this situation</div>
+          <ul className="flex flex-col gap-[6px]">
+            {prepTopics.map((t) => (
+              <li key={t.key}>
+                <Link
+                  href={`/phrases/${t.key}`}
+                  className="t-small inline-flex items-center gap-1 text-ink-soft underline underline-offset-2 hover:text-ink"
+                >
+                  {t.name} <span aria-hidden="true">→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {scenario.warmupVocab.length > 0 && (
         <section className="mb-[24px]">

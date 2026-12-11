@@ -46,6 +46,7 @@ const SEED_LABELS: Record<DiversitySeed['kind'], string> = {
   curated: 'curated',
   'frequency-band': 'freq band',
   'vocab-target': 'vocab list',
+  'phrase-target': 'phrase list',
   none: 'none',
 };
 

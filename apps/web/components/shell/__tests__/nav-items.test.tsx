@@ -27,11 +27,12 @@ vi.mock('next/link', () => ({
 }));
 
 describe('NavItems', () => {
-  it('exposes the primary destinations in order (review + theory between read and progress)', () => {
+  it('exposes the primary destinations in order (phrases before talk; review + theory between talk and progress)', () => {
     expect(NAV_DESTINATIONS.map((d) => d.href)).toEqual([
       '/home',
       '/drill',
       '/read',
+      '/phrases',
       '/conversation',
       '/review',
       '/theory',
@@ -41,6 +42,7 @@ describe('NavItems', () => {
       'today',
       'drill',
       'read',
+      'phrases',
       'talk',
       'review',
       'theory',

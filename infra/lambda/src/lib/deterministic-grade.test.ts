@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ExerciseType, type VocabRecallContent } from '@language-drill/shared';
-import { deterministicFluencyResult, tagWrongArticle } from './deterministic-grade';
+import { ExerciseType, Language, type TranslationContent, type VocabRecallContent } from '@language-drill/shared';
+import {
+  deterministicFluencyResult,
+  deterministicPhraseTranslationResult,
+  tagWrongArticle,
+} from './deterministic-grade';
 
 const vocab: VocabRecallContent = {
   type: ExerciseType.VOCAB_RECALL,
@@ -68,5 +72,57 @@ describe('tagWrongArticle', () => {
     const periodista = { ...vocab, expectedWord: 'periodista', articleForm: 'el periodista' };
     expect(tagWrongArticle(periodista, 'la periodista', graded(1)).errors).toEqual([]);
     expect(tagWrongArticle(vocab, 'el cuello', graded(0)).errors[0]?.code).toBeUndefined();
+  });
+});
+
+describe('deterministicPhraseTranslationResult', () => {
+  const phrase: TranslationContent = {
+    type: ExerciseType.TRANSLATION,
+    instructions: 'Translate the sentence into Spanish.',
+    sourceText: 'She played the lead role in the film.',
+    sourceLanguage: Language.EN,
+    targetLanguage: Language.ES,
+    referenceTranslation: 'Interpretó el papel principal en la película.',
+    acceptableAnswers: ['Ella interpretó el papel principal en la película.'],
+    targetPhrase: {
+      targetId: '11111111-1111-4111-8111-111111111111',
+      phrase: 'interpretar el papel principal',
+      variants: [],
+      avoid: ['jugar un papel principal'],
+      englishSpan: 'played the lead role',
+    },
+  };
+
+  it('scores an exact reference match 1.0 with phraseUse used', () => {
+    const r = deterministicPhraseTranslationResult(phrase, 'Interpretó el papel principal en la película.', 'B1');
+    expect(r).toMatchObject({ score: 1, errors: [], phraseUse: 'used', evaluationSource: 'deterministic' });
+  });
+
+  it('matches the reference under the fluency folds (case, whitespace, trailing punctuation)', () => {
+    const r = deterministicPhraseTranslationResult(phrase, '  interpretó  el papel principal en la película', 'B1');
+    expect(r?.phraseUse).toBe('used');
+    expect(r?.score).toBe(1);
+  });
+
+  it('never grades an acceptableAnswers match here (it may avoid the phrase) — the LLM decides', () => {
+    const withParaphrase: TranslationContent = {
+      ...phrase,
+      acceptableAnswers: ['Actuó como protagonista en la película.'],
+    };
+    // A stored phrase-free rendering typed verbatim must not come back `used`.
+    expect(deterministicPhraseTranslationResult(withParaphrase, 'Actuó como protagonista en la película.', 'B1')).toBeNull();
+    // Nor an acceptable answer that does contain the phrase: only the reference is guaranteed to.
+    expect(
+      deterministicPhraseTranslationResult(phrase, 'Ella interpretó el papel principal en la película.', 'B1'),
+    ).toBeNull();
+  });
+
+  it('falls through (null) on any other answer', () => {
+    expect(deterministicPhraseTranslationResult(phrase, 'Actuó como protagonista en la película.', 'B1')).toBeNull();
+  });
+
+  it('never short-circuits a translation without targetPhrase', () => {
+    const { targetPhrase: _omit, ...plain } = phrase;
+    expect(deterministicPhraseTranslationResult(plain, plain.referenceTranslation, 'B1')).toBeNull();
   });
 });

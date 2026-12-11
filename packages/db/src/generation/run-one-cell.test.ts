@@ -14,7 +14,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { generationModelFor } from '@language-drill/ai';
+import { GENERATION_MODEL, generationModelFor } from '@language-drill/ai';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -36,7 +36,8 @@ import {
   REJECTED_BRANCH_CODES,
   type LearningLanguage,
 } from '@language-drill/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, type SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import {
   afterAll,
   afterEach,
@@ -59,6 +60,7 @@ import { createMockAnthropicClient } from '../../scripts/generate-exercises-mock
 import type { Cell } from './cells';
 import {
   buildCellSeedWords,
+  buildPhraseTargetSeeds,
   buildSeedWords,
   fetchPriorStems,
   fetchPriorVocabRecallSurfaces,
@@ -390,6 +392,21 @@ describe('seedKindFor', () => {
 
   it('returns vocab-target for vocab_recall', () => {
     expect(seedKindFor(cellOf(ExerciseType.VOCAB_RECALL))).toBe('vocab-target');
+  });
+
+  it('returns phrase-target for a phrases translation cell, before every other branch', () => {
+    const cell = cellOf(ExerciseType.TRANSLATION);
+    const phrasesCell: Cell = {
+      ...cell,
+      grammarPoint: {
+        ...cell.grammarPoint,
+        kind: 'phrases',
+        // Flags that would otherwise win must not: kind is checked first.
+        selfRevealingElicitation: true,
+        elicitationSeedValues: ['uno'],
+      },
+    };
+    expect(seedKindFor(phrasesCell)).toBe('phrase-target');
   });
 
   it('returns elicitation-values for a flagged cloze cell', () => {
@@ -1920,6 +1937,175 @@ describe('buildSeedWords — contextual_paraphrase (curated pool, no DB)', () =>
     // would go dark).
     expect(nonNull.length).toBeGreaterThan(0);
     expect(nonNull.every((s) => pool.includes(s as string))).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phrase-target seeding (no DB): a queued stub Db answers each `select` chain
+// in call order, so the target load and the per-target coverage load are
+// driven without a live database.
+// ---------------------------------------------------------------------------
+
+function queuedSelectDb(queue: ReadonlyArray<ReadonlyArray<Record<string, unknown>>>): {
+  db: Db;
+  updates: Array<Record<string, unknown>>;
+  /** The `where` argument of each select, in call order. */
+  wheres: unknown[];
+} {
+  let i = 0;
+  const updates: Array<Record<string, unknown>> = [];
+  const wheres: unknown[] = [];
+  const db = {
+    select: () => {
+      const result = Promise.resolve(queue[i++] ?? []);
+      const chain = {
+        from: () => chain,
+        where: (w: unknown) => {
+          wheres.push(w);
+          return chain;
+        },
+        groupBy: () => chain,
+        having: () => chain,
+        orderBy: () => chain,
+        limit: () => result,
+        then: (...a: Parameters<Promise<unknown[]>['then']>) => result.then(...a),
+      };
+      return chain;
+    },
+    insert: () => ({ values: () => Promise.resolve() }),
+    update: () => ({
+      set: (values: Record<string, unknown>) => {
+        updates.push(values);
+        return { where: () => Promise.resolve() };
+      },
+    }),
+  } as unknown as Db;
+  return { db, updates, wheres };
+}
+
+function phrasesTranslationCell(): Cell {
+  const base = buildTestCell();
+  return {
+    ...base,
+    exerciseType: ExerciseType.TRANSLATION,
+    grammarPoint: {
+      ...base.grammarPoint,
+      key: 'es-b1-phrases-restaurant-cafe',
+      kind: 'phrases',
+      constructionVariants: undefined,
+      selfRevealingElicitation: undefined,
+    },
+    cellKey: 'es:b1:translation:es-b1-phrases-restaurant-cafe',
+  };
+}
+
+const phraseRow = (id: string, lemma: string) => ({
+  id,
+  lemma,
+  displayForm: lemma,
+  gloss: `gloss of ${lemma}`,
+  variants: [`${lemma} (var)`],
+  avoid: [],
+});
+
+describe('buildSeedWords — phrase-target (no DB)', () => {
+  it('returns [] (never undefined) when the umbrella has zero approved targets', async () => {
+    const { db } = queuedSelectDb([[]]);
+    const seeds = await buildSeedWords(db, phrasesTranslationCell(), 4, 'seed-ph', new Set());
+    expect(seeds).toEqual([]);
+  });
+
+  it('seeds target ids deficit-first, two exercises per phrase', async () => {
+    const { db } = queuedSelectDb([
+      [phraseRow('t-b', 'pedir la cuenta'), phraseRow('t-a', 'para llevar'), phraseRow('t-c', 'reservar mesa')],
+      // One row per approved exercise (targetId + sourceText).
+      [
+        { targetId: 't-b', sourceText: 'Can we   get the bill?' },
+        { targetId: 't-c', sourceText: 'c one' },
+        { targetId: 't-c', sourceText: 'c two' },
+      ],
+    ]);
+    const targets = await buildPhraseTargetSeeds(db, phrasesTranslationCell(), 5);
+    expect(targets.map((t) => t.targetId)).toEqual(['t-a', 't-a', 't-b']);
+    expect(targets[0]).toEqual({
+      targetId: 't-a',
+      phrase: 'para llevar',
+      displayForm: 'para llevar',
+      gloss: 'gloss of para llevar',
+      variants: ['para llevar (var)'],
+      avoid: [],
+      occurrence: 0,
+    });
+    expect(targets.map((t) => t.occurrence)).toEqual([0, 1, 1]);
+    // The phrase's existing approved sentence is carried so the prompt can ask
+    // for a different situation (whitespace collapsed).
+    expect(targets[2]!.existingSourceTexts).toEqual(['Can we get the bill?']);
+  });
+
+  it('loads only LISTED targets (approved AND pos=phrase), the same predicate as the topic page', async () => {
+    const { db, wheres } = queuedSelectDb([[phraseRow('t-a', 'para llevar')], []]);
+    await buildPhraseTargetSeeds(db, phrasesTranslationCell(), 2);
+    const { sql, params } = new PgDialect().sqlToQuery(wheres[0] as SQL);
+    expect(sql).toContain('"vocab_target"."pos" = $');
+    expect(params).toEqual(expect.arrayContaining(['approved', 'phrase', 'es-b1-phrases-restaurant-cafe']));
+  });
+});
+
+describe('runOneCell — phrases cell with zero approved targets', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(runGeneratorPool).mockResolvedValue({
+      drafts: [],
+      malformedDrafts: [],
+      tokenUsage: ZERO_USAGE,
+    });
+    vi.mocked(runValidatorPool).mockResolvedValue(new Map());
+    vi.mocked(runOutcomePool).mockResolvedValue({ results: new Map(), earlyBailed: false });
+  });
+
+  it('requests 0 drafts and makes no Claude call', async () => {
+    // select #1: skill-topic precheck; #2: prior stems; #3: approved targets (none).
+    const { db, updates } = queuedSelectDb([[{ id: 'skill-topic-row' }], [], []]);
+    const throwingClient = new Proxy(
+      {},
+      {
+        get() {
+          throw new Error('runOneCell touched the Claude client for a zero-target phrases cell');
+        },
+      },
+    ) as never;
+    const result = await runOneCell({
+      db,
+      client: throwingClient,
+      cell: phrasesTranslationCell(),
+      args: { count: 6, batchSeed: 'phrases-zero', topicDomain: null, maxCostUsd: 5 },
+      jobId: randomUUID(),
+      trigger: 'scheduled',
+    });
+    expect(result.status).toBe('succeeded');
+    expect(updates[0]).toEqual({ requestedCount: 0 });
+    expect(vi.mocked(runGeneratorPool)).toHaveBeenCalledTimes(1);
+    const call = vi.mocked(runGeneratorPool).mock.calls[0]![0];
+    expect(call.count).toBe(0);
+    expect(call.spec.count).toBe(0);
+    expect(call.spec.seedWords).toEqual([]);
+    expect(call.spec.phraseTargets).toEqual([]);
+  });
+
+  it('runs an ES B1 phrases translation cell on GENERATION_MODEL, not the fast model', async () => {
+    const { db } = queuedSelectDb([[{ id: 'skill-topic-row' }], [], []]);
+    const cell = phrasesTranslationCell();
+    await runOneCell({
+      db,
+      client: {} as never,
+      cell,
+      args: { count: 2, batchSeed: 'phrases-model', topicDomain: null, maxCostUsd: 5 },
+      jobId: randomUUID(),
+      trigger: 'scheduled',
+    });
+    // Without the kind, this cell would route to the fast model.
+    expect(generationModelFor(cell)).not.toBe(GENERATION_MODEL);
+    expect(vi.mocked(runGeneratorPool).mock.calls[0]![0].spec.modelOverride).toBe(GENERATION_MODEL);
   });
 });
 

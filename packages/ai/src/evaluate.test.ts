@@ -36,6 +36,7 @@ import {
   sha8,
 } from "./prompts-registry.js";
 import { requestShape } from "./test-utils/request-shape";
+import { createHash } from "node:crypto";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -319,7 +320,9 @@ describe("EVALUATION_SYSTEM_PROMPT", () => {
     // user-builder-only.
     // 2026-10-17: vocab recall states the article rule + stops claiming the
     // (never-rendered) authoring hints were visible — user-builder-only.
-    expect(EVALUATION_SYSTEM_PROMPT_VERSION).toBe("evaluate@2026-11-21");
+    // 2026-12-11: phrase translations — Target Phrase block + phraseUse tool
+    // field; user-builder + tool only.
+    expect(EVALUATION_SYSTEM_PROMPT_VERSION).toBe("evaluate@2026-12-11");
   });
 });
 
@@ -1258,5 +1261,110 @@ describe("parseEvaluationResult — attribution coercion", () => {
       errors: [{ type: "grammar", severity: "major", text: "x", correction: "y", explanation: "z", grammarPointKey: "tr-a1-locative" }],
     });
     expect(out.errors[0].grammarPointKey).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// phraseUse verdict (phrase translations, evaluate@2026-12-11)
+// ---------------------------------------------------------------------------
+
+describe("phraseUse verdict", () => {
+  const phraseContent: TranslationContent = {
+    ...translationContent,
+    sourceText: "She played the lead role in the film.",
+    referenceTranslation: "Interpretó el papel principal en la película.",
+    targetPhrase: {
+      targetId: "11111111-1111-4111-8111-111111111111",
+      phrase: "interpretar el papel principal",
+      variants: ["hacer el papel principal"],
+      avoid: ["jugar un papel principal"],
+      englishSpan: "played the lead role",
+    },
+  };
+  const sha = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
+
+  it("buildEvaluationTool adds a required phraseUse enum directly after errors", () => {
+    const tool = buildEvaluationTool(undefined, { phraseTarget: true });
+    const schema = tool.input_schema as { properties: Record<string, any>; required: string[] };
+    const keys = Object.keys(schema.properties);
+    expect(keys[keys.indexOf("errors") + 1]).toBe("phraseUse");
+    expect(schema.properties.phraseUse.type).toBe("string");
+    expect(schema.properties.phraseUse.enum).toEqual(["used", "avoided", "mis-collocated"]);
+    expect(schema.required).toContain("phraseUse");
+    expect(schema.required.indexOf("phraseUse")).toBe(schema.required.indexOf("errors") + 1);
+  });
+
+  it("leaves the tool schema byte-identical without a phrase target", () => {
+    // sha256 of the schemas captured before the phrases change.
+    expect(sha(buildEvaluationTool())).toBe("69ce143fe7aa49f83ba20b114f0d17b73147aff10d2d4a25b3c953ef63238cdd");
+    expect(sha(buildEvaluationTool(undefined, { phraseTarget: false }))).toBe(
+      "69ce143fe7aa49f83ba20b114f0d17b73147aff10d2d4a25b3c953ef63238cdd",
+    );
+    expect(sha(buildEvaluationTool([{ key: "es-a1-ser", name: "Ser" }]))).toBe(
+      "0d43239bc53287a744a7d6cd14d934cfc4b1b33db14680e3ab2373351693c2b6",
+    );
+    expect(JSON.stringify(EVALUATION_TOOL)).not.toContain("phraseUse");
+  });
+
+  it("parseEvaluationResult keeps phraseUse only when it was required", () => {
+    expect(parseEvaluationResult({ ...validEvaluationInput, phraseUse: "avoided" }, undefined, { phraseTarget: true }).phraseUse).toBe("avoided");
+    expect("phraseUse" in parseEvaluationResult({ ...validEvaluationInput, phraseUse: "used" })).toBe(false);
+  });
+
+  it("parseEvaluationResult rejects a missing or invalid phraseUse when required", () => {
+    expect(() => parseEvaluationResult(validEvaluationInput, undefined, { phraseTarget: true })).toThrow(/Invalid phraseUse/);
+    expect(() =>
+      parseEvaluationResult({ ...validEvaluationInput, phraseUse: "partial" }, undefined, { phraseTarget: true }),
+    ).toThrow(/Invalid phraseUse/);
+  });
+
+  describe("evaluateAnswer", () => {
+    const mockCreate = vi.fn();
+    const mockClient = { messages: { create: mockCreate } } as unknown as ReturnType<typeof createClaudeClient>;
+    const reply = (input: Record<string, unknown>) => ({
+      content: [{ type: "tool_use", id: "toolu_p", name: EVALUATION_TOOL_NAME, input }],
+      stop_reason: "tool_use",
+    });
+    beforeEach(() => mockCreate.mockReset());
+
+    it("sends the phrase tool + prompt and returns the verdict for a phrase exercise", async () => {
+      mockCreate.mockResolvedValue(reply({ ...validEvaluationInput, phraseUse: "mis-collocated" }));
+      const result = await evaluateAnswer(mockClient, {
+        exercise: phraseContent,
+        userAnswer: "Jugó un papel principal en la película.",
+        language: Language.ES,
+        difficulty: CefrLevel.B1,
+      });
+      expect(result.phraseUse).toBe("mis-collocated");
+      const req = mockCreate.mock.calls[0][0];
+      expect(req.tools[0].input_schema.required).toContain("phraseUse");
+      expect(req.messages[0].content).toContain("## Target Phrase");
+    });
+
+    it("retries a verdict missing phraseUse through the malformed-result path", async () => {
+      mockCreate
+        .mockResolvedValueOnce(reply(validEvaluationInput))
+        .mockResolvedValueOnce(reply({ ...validEvaluationInput, phraseUse: "used" }));
+      const result = await evaluateAnswer(mockClient, {
+        exercise: phraseContent,
+        userAnswer: "Interpretó el papel principal en la película.",
+        language: Language.ES,
+        difficulty: CefrLevel.B1,
+      });
+      expect(mockCreate).toHaveBeenCalledTimes(2);
+      expect(result.phraseUse).toBe("used");
+    });
+
+    it("sends no phraseUse field and returns none for an ordinary translation", async () => {
+      mockCreate.mockResolvedValue(reply({ ...validEvaluationInput, phraseUse: "used" }));
+      const result = await evaluateAnswer(mockClient, {
+        exercise: translationContent,
+        userAnswer: "El gato está en la mesa.",
+        language: Language.ES,
+        difficulty: CefrLevel.B1,
+      });
+      expect("phraseUse" in result).toBe(false);
+      expect(JSON.stringify(mockCreate.mock.calls[0][0].tools)).not.toContain("phraseUse");
+    });
   });
 });

@@ -10,7 +10,9 @@ import type {
   CefrLevel,
   Language,
   EvaluationResult,
+  PhraseUse,
 } from "@language-drill/shared";
+import { isTranslationContent } from "@language-drill/shared";
 import {
   setResolvedPromptClient,
   setResolvedPromptVersion,
@@ -32,6 +34,9 @@ import { applyShaped, extractToolUse, shapeToolRequest, type Effort } from "./mo
 
 export const EVALUATION_TOOL_NAME = "submit_evaluation";
 
+/** The closed `phraseUse` verdict set (mirrors the shared `PhraseUse` type). */
+const PHRASE_USE_VALUES = ["used", "avoided", "mis-collocated"] as const satisfies readonly PhraseUse[];
+
 /**
  * Build the `submit_evaluation` tool. When `attributionKeys` is non-empty,
  * each error gains an OPTIONAL `grammarPointKey` whose value is constrained to
@@ -40,6 +45,7 @@ export const EVALUATION_TOOL_NAME = "submit_evaluation";
  */
 export function buildEvaluationTool(
   attributionKeys?: readonly AttributionKey[],
+  opts?: { phraseTarget?: boolean },
 ): Anthropic.Tool {
   const errorProps: Record<string, unknown> = {
     type: {
@@ -71,6 +77,24 @@ export function buildEvaluationTool(
         "Omit entirely if the error does not violate any listed point (e.g. a vocabulary or spelling slip).",
     };
   }
+
+  // Phrase translations only: a required `phraseUse` verdict, inserted
+  // directly after `errors` so the model commits to it with its error list in
+  // hand (a mis-collocation is listed as an error). Absent otherwise, so every
+  // other exercise's schema stays byte-identical.
+  const phraseProps: Record<string, unknown> = opts?.phraseTarget
+    ? {
+        phraseUse: {
+          type: "string",
+          enum: [...PHRASE_USE_VALUES],
+          description:
+            "Whether the answer uses the Target Phrase (see the user message): " +
+            "used = the phrase or an accepted variant, in any inflection; " +
+            "avoided = a correct sentence that works around the phrase; " +
+            "mis-collocated = a listed mis-collocation or another wrong collocate / calque.",
+        },
+      }
+    : {};
 
   return {
     name: EVALUATION_TOOL_NAME,
@@ -107,6 +131,7 @@ export function buildEvaluationTool(
             required: ["type", "severity", "text", "correction", "explanation"],
           },
         },
+        ...phraseProps,
         // Directly after `errors` so the model writes it with its error list
         // already committed. Consumed by the "hear the corrected sentence"
         // audio (docs/superpowers/specs/2026-11-08-hear-corrected-sentence-design.md).
@@ -123,7 +148,9 @@ export function buildEvaluationTool(
       },
       required: [
         "reasoning", "score", "grammarAccuracy", "vocabularyRange",
-        "taskAchievement", "feedback", "errors", "correctedAnswer", "estimatedCefrEvidence",
+        "taskAchievement", "feedback", "errors",
+        ...(opts?.phraseTarget ? ["phraseUse"] : []),
+        "correctedAnswer", "estimatedCefrEvidence",
       ],
     },
   };
@@ -214,10 +241,14 @@ const VALID_SEVERITIES = new Set(["minor", "major"]);
  * @param validKeys When present, each error's `grammarPointKey` is kept only
  *   if it is in this set; keys absent from the set (or the set itself absent)
  *   are coerced to null.
+ * @param opts.phraseTarget The exercise has a `targetPhrase`: `phraseUse` is
+ *   required (a missing / out-of-set value throws, so the caller's
+ *   malformed-verdict retry runs) and returned. Otherwise it is never returned.
  */
 export function parseEvaluationResult(
   input: unknown,
   validKeys?: ReadonlySet<string>,
+  opts?: { phraseTarget?: boolean },
 ): EvaluationResult {
   if (typeof input !== "object" || input === null) {
     throw new Error("Evaluation result must be an object");
@@ -241,6 +272,16 @@ export function parseEvaluationResult(
         `Invalid ${field}: must be a non-empty string, got ${JSON.stringify(raw[field])}`,
       );
     }
+  }
+
+  let phraseUse: PhraseUse | undefined;
+  if (opts?.phraseTarget) {
+    if (!(PHRASE_USE_VALUES as readonly unknown[]).includes(raw.phraseUse)) {
+      throw new Error(
+        `Invalid phraseUse: must be one of ${PHRASE_USE_VALUES.join(", ")}, got ${JSON.stringify(raw.phraseUse)}`,
+      );
+    }
+    phraseUse = raw.phraseUse as PhraseUse;
   }
 
   // Validate errors array
@@ -297,6 +338,7 @@ export function parseEvaluationResult(
     feedback: raw.feedback as string,
     errors,
     estimatedCefrEvidence: raw.estimatedCefrEvidence as string,
+    ...(phraseUse ? { phraseUse } : {}),
     // Optional and never fatal: a missing / malformed value only hides the
     // corrected-sentence audio, it must not fail the grading.
     ...(typeof raw.correctedAnswer === "string" ? { correctedAnswer: raw.correctedAnswer } : {}),
@@ -390,6 +432,8 @@ export async function evaluateAnswer(
     effortOverride,
   } = input;
 
+  const phraseTarget = isTranslationContent(exercise) && Boolean(exercise.targetPhrase);
+
   const userPrompt = buildUserPrompt(
     exercise,
     userAnswer,
@@ -426,7 +470,7 @@ export async function evaluateAnswer(
 
   const effectiveModel = modelOverride ?? MODEL;
   const shaped = shapeToolRequest(effectiveModel, {
-    tool: buildEvaluationTool(attributionKeys),
+    tool: buildEvaluationTool(attributionKeys, { phraseTarget }),
     thinking: thinkingOverride === "adaptive" ? "adaptive" : "off",
     temperature: 0,
     effort: effortOverride ?? (thinkingOverride === "adaptive" ? "low" : undefined),
@@ -474,7 +518,7 @@ export async function evaluateAnswer(
       const toolInput = extractToolUse(response, EVALUATION_TOOL_NAME, {
         refusalMessage: "Claude refused to evaluate this answer.",
       });
-      return parseEvaluationResult(toolInput, validKeys);
+      return parseEvaluationResult(toolInput, validKeys, { phraseTarget });
     } catch (err) {
       if (err instanceof ContentRejectedError || attempt >= EVALUATION_MAX_ATTEMPTS) throw err;
     }

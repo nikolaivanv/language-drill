@@ -2,6 +2,8 @@ import { CONVERSATION_SCENARIOS } from '@language-drill/shared/conversation-scen
 import {
   ExerciseType,
   Language,
+  PHRASE_TOPIC_SKELETON,
+  phraseTopicKey,
   resolveTheoryCategory,
   variantsForType,
   type LearningLanguage,
@@ -504,6 +506,94 @@ describe('curriculum conjugationSeedKind (nominal-inflection points seed from th
         } as never,
       ]),
     ).toThrow(/paraphrase/i);
+  });
+});
+
+describe('phrases invariants', () => {
+  const base = {
+    kind: 'phrases',
+    name: 'Eating out (B1)',
+    description: 'x',
+    cefrLevel: 'B1',
+    language: Language.ES,
+    examplesPositive: ['a', 'b'],
+    examplesNegative: ['*c'],
+    commonErrors: ['d'],
+  };
+
+  it('rejects a phrases entry with no phrases config', () => {
+    expect(() =>
+      assertCurriculumInvariants([{ ...base, key: 'es-b1-phrases-restaurant-cafe' } as never]),
+    ).toThrow(/no phrases config/);
+  });
+
+  it('rejects phrases config on a non-phrases kind', () => {
+    expect(() =>
+      assertCurriculumInvariants([
+        {
+          ...base,
+          kind: 'vocab',
+          key: 'es-b1-phrases-restaurant-cafe',
+          phrases: { skeletonSlug: 'restaurant-cafe' },
+        } as never,
+      ]),
+    ).toThrow(/not kind 'phrases'/);
+  });
+
+  it('rejects a key that does not match the derived phrase topic key', () => {
+    expect(() =>
+      assertCurriculumInvariants([
+        { ...base, key: 'es-b1-phrases-eating', phrases: { skeletonSlug: 'restaurant-cafe' } } as never,
+      ]),
+    ).toThrow(/must have key 'es-b1-phrases-restaurant-cafe'/);
+  });
+
+  it("rejects a level outside the slug's levels", () => {
+    expect(() =>
+      assertCurriculumInvariants([
+        {
+          ...base,
+          cefrLevel: 'B2',
+          key: 'es-b2-phrases-shopping-returns',
+          phrases: { skeletonSlug: 'shopping-returns' },
+        } as never,
+      ]),
+    ).toThrow(/not in skeleton slug/);
+  });
+
+  const phraseTopics = esCurriculum.filter((e) => e.kind === 'phrases');
+
+  it('has exactly one ES entry per skeleton slug x level', () => {
+    const expected = PHRASE_TOPIC_SKELETON.flatMap((t) =>
+      t.levels.map((l) => phraseTopicKey('es', l, t.slug)),
+    );
+    expect(phraseTopics.map((e) => e.key).sort()).toEqual(expected.sort());
+  });
+
+  it('every scenarioKey exists with matching language and level', () => {
+    for (const topic of phraseTopics) {
+      for (const key of topic.phrases?.scenarioKeys ?? []) {
+        const scenario = CONVERSATION_SCENARIOS.find((s) => s.key === key);
+        expect(scenario, `${topic.key} -> ${key}`).toBeDefined();
+        expect(scenario?.language, `${topic.key} -> ${key}`).toBe(topic.language);
+        expect(scenario?.cefr, `${topic.key} -> ${key}`).toBe(topic.cefrLevel);
+      }
+    }
+  });
+
+  it('every conversation scenario is linked from a phrases topic of its language and level', () => {
+    const all = [...esCurriculum, ...deCurriculum, ...trCurriculum].filter(
+      (e) => e.kind === 'phrases',
+    );
+    for (const scenario of CONVERSATION_SCENARIOS) {
+      const linked = all.some(
+        (t) =>
+          t.language === scenario.language &&
+          t.cefrLevel === scenario.cefr &&
+          t.phrases?.scenarioKeys?.includes(scenario.key),
+      );
+      expect(linked, `${scenario.key} has no phrases topic`).toBe(true);
+    }
   });
 });
 
@@ -1093,6 +1183,8 @@ describe('per-language counts', () => {
         dictation++;
       } else if (entry.kind === 'paraphrase') {
         paraphrase++;
+      } else if (entry.kind === 'phrases') {
+        continue;
       } else {
         freeWriting++;
       }

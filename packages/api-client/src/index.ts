@@ -583,6 +583,18 @@ export {
 export { useVocabTopics, type UseVocabTopicsParams } from './hooks/useVocabTopics';
 export { useVocabTopicDetail, type UseVocabTopicDetailParams } from './hooks/useVocabTopicDetail';
 export {
+  PhraseTopicSummarySchema,
+  PhraseTopicsResponseSchema,
+  PhraseSchema,
+  PhraseTopicDetailSchema,
+  type PhraseTopicSummary,
+  type PhraseTopicsResponse,
+  type Phrase,
+  type PhraseTopicDetail,
+} from './schemas/phrases';
+export { usePhraseTopics, type UsePhraseTopicsParams } from './hooks/usePhraseTopics';
+export { usePhraseTopicDetail, type UsePhraseTopicDetailParams } from './hooks/usePhraseTopicDetail';
+export {
   PROGRESS_DERIVED_QUERY_KEY_PREFIXES,
   invalidateProgressDerivedQueries,
 } from './lib/progress-cache';

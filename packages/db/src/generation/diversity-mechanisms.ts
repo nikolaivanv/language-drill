@@ -50,6 +50,7 @@ export type DeclaredSeed =
       rankMax: number;
     }
   | { kind: 'vocab-target' }
+  | { kind: 'phrase-target' }
   | { kind: 'none' };
 
 export type DiversityMechanisms = {
@@ -134,6 +135,9 @@ function resolveSeed(cell: Cell): DeclaredSeed {
 
     case 'vocab-target':
       return { kind: 'vocab-target' };
+
+    case 'phrase-target':
+      return { kind: 'phrase-target' };
 
     case 'noun':
     case 'verb': {

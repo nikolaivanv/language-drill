@@ -23,10 +23,12 @@ import {
   freshFirstOrderBy,
   inCurriculumFilter,
   inCurriculumSql,
+  listedPhraseExerciseFilter,
   scoringEvidenceFilter,
 } from '../lib/exercise-filters';
 import { mergeSessionRows } from '../lib/session-selection';
 import { resolveTargetedDifficulty } from '../lib/targeted-difficulty';
+import { loadPhraseStats, orderRowsByPhraseNeed } from '../lib/phrase-coverage';
 import { presignAudioUrl } from '../lib/audio-url';
 import { withAudioUrl } from '../lib/dictation-content';
 import { authMiddleware } from '../middleware/auth';
@@ -187,28 +189,50 @@ sessions.post('/sessions', async (c) => {
   // dictation-only launcher). When `grammarPointKey` is set, the targeted
   // grammar-point exercises are pulled first; any shortfall is filled from the
   // broader pool (same filters, excluding already-picked ids).
-  const baseWhere = [
+  const commonWhere = [
     eq(exercisesTable.language, language),
     eq(exercisesTable.difficulty, difficulty),
     approvedStatusFilter(exercisesTable),
     audioReadyFilter(exercisesTable),
-    // Rows of a point removed from the curriculum must not leak in, including
-    // through the top-up pull that fills a short targeted pool.
-    inCurriculumFilter(exercisesTable),
     ...(exerciseType ? [eq(exercisesTable.type, exerciseType)] : []),
   ];
+  // Rows of a point removed from the curriculum must not leak in, including
+  // through the top-up pull that fills a short targeted pool. Phrases keys are
+  // excluded here too: they are served only by a targeted pull of their own
+  // topic (below), never by the generic pool or a top-up.
+  const baseWhere = [...commonWhere, inCurriculumFilter(exercisesTable)];
+  const isPhrasesTarget = !!grammarPointKey && getGrammarPoint(grammarPointKey)?.kind === 'phrases';
 
   let candidateRows;
   if (grammarPointKey) {
     // Over-fetch targeted rows; fill any shortfall from the broader pool.
+    // A phrases topic admits its own key past the curriculum filter and gets
+    // no top-up (below): a short pull just yields a shorter session. It also
+    // keeps only rows whose phrase is still LISTED (approved, pos='phrase' —
+    // the topic page's predicate): un-approving a phrase must take its
+    // exercises out of the drill even before they are demoted.
+    const targetedWhere = isPhrasesTarget
+      ? [
+          ...commonWhere,
+          inCurriculumFilter(exercisesTable, { allowPhrasesKey: grammarPointKey }),
+          listedPhraseExerciseFilter(),
+        ]
+      : baseWhere;
     const targeted = await db
       .select()
       .from(exercisesTable)
-      .where(and(...baseWhere, eq(exercisesTable.grammarPointKey, grammarPointKey)))
+      .where(and(...targetedWhere, eq(exercisesTable.grammarPointKey, grammarPointKey)))
       .orderBy(freshFirstOrderBy(userId))
       .limit(OVERFETCH);
 
-    if (targeted.length >= exerciseCount) {
+    if (isPhrasesTarget) {
+      // Not-yet-strong phrases first (untested, weak, strong); stable within a
+      // group, so the fresh-first order still breaks ties.
+      candidateRows = orderRowsByPhraseNeed(
+        targeted,
+        await loadPhraseStats(userId, language, grammarPointKey),
+      );
+    } else if (targeted.length >= exerciseCount) {
       candidateRows = targeted;
     } else {
       // Only topup if there's headroom; skip the fetch if targeted has filled OVERFETCH.
@@ -237,7 +261,7 @@ sessions.post('/sessions', async (c) => {
       .limit(OVERFETCH);
   }
 
-  if (candidateRows.length < exerciseCount) {
+  if (isPhrasesTarget ? candidateRows.length === 0 : candidateRows.length < exerciseCount) {
     return c.json(
       {
         error: 'Not enough exercises in the pool for this filter',
@@ -273,7 +297,7 @@ sessions.post('/sessions', async (c) => {
   // Guard after filtering: ensure the final selection has at least exerciseCount rows.
   // The .filter((r) => r.type && r.difficulty) above can shrink the draws set below
   // exerciseCount, and rankPlanCandidates cannot select more rows than it receives.
-  if (rows.length < exerciseCount) {
+  if (isPhrasesTarget ? rows.length === 0 : rows.length < exerciseCount) {
     return c.json(
       {
         error: 'Not enough exercises in the pool for this filter',

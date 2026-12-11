@@ -7,11 +7,12 @@ import {
   isTranslationContent,
   isVocabRecallContent,
   TOPIC_HINT_VALUES,
+  type PhraseTargetSeed,
   type VocabRecallContent,
 } from "@language-drill/shared";
 import { getGrammarPoint } from "@language-drill/db";
 
-import { createClaudeClient } from "./index.js";
+import { createClaudeClient, shapeToolRequest } from "./index.js";
 import { FREE_WRITING_GENERATION_SYSTEM_PROMPT } from "./free-writing-generation-prompts.js";
 import {
   CLOZE_GENERATION_TOOL,
@@ -27,6 +28,8 @@ import {
   SENTENCE_CONSTRUCTION_GENERATION_TOOL,
   TOOL_NAME_BY_TYPE,
   TRANSLATION_GENERATION_TOOL,
+  TRANSLATION_PHRASE_GENERATION_TOOL,
+  generationToolFor,
   VOCAB_RECALL_GENERATION_TOOL,
   exerciseDraftId,
   generateBatch,
@@ -409,6 +412,16 @@ describe("generateBatch", () => {
       usage: baseUsage,
     });
     await generateOneDraft(mockClient, baseSpec, 0);
+    expect(requestShape(mockCreate.mock.calls[0][0])).toMatchSnapshot();
+  });
+
+  it("request shape for a non-phrase translation draft is unchanged (phrases guard)", async () => {
+    mockCreate.mockResolvedValue({
+      content: [{ type: "tool_use", id: "toolu_1", name: TOOL_NAME_BY_TYPE.translation, input: validTranslationInput }],
+      stop_reason: "tool_use",
+      usage: baseUsage,
+    });
+    await generateOneDraft(mockClient, { ...baseSpec, exerciseType: ExerciseType.TRANSLATION }, 0);
     expect(requestShape(mockCreate.mock.calls[0][0])).toMatchSnapshot();
   });
 
@@ -1990,3 +2003,210 @@ describe("generationModelFor (partial Haiku 5.5 switch)", () => {
   });
 });
 
+
+// ---------------------------------------------------------------------------
+// Phrase-mode translation (phrases feature, 2026-12-11)
+// ---------------------------------------------------------------------------
+
+describe("phrase-mode translation generation", () => {
+  const phrasesPoint = getGrammarPoint("es-b1-phrases-restaurant-cafe");
+  if (!phrasesPoint) throw new Error("test fixture missing: es-b1-phrases-restaurant-cafe");
+
+  const seedA: PhraseTargetSeed = {
+    targetId: "aaaaaaaa-0000-0000-0000-000000000001",
+    phrase: "reservar una mesa a nombre de",
+    displayForm: "reservar una mesa a nombre de (alguien)",
+    gloss: "to book a table under the name of",
+    variants: ["hacer una reserva a nombre de"],
+    avoid: ["reservar una mesa en el nombre de"],
+  };
+  const seedB: PhraseTargetSeed = {
+    targetId: "bbbbbbbb-0000-0000-0000-000000000002",
+    phrase: "ir a pachas",
+    displayForm: "ir a pachas",
+    gloss: "to split the bill equally",
+    variants: [],
+    avoid: [],
+  };
+
+  const phraseSpec: GenerationSpec = {
+    language: Language.ES,
+    cefrLevel: CefrLevel.B1,
+    exerciseType: ExerciseType.TRANSLATION,
+    grammarPoint: phrasesPoint,
+    topicDomain: null,
+    count: 2,
+    batchSeed: "phrase-seed",
+    seedWords: [seedA.targetId, seedB.targetId],
+    phraseTargets: [seedA, seedB],
+  };
+
+  const phraseInputA = {
+    instructions: "Translate into Spanish.",
+    sourceText: "I booked a table under the name of García for eight o'clock.",
+    sourceLanguage: "EN",
+    targetLanguage: "ES",
+    referenceTranslation: "Reservé una mesa a nombre de García para las ocho.",
+    acceptableAnswers: ["Hice una reserva a nombre de García para las ocho."],
+    targetPhraseSpan: "booked a table under the name of",
+  };
+  const phraseInputB = {
+    instructions: "Translate into Spanish.",
+    sourceText: "Shall we split the bill?",
+    sourceLanguage: "EN",
+    targetLanguage: "ES",
+    referenceTranslation: "¿Vamos a pachas?",
+    targetPhraseSpan: "split the bill",
+  };
+
+  const mockCreate = vi.fn();
+  const mockClient = { messages: { create: mockCreate } } as unknown as ReturnType<typeof createClaudeClient>;
+  const reply = (input: unknown) => ({
+    content: [{ type: "tool_use", id: "toolu_1", name: TOOL_NAME_BY_TYPE.translation, input }],
+    stop_reason: "tool_use",
+    usage: baseUsage,
+  });
+
+  beforeEach(() => {
+    mockCreate.mockReset();
+  });
+
+  it("the phrase tool is the translation tool plus a required targetPhraseSpan, same name", () => {
+    expect(TRANSLATION_PHRASE_GENERATION_TOOL.name).toBe(TRANSLATION_GENERATION_TOOL.name);
+    const props = TRANSLATION_PHRASE_GENERATION_TOOL.input_schema.properties as Record<string, unknown>;
+    const baseProps = TRANSLATION_GENERATION_TOOL.input_schema.properties as Record<string, unknown>;
+    expect(Object.keys(props).sort()).toEqual([...Object.keys(baseProps), "targetPhraseSpan"].sort());
+    expect(props.targetPhraseSpan).toMatchObject({ type: "string" });
+    expect(TRANSLATION_PHRASE_GENERATION_TOOL.input_schema.required).toEqual([
+      ...(TRANSLATION_GENERATION_TOOL.input_schema.required as string[]),
+      "targetPhraseSpan",
+    ]);
+    // The grammar translation tool is untouched.
+    expect(baseProps.targetPhraseSpan).toBeUndefined();
+    expect(GENERATION_TOOL_BY_TYPE.translation).toBe(TRANSLATION_GENERATION_TOOL);
+  });
+
+  it("both translation tools shape as strict tools for the auto-mode families", () => {
+    for (const tool of [TRANSLATION_GENERATION_TOOL, TRANSLATION_PHRASE_GENERATION_TOOL]) {
+      const shaped = shapeToolRequest("claude-sonnet-5-5", { tool, thinking: "off", temperature: 0 });
+      expect(shaped.tools[0]).toMatchObject({ strict: true });
+    }
+  });
+
+  it("generationToolFor picks the phrase tool only for a phrases translation cell", () => {
+    expect(generationToolFor(phraseSpec)).toBe(TRANSLATION_PHRASE_GENERATION_TOOL);
+    expect(generationToolFor({ ...baseSpec, exerciseType: ExerciseType.TRANSLATION })).toBe(
+      TRANSLATION_GENERATION_TOOL,
+    );
+    expect(generationToolFor(baseSpec)).toBe(CLOZE_GENERATION_TOOL);
+  });
+
+  it("sends the phrase tool and the ordinal's phrase in the user prompt", async () => {
+    mockCreate.mockResolvedValue(reply(phraseInputB));
+    await generateOneDraft(mockClient, phraseSpec, 1);
+    const req = mockCreate.mock.calls[0][0];
+    const schema = req.tools[0].input_schema as { properties: Record<string, unknown> };
+    expect(schema.properties.targetPhraseSpan).toBeDefined();
+    const userText = req.messages[0].content as string;
+    expect(userText).toContain('"ir a pachas"');
+    expect(userText).not.toContain(seedA.phrase);
+  });
+
+  it("fills targetPhrase from the seed and englishSpan from the model's span", async () => {
+    mockCreate.mockResolvedValue(
+      reply({
+        ...phraseInputA,
+        // A model that echoes phrase fields must not be trusted.
+        targetPhrase: { targetId: "evil", phrase: "x", variants: [], avoid: [], englishSpan: "x" },
+      }),
+    );
+    const r = await generateOneDraft(mockClient, phraseSpec, 0);
+    expect(r.kind).toBe("draft");
+    if (r.kind !== "draft") return;
+    const content = r.draft.contentJson;
+    expect(isTranslationContent(content)).toBe(true);
+    if (!isTranslationContent(content)) return;
+    expect(content.targetPhrase).toEqual({
+      targetId: seedA.targetId,
+      phrase: seedA.phrase,
+      variants: seedA.variants,
+      avoid: seedA.avoid,
+      englishSpan: "booked a table under the name of",
+    });
+    expect(content.referenceTranslation).toBe(phraseInputA.referenceTranslation);
+    expect(content.acceptableAnswers).toEqual(phraseInputA.acceptableAnswers);
+    expect(content).not.toHaveProperty("targetPhraseSpan");
+  });
+
+  it("copies the seed's arrays rather than aliasing them", () => {
+    const content = parseGeneratedTranslationDraft(phraseInputA, phraseSpec, 0);
+    expect(content.targetPhrase?.variants).toEqual(seedA.variants);
+    expect(content.targetPhrase?.variants).not.toBe(seedA.variants);
+  });
+
+  it.each([
+    ["missing", { ...phraseInputA, targetPhraseSpan: undefined }],
+    ["empty", { ...phraseInputA, targetPhraseSpan: "" }],
+    ["not a substring", { ...phraseInputA, targetPhraseSpan: "reserved a table" }],
+    ["case differs", { ...phraseInputA, targetPhraseSpan: "Booked a table under the name of" }],
+  ])("rejects a phrase draft whose span is %s as malformed", async (_label, input) => {
+    mockCreate.mockResolvedValue(reply(input));
+    const r = await generateOneDraft(mockClient, phraseSpec, 0);
+    expect(r.kind).toBe("malformed");
+    if (r.kind === "malformed") {
+      expect(r.malformed.errorMessage).toMatch(/Draft ordinal=0 malformed: .*targetPhraseSpan/);
+      expect(r.malformed.errorKind).toBe("other");
+    }
+  });
+
+  it("a bad span is counted and the batch continues", async () => {
+    mockCreate
+      .mockResolvedValueOnce(reply({ ...phraseInputA, targetPhraseSpan: "nope" }))
+      .mockResolvedValueOnce(reply(phraseInputB));
+    const result = await generateBatch(mockClient, phraseSpec);
+    expect(result.drafts).toHaveLength(1);
+    expect(result.malformedDrafts.map((m) => m.ordinal)).toEqual([0]);
+    const content = result.drafts[0].contentJson;
+    expect(isTranslationContent(content) && content.targetPhrase?.targetId).toBe(seedB.targetId);
+  });
+
+  it("an ordinal with no phrase seed is malformed without calling Claude", async () => {
+    const spec: GenerationSpec = { ...phraseSpec, phraseTargets: [null, seedB] };
+    const r = await generateOneDraft(mockClient, spec, 0);
+    expect(r.kind).toBe("malformed");
+    if (r.kind === "malformed") expect(r.malformed.errorMessage).toMatch(/phrase/i);
+    expect(mockCreate).not.toHaveBeenCalled();
+
+    const noTargets = await generateOneDraft(mockClient, { ...phraseSpec, phraseTargets: undefined }, 1);
+    expect(noTargets.kind).toBe("malformed");
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("the parser refuses a phrase cell draft without a seed for the ordinal", () => {
+    expect(() => parseGeneratedTranslationDraft(phraseInputA, { ...phraseSpec, phraseTargets: [] }, 0)).toThrow(
+      /phrase/i,
+    );
+  });
+
+  it("a grammar translation draft ignores a stray targetPhraseSpan and gets no targetPhrase", () => {
+    const content = parseGeneratedTranslationDraft(
+      { ...validTranslationInput, targetPhraseSpan: "hope" },
+      { ...baseSpec, exerciseType: ExerciseType.TRANSLATION },
+    );
+    expect(content.targetPhrase).toBeUndefined();
+    expect(content).not.toHaveProperty("targetPhraseSpan");
+  });
+
+  it("generationModelFor routes a phrases cell to GENERATION_MODEL even for ES/DE A1–B1 translation", () => {
+    for (const language of [Language.ES, Language.DE]) {
+      for (const cefrLevel of ["A1", "A2", "B1"]) {
+        expect(
+          generationModelFor({ language, cefrLevel, exerciseType: ExerciseType.TRANSLATION, kind: "phrases" }),
+        ).toBe(GENERATION_MODEL);
+      }
+    }
+    expect(
+      generationModelFor({ language: Language.ES, cefrLevel: "B1", exerciseType: ExerciseType.TRANSLATION, kind: "grammar" }),
+    ).toBe(FAST_GENERATION_MODEL);
+  });
+});

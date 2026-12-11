@@ -38,6 +38,8 @@ function seedSourceSummary(seed: DiversityCell['seed']): string {
       return `${seed.band} band, ranks ≤ ${seed.rankMax} — ${seed.distinctSeeds} distinct realized`;
     case 'vocab-target':
       return 'curated vocab-target list';
+    case 'phrase-target':
+      return 'curated phrase list';
     case 'none':
     default:
       return 'none (unseeded cell)';

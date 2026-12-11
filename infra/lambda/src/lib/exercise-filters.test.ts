@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { Language } from '@language-drill/shared';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PgDialect } from 'drizzle-orm/pg-core';
-import { ALL_CURRICULA, exercises } from '@language-drill/db';
+import { ALL_CURRICULA, exercises, grammarPointsAtOrBelow } from '@language-drill/db';
 import { freshFirstOrderBy, inCurriculumFilter, inCurriculumSql } from './exercise-filters';
 
 describe('freshFirstOrderBy', () => {
@@ -20,14 +21,30 @@ describe('freshFirstOrderBy', () => {
 // until 2026-11-15 — the regression these predicates exist for.
 const REMOVED_KEYS = ['tr-a1-everyday-vocab', 'tr-a2-everyday-vocab'];
 
+const PHRASES_KEYS = ALL_CURRICULA.filter((p) => p.kind === 'phrases').map((p) => p.key);
+const NON_PHRASES_KEYS = ALL_CURRICULA.filter((p) => p.kind !== 'phrases').map((p) => p.key);
+const PHRASES_KEY = 'es-b1-phrases-restaurant-cafe';
+
 describe('inCurriculumFilter', () => {
   it('keeps NULL-keyed rows and binds every live curriculum key, never a removed one', () => {
     const { sql, params } = new PgDialect().sqlToQuery(inCurriculumFilter(exercises));
     expect(sql).toContain('"grammar_point_key" is null');
     expect(sql.toLowerCase()).toContain(' in (');
-    expect(params).toHaveLength(ALL_CURRICULA.length);
+    expect(params).toHaveLength(NON_PHRASES_KEYS.length);
     expect(params).toEqual(expect.arrayContaining(['tr-a1-vocab-home-objects', 'es-a2-imperfect']));
     for (const key of REMOVED_KEYS) expect(params).not.toContain(key);
+  });
+
+  it('excludes every phrases-kind key, and with allowPhrasesKey admits exactly that one', () => {
+    expect(PHRASES_KEYS).toContain(PHRASES_KEY);
+    const bare = new PgDialect().sqlToQuery(inCurriculumFilter(exercises)).params;
+    for (const k of PHRASES_KEYS) expect(bare).not.toContain(k);
+    const allowed = new PgDialect().sqlToQuery(
+      inCurriculumFilter(exercises, { allowPhrasesKey: PHRASES_KEY }),
+    ).params;
+    expect(allowed).toHaveLength(NON_PHRASES_KEYS.length + 1);
+    expect(allowed).toContain(PHRASES_KEY);
+    for (const k of PHRASES_KEYS.filter((k) => k !== PHRASES_KEY)) expect(allowed).not.toContain(k);
   });
 });
 
@@ -35,9 +52,19 @@ describe('inCurriculumSql', () => {
   it('renders the same predicate against the given raw column, one bound param per key', () => {
     const { sql, params } = new PgDialect().sqlToQuery(inCurriculumSql('e.grammar_point_key'));
     expect(sql).toMatch(/^\(e\.grammar_point_key IS NULL OR e\.grammar_point_key IN \(\$1, \$2/);
-    expect(params).toHaveLength(ALL_CURRICULA.length);
+    expect(params).toHaveLength(NON_PHRASES_KEYS.length);
     expect(params).toContain('tr-a1-vocab-home-objects');
     for (const key of REMOVED_KEYS) expect(params).not.toContain(key);
+  });
+
+  it('excludes phrases keys unless allowPhrasesKey names one', () => {
+    const bare = new PgDialect().sqlToQuery(inCurriculumSql('grammar_point_key')).params;
+    for (const k of PHRASES_KEYS) expect(bare).not.toContain(k);
+    const allowed = new PgDialect().sqlToQuery(
+      inCurriculumSql('grammar_point_key', { allowPhrasesKey: PHRASES_KEY }),
+    ).params;
+    expect(allowed).toContain(PHRASES_KEY);
+    expect(allowed).toHaveLength(NON_PHRASES_KEYS.length + 1);
   });
 });
 
@@ -91,5 +118,23 @@ describe('scoringEvidenceFilter call sites', () => {
   it.each(SCORING_SURFACES)('%s filters broken-exercise evidence', (rel) => {
     const src = readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
     expect(src).toContain('scoringEvidenceFilter');
+  });
+});
+
+describe('phrases keys stay out of generic surfaces', () => {
+  it('the grammar mastery map source (grammarPointsAtOrBelow) never lists a phrases-kind point', () => {
+    for (const lang of [Language.ES, Language.DE, Language.TR] as const) {
+      const keys = grammarPointsAtOrBelow(lang, 'B2').map((p) => p.key);
+      for (const k of PHRASES_KEYS) expect(keys).not.toContain(k);
+    }
+  });
+
+  it('only POST /sessions passes allowPhrasesKey', () => {
+    for (const rel of ['../routes/exercises.ts', '../routes/fluency.ts', '../routes/public.ts', '../routes/progress.ts']) {
+      const src = readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
+      expect(src).not.toContain('allowPhrasesKey');
+    }
+    const sessions = readFileSync(fileURLToPath(new URL('../routes/sessions.ts', import.meta.url)), 'utf8');
+    expect(sessions.match(/allowPhrasesKey/g)).toHaveLength(1);
   });
 });
