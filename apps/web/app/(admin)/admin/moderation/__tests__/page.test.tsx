@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 
 function openTopicOptions() {
-  fireEvent.click(screen.getByLabelText('grammar point'));
+  fireEvent.click(screen.getByLabelText('topic'));
   return screen.getAllByRole('option').map((o) => o.textContent);
 }
 
@@ -109,7 +109,7 @@ describe('ModerationPage vocabulary/phrases tabs', () => {
     fireEvent.click(screen.getByRole('tab', { name: /phrases/i }));
     expect(screen.queryByRole('button', { name: /approve all/i })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByLabelText('grammar point'));
+    fireEvent.click(screen.getByLabelText('topic'));
     fireEvent.click(screen.getByRole('option', { name: /eating out/i }));
     const lastCall = mockUseFlaggedVocab.mock.calls.at(-1)![0];
     expect(lastCall.filters).toMatchObject({ kind: 'phrase', umbrella: 'es-b1-phrases-restaurant-cafe' });
@@ -123,10 +123,42 @@ describe('ModerationPage vocabulary/phrases tabs', () => {
     expect(await screen.findByText(/approved 7/i)).toBeInTheDocument();
   });
 
+  it('switching from Phrases to Vocabulary clears the selected topic', () => {
+    render(<ModerationPage />);
+    fireEvent.click(screen.getByRole('tab', { name: /phrases/i }));
+    fireEvent.click(screen.getByLabelText('topic'));
+    fireEvent.click(screen.getByRole('option', { name: /eating out/i }));
+    expect(screen.getByRole('button', { name: /approve all 7 in this topic/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /vocabulary/i }));
+    const lastCall = mockUseFlaggedVocab.mock.calls.at(-1)![0];
+    expect(lastCall.filters.umbrella).toBeUndefined();
+    expect(screen.queryByRole('button', { name: /approve all/i })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('topic')).toHaveValue('');
+  });
+
+  it('a filter change clears the bulk-approve notice', async () => {
+    approveAll.mockResolvedValue(7);
+    render(<ModerationPage />);
+    fireEvent.click(screen.getByRole('tab', { name: /phrases/i }));
+    fireEvent.click(screen.getByLabelText('topic'));
+    fireEvent.click(screen.getByRole('option', { name: /eating out/i }));
+    fireEvent.click(screen.getByRole('button', { name: /approve all 7 in this topic/i }));
+    fireEvent.click(screen.getByRole('button', { name: /confirm/i }));
+    expect(await screen.findByText(/approved 7/i)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('level'), { target: { value: 'B2' } });
+    expect(screen.queryByText(/approved 7/i)).not.toBeInTheDocument();
+  });
+
+  it('the exercises tab keeps the grammar point label', () => {
+    render(<ModerationPage />);
+    expect(screen.getByLabelText('grammar point')).toBeInTheDocument();
+  });
+
   it('cancelling the confirm step does not approve', () => {
     render(<ModerationPage />);
     fireEvent.click(screen.getByRole('tab', { name: /phrases/i }));
-    fireEvent.click(screen.getByLabelText('grammar point'));
+    fireEvent.click(screen.getByLabelText('topic'));
     fireEvent.click(screen.getByRole('option', { name: /eating out/i }));
     fireEvent.click(screen.getByRole('button', { name: /approve all 7 in this topic/i }));
     fireEvent.click(screen.getByRole('button', { name: /cancel/i }));

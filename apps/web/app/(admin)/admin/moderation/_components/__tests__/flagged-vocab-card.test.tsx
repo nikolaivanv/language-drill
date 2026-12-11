@@ -108,6 +108,54 @@ describe('FlaggedVocabCard', () => {
     expect(onEdit).not.toHaveBeenCalled();
   });
 
+  it('rejects an empty display form', () => {
+    const { onEdit } = renderCard();
+    fireEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    fireEvent.change(screen.getByLabelText(/display form/i), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/display form/i);
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+
+  it('rejects more than 12 avoid entries', () => {
+    const { onEdit } = renderCard();
+    fireEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    const input = screen.getByLabelText(/add avoid entry/i);
+    // item already has 2; add 11 more → 13
+    for (let i = 0; i < 11; i++) {
+      fireEvent.change(input, { target: { value: `wrong ${i}` } });
+      fireEvent.click(screen.getByRole('button', { name: /^add avoid entry$/i }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/at most 12 avoid/i);
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+
+  it('accepts exactly 12 variants', () => {
+    const { onEdit } = renderCard();
+    fireEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    const input = screen.getByLabelText(/add variant/i);
+    for (let i = 0; i < 11; i++) {
+      fireEvent.change(input, { target: { value: `variant ${i}` } });
+      fireEvent.click(screen.getByRole('button', { name: /^add variant$/i }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    expect(onEdit.mock.calls[0][0].variants).toHaveLength(12);
+  });
+
+  it('rejects more than 12 variants', () => {
+    const { onEdit } = renderCard();
+    fireEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    const input = screen.getByLabelText(/add variant/i);
+    for (let i = 0; i < 12; i++) {
+      fireEvent.change(input, { target: { value: `variant ${i}` } });
+      fireEvent.click(screen.getByRole('button', { name: /^add variant$/i }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/at most 12 variants/i);
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+
   it('shows the outcome note when given', () => {
     renderCard({ note: 'Already resolved by another admin.' });
     expect(screen.getByText('Already resolved by another admin.')).toBeInTheDocument();

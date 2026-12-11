@@ -1198,7 +1198,11 @@ const PatchVocabSchema = z
     approve: z.boolean().optional(),
   })
   .strict()
-  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'At least one field is required' })
+  // `approve: false` alone is a no-op, so it does not count as a field.
+  .refine(
+    (v) => Object.entries(v).some(([k, x]) => (k === 'approve' ? x === true : x !== undefined)),
+    { message: 'At least one field is required' },
+  )
   .refine(
     (v) => {
       if (!v.variants || !v.avoid) return true;
@@ -1237,27 +1241,36 @@ admin.patch('/admin/flagged/vocab/:id', async (c) => {
     );
   }
 
+  // A bare `{ approve: true }` changes no content: it is not an edit, so the
+  // row keeps its source and no vocab.edit audit is written.
+  const changed = Object.keys(edits).filter((k) => edits[k as keyof typeof edits] !== undefined);
+  const isEdit = changed.length > 0;
+
   const updated = await db
     .update(vocabTarget)
-    .set({ ...edits, source: 'edited', ...(approve ? { status: 'approved' as const } : {}) })
+    .set({
+      ...(isEdit ? { ...edits, source: 'edited' } : {}),
+      ...(approve ? { status: 'approved' as const } : {}),
+    })
     .where(and(eq(vocabTarget.id, id), eq(vocabTarget.status, 'flagged')))
     .returning();
   const after = updated[0];
   if (!after) return c.json({ outcome: 'already_resolved' as const });
 
   const adminUserId = c.get('userId');
-  const changed = Object.keys(edits);
-  await recordAdminAction(db, {
-    adminUserId,
-    action: 'vocab.edit',
-    targetType: 'vocab_target',
-    targetId: id,
-    metadata: {
-      fields: changed,
-      ...(edits.variants !== undefined ? { variants: { before: before.variants, after: edits.variants } } : {}),
-      ...(edits.avoid !== undefined ? { avoid: { before: before.avoid, after: edits.avoid } } : {}),
-    },
-  });
+  if (isEdit) {
+    await recordAdminAction(db, {
+      adminUserId,
+      action: 'vocab.edit',
+      targetType: 'vocab_target',
+      targetId: id,
+      metadata: {
+        fields: changed,
+        ...(edits.variants !== undefined ? { variants: { before: before.variants, after: edits.variants } } : {}),
+        ...(edits.avoid !== undefined ? { avoid: { before: before.avoid, after: edits.avoid } } : {}),
+      },
+    });
+  }
   if (approve) {
     await recordAdminAction(db, {
       adminUserId,

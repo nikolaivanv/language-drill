@@ -15,6 +15,12 @@ describe('GrammarPointCombobox', () => {
     expect(input).toHaveAttribute('placeholder', expect.stringMatching(/grammar point/i));
   });
 
+  it('uses a custom aria-label when given', () => {
+    render(<GrammarPointCombobox options={options} value="" onChange={vi.fn()} ariaLabel="topic" />);
+    expect(screen.getByLabelText('topic')).toBeInTheDocument();
+    expect(screen.queryByLabelText('grammar point')).not.toBeInTheDocument();
+  });
+
   it('shows the selected option name in the input', () => {
     render(<GrammarPointCombobox options={options} value="es-a2-ser-estar" onChange={vi.fn()} />);
     expect(screen.getByLabelText('grammar point')).toHaveValue('Ser vs. estar');

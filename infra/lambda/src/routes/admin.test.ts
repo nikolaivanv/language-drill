@@ -2311,6 +2311,20 @@ describe('PATCH /admin/flagged/vocab/:id', () => {
     });
     expect((auditInserts as AnyJson[]).map((a) => a.action)).toEqual(['vocab.edit', 'flagged.approve']);
   });
+
+  it('approve:true with no edited fields approves without marking source edited or a vocab.edit audit', async () => {
+    queryQueue.push([vocabRow()], [vocabRow({ status: 'approved' })]);
+    const res = await patchVocab({ approve: true });
+    const body = (await res.json()) as AnyJson;
+    expect(body.outcome).toBe('approved');
+    expect(dbUpdate.mock.results[0]!.value.set).toHaveBeenCalledWith({ status: 'approved' });
+    expect((auditInserts as AnyJson[]).map((a) => a.action)).toEqual(['flagged.approve']);
+  });
+
+  it('400 when the body is only approve:false (nothing to do)', async () => {
+    expect((await patchVocab({ approve: false })).status).toBe(400);
+    expect(dbUpdate).not.toHaveBeenCalled();
+  });
 });
 
 describe('POST /admin/flagged/vocab/approve-all', () => {

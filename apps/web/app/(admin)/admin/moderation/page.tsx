@@ -104,6 +104,7 @@ export default function ModerationPage() {
       return next;
     });
     setConfirmingBulk(false);
+    setNotice(null);
   };
 
   const switchTab = (next: Tab) => {
@@ -156,7 +157,11 @@ export default function ModerationPage() {
   };
 
   const hasFilters = Boolean(filters.language || filters.level || filters.type || filters.grammarPoint);
-  const clearFilters = () => setFilters({});
+  const clearFilters = () => {
+    setFilters({});
+    setConfirmingBulk(false);
+    setNotice(null);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -235,6 +240,7 @@ export default function ModerationPage() {
             value={filters.grammarPoint ?? ''}
             onChange={(key) => setFilter('grammarPoint', key)}
             placeholder={vocabTab ? 'topic' : undefined}
+            ariaLabel={vocabTab ? 'topic' : undefined}
           />
         </div>
         {hasFilters ? (
