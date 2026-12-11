@@ -27,6 +27,7 @@ import {
 } from '../lib/exercise-filters';
 import { mergeSessionRows } from '../lib/session-selection';
 import { resolveTargetedDifficulty } from '../lib/targeted-difficulty';
+import { loadPhraseStats, orderRowsByPhraseNeed } from '../lib/phrase-coverage';
 import { presignAudioUrl } from '../lib/audio-url';
 import { withAudioUrl } from '../lib/dictation-content';
 import { authMiddleware } from '../middleware/auth';
@@ -217,7 +218,12 @@ sessions.post('/sessions', async (c) => {
       .limit(OVERFETCH);
 
     if (isPhrasesTarget) {
-      candidateRows = targeted;
+      // Not-yet-strong phrases first (untested, weak, strong); stable within a
+      // group, so the fresh-first order still breaks ties.
+      candidateRows = orderRowsByPhraseNeed(
+        targeted,
+        await loadPhraseStats(userId, language, grammarPointKey),
+      );
     } else if (targeted.length >= exerciseCount) {
       candidateRows = targeted;
     } else {

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { Language } from '@language-drill/shared';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PgDialect } from 'drizzle-orm/pg-core';
@@ -122,7 +123,7 @@ describe('scoringEvidenceFilter call sites', () => {
 
 describe('phrases keys stay out of generic surfaces', () => {
   it('the grammar mastery map source (grammarPointsAtOrBelow) never lists a phrases-kind point', () => {
-    for (const lang of ['ES', 'DE', 'TR'] as const) {
+    for (const lang of [Language.ES, Language.DE, Language.TR] as const) {
       const keys = grammarPointsAtOrBelow(lang, 'B2').map((p) => p.key);
       for (const k of PHRASES_KEYS) expect(keys).not.toContain(k);
     }
