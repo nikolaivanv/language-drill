@@ -54,4 +54,31 @@ describe('pickPhraseTargetSeeds', () => {
       }),
     ).toEqual([]);
   });
+
+  it('numbers each phrase occurrence (approved + slot) so its two exercises get distinct contexts', () => {
+    const picked = pickPhraseTargetSeeds({
+      targets: [B, A],
+      approvedCountByTarget: new Map([['b', 1]]),
+      count: 5,
+      perTarget: 2,
+    });
+    expect(picked.map((t) => [t.targetId, t.occurrence])).toEqual([
+      ['a', 0],
+      ['a', 1],
+      ['b', 1],
+    ]);
+  });
+
+  it("attaches the phrase's existing approved sourceTexts", () => {
+    const picked = pickPhraseTargetSeeds({
+      targets: [A, B],
+      approvedCountByTarget: new Map([['a', 1]]),
+      existingSourceTextsByTarget: new Map([['a', ['Earlier sentence.']]]),
+      count: 3,
+      perTarget: 2,
+    });
+    const a = picked.find((t) => t.targetId === 'a');
+    expect(a?.existingSourceTexts).toEqual(['Earlier sentence.']);
+    expect(picked.find((t) => t.targetId === 'b')?.existingSourceTexts).toBeUndefined();
+  });
 });

@@ -37,6 +37,21 @@ export type PhraseTargetSeed = {
   gloss: string;
   variants: string[];
   avoid: string[];
+  /**
+   * Which exercise of this phrase the draft is (0-based: approved exercises
+   * already in the pool + this slot's position among the batch's slots for the
+   * phrase). Picks a distinct per-call context directive, so the two
+   * exercises of one phrase sit in different contexts — every draft is its own
+   * Claude call, so a "vary across drafts" instruction would be inert. Set by
+   * the seed picker; absent → occurrence 0.
+   */
+  occurrence?: number;
+  /**
+   * `sourceText` of this phrase's already-approved exercises in the cell
+   * (capped), rendered as "write a different situation than". Absent/empty →
+   * no such line.
+   */
+  existingSourceTexts?: string[];
 };
 
 /** Approved exercises a phrase needs before it counts as covered. */

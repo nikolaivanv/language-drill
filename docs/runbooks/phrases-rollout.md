@@ -56,7 +56,7 @@ serving whatever Langfuse holds.
 | Prompt | Source | Operation |
 |---|---|---|
 | Phrase-target generation + validation (NEW) | `packages/ai/src/phrase-target-prompts.ts` (`PHRASE_TARGET_GENERATION_PROMPT_VERSION`, `PHRASE_TARGET_VALIDATION_PROMPT_VERSION`) | `bootstrap-prompts` (create-only) |
-| Exercise generation (EDITED: system template gained `{{phraseSection}}`, `GENERATION_PROMPT_VERSION` = `generate@2026-12-11`) | `generation-prompts.ts` | `push-prompts` |
+| Exercise generation (EDITED: system template gained `{{phraseSection}}`, `GENERATION_PROMPT_VERSION` = `generate@2026-12-11b`; the `b` bump changed only the per-draft phrase user prompt) | `generation-prompts.ts` | `push-prompts` |
 | Answer evaluation (version bumped to `evaluate@2026-12-11`) | `prompts.ts` | `push-prompts` if it reports drift |
 | Exercise validation (version bumped to `validate@2026-12-11`) | `validation-prompts.ts` | `push-prompts` if it reports drift |
 

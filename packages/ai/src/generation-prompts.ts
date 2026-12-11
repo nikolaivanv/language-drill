@@ -363,7 +363,17 @@ function renderRecentStems(recentStems: readonly string[]): string {
 // phrase renders) through a phrase variant of the translation tool. Grammar
 // cells render byte-identically (the section is ""). Template edit → Langfuse
 // push per env.
-export const GENERATION_PROMPT_VERSION = "generate@2026-12-11";
+// Bumped 2026-12-11b — distinct contexts per phrase. A phrase needs two approved
+// exercises and its slots landed consecutively with identical user prompts, so
+// both drafts tended to reuse one situation. The phrase user prompt now carries
+// a per-occurrence context directive (`PHRASE_CONTEXT_DIRECTIVES`, indexed by
+// the seed's `occurrence` = approved + slot position, so the directive differs
+// per CALL — "vary across drafts" is inert) and, when the phrase already has
+// approved exercises, quotes their `sourceText` as situations to differ from.
+// Directives describe a context shape, never an example sentence (#727). User
+// prompt only: the system template and every non-phrase prompt are
+// byte-identical; no Langfuse push is needed for this bump.
+export const GENERATION_PROMPT_VERSION = "generate@2026-12-11b";
 
 /**
  * True for a translation cell of a `kind: 'phrases'` umbrella: the one shape
@@ -1083,6 +1093,20 @@ ${modeBlock}${paraphraseBlock}${lexemeHintBlock}${coverageBlock}${digitFormBlock
  * coverage directives apply; the topic's situation comes from the system
  * prompt.
  */
+/**
+ * Per-occurrence context directives for phrase drafts, indexed by the seed's
+ * `occurrence` (mod length). Each phrase gets two exercises, generated as
+ * separate calls, so the directive must differ per call for the two contexts
+ * to differ. Context SHAPES only — speaker, sentence type, moment — never an
+ * example sentence: directive examples get copied (#727).
+ */
+export const PHRASE_CONTEXT_DIRECTIVES: readonly string[] = [
+  "a statement or request said by the person most directly involved, at the start of the situation.",
+  "a question, or a reply, said by a different person in the situation (not the one who would say it in the most obvious version), at a later moment.",
+  "someone recounting the situation afterwards (past tense or reported speech) to a person who was not there.",
+  "a complication, change of plan or small problem that comes up partway through the situation.",
+];
+
 function buildPhraseUserPrompt(
   inputs: GenerationPromptInputs,
   ordinal: number,
@@ -1099,10 +1123,20 @@ function buildPhraseUserPrompt(
     seed.avoid.length > 0
       ? `Wrong renderings learners produce — never use these in \`referenceTranslation\` or \`acceptableAnswers\`: ${quoteList(seed.avoid)}.\n`
       : "";
+  const occurrence = seed.occurrence ?? 0;
+  const contextLine = `Context for this exercise: ${
+    PHRASE_CONTEXT_DIRECTIVES[occurrence % PHRASE_CONTEXT_DIRECTIVES.length]
+  }\n`;
+  const existing = seed.existingSourceTexts ?? [];
+  const existingLine =
+    existing.length > 0
+      ? `This phrase already has an approved exercise. Write a different situation than: ${quoteList(existing)}.\n`
+      : "";
   return `Produce exercise #${ordinal + 1}.
 
 This exercise tests the ${inputs.language} phrase "${seed.phrase}"${shownAs}, meaning: ${seed.gloss}.
 ${variantsLine}${avoidLine}
+${contextLine}${existingLine}
 Write an English sentence in which "${seed.phrase}" is the most natural rendering of one span — the expression a native ${inputs.language} translator would choose for it — at CEFR ${inputs.cefrLevel} and inside the topic's situation. The English must be natural, not a word-for-word gloss of the phrase. \`referenceTranslation\` must use the phrase or one of its variants; \`acceptableAnswers\` must list the renderings with each variant. Set \`targetPhraseSpan\` to that span, copied verbatim from \`sourceText\`.
 
 Use the ${toolName} tool.`;

@@ -410,19 +410,28 @@ export async function loadApprovedPhraseTargets(
   }));
 }
 
+/** Existing approved `sourceText`s quoted per phrase in its generation prompt. */
+export const PHRASE_EXISTING_SOURCE_TEXT_CAP = 3;
+
+export type PhraseTargetPool = {
+  /** Approved exercises per target id. */
+  approvedCountByTarget: Map<string, number>;
+  /** Their `sourceText`s, at most `PHRASE_EXISTING_SOURCE_TEXT_CAP` per target. */
+  existingSourceTextsByTarget: Map<string, string[]>;
+};
+
 /**
  * Approved exercises per phrase target in this cell, keyed on
- * `content_json.targetPhrase.targetId` (the generator copies its seed there).
- * APPROVED statuses only: a flagged draft is not coverage.
+ * `content_json.targetPhrase.targetId` (the generator copies its seed there),
+ * with their `sourceText`s so a new draft can be told to write a different
+ * situation. APPROVED statuses only: a flagged draft is not coverage. One row
+ * per exercise (a phrases cell holds ≤ 2 per target), counted here.
  */
-export async function loadPhraseTargetCoverage(
-  db: Db,
-  cell: Cell,
-): Promise<Map<string, number>> {
+export async function loadPhraseTargetPool(db: Db, cell: Cell): Promise<PhraseTargetPool> {
   const rows = await db
     .select({
       targetId: sql<string>`content_json->'targetPhrase'->>'targetId'`,
-      n: sql<number>`count(*)::int`,
+      sourceText: sql<string | null>`content_json->>'sourceText'`,
     })
     .from(exercises)
     .where(
@@ -435,12 +444,21 @@ export async function loadPhraseTargetCoverage(
         sql`content_json->'targetPhrase'->>'targetId' IS NOT NULL`,
       ),
     )
-    .groupBy(sql`content_json->'targetPhrase'->>'targetId'`);
-  const counts = new Map<string, number>();
+    .orderBy(exercises.createdAt);
+  const approvedCountByTarget = new Map<string, number>();
+  const existingSourceTextsByTarget = new Map<string, string[]>();
   for (const r of rows) {
-    if (typeof r.targetId === 'string' && r.targetId) counts.set(r.targetId, Number(r.n));
+    if (typeof r.targetId !== 'string' || !r.targetId) continue;
+    approvedCountByTarget.set(r.targetId, (approvedCountByTarget.get(r.targetId) ?? 0) + 1);
+    const text = typeof r.sourceText === 'string' ? r.sourceText.replace(/\s+/g, ' ').trim() : '';
+    if (!text) continue;
+    const texts = existingSourceTextsByTarget.get(r.targetId) ?? [];
+    if (texts.length < PHRASE_EXISTING_SOURCE_TEXT_CAP) {
+      texts.push(text);
+      existingSourceTextsByTarget.set(r.targetId, texts);
+    }
   }
-  return counts;
+  return { approvedCountByTarget, existingSourceTextsByTarget };
 }
 
 /**
@@ -456,10 +474,11 @@ export async function buildPhraseTargetSeeds(
 ): Promise<PhraseTargetSeed[]> {
   const targets = await loadApprovedPhraseTargets(db, cell.language, cell.grammarPoint.key);
   if (targets.length === 0) return [];
-  const approvedCountByTarget = await loadPhraseTargetCoverage(db, cell);
+  const { approvedCountByTarget, existingSourceTextsByTarget } = await loadPhraseTargetPool(db, cell);
   return pickPhraseTargetSeeds({
     targets,
     approvedCountByTarget,
+    existingSourceTextsByTarget,
     count,
     perTarget: PHRASE_EXERCISES_PER_TARGET,
   });
