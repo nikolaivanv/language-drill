@@ -54,7 +54,7 @@ function diff(item: FlaggedVocabItem, d: Draft): FlaggedVocabEdit {
 }
 
 function ChipEditor({
-  label, noun, values, onChange, struck,
+  label, noun, values, onChange, struck, onPendingChange,
 }: {
   label: string;
   /** Singular noun for a11y labels, e.g. "variant" / "avoid entry". */
@@ -62,8 +62,14 @@ function ChipEditor({
   values: string[];
   onChange: (next: string[]) => void;
   struck?: boolean;
+  /** Reports whether the add box holds text not yet added, so Save can refuse to drop it. */
+  onPendingChange?: (hasText: boolean) => void;
 }) {
-  const [text, setText] = useState('');
+  const [text, setTextState] = useState('');
+  const setText = (v: string) => {
+    setTextState(v);
+    onPendingChange?.(v.trim().length > 0);
+  };
   const add = () => {
     const v = text.trim();
     if (!v) return;
@@ -133,14 +139,20 @@ export function FlaggedVocabCard({
 }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [unadded, setUnadded] = useState<{ variants: boolean; avoid: boolean }>({ variants: false, avoid: false });
 
   const startEdit = () => {
     setDraft(draftOf(item));
     setFormError(null);
+    setUnadded({ variants: false, avoid: false });
   };
 
   const save = async (approve: boolean) => {
     if (!draft) return;
+    if (unadded.variants || unadded.avoid) {
+      setFormError('Add or clear the text typed in the variant/avoid box before saving.');
+      return;
+    }
     const err = validate(draft);
     if (err) {
       setFormError(err);
@@ -179,8 +191,8 @@ export function FlaggedVocabCard({
             value={draft.exampleSentence}
             onChange={(v) => setDraft({ ...draft, exampleSentence: v })}
           />
-          <ChipEditor label="Variants" noun="variant" values={draft.variants} onChange={(v) => setDraft({ ...draft, variants: v })} />
-          <ChipEditor label="Avoid" noun="avoid entry" values={draft.avoid} onChange={(v) => setDraft({ ...draft, avoid: v })} struck />
+          <ChipEditor label="Variants" noun="variant" values={draft.variants} onChange={(v) => setDraft({ ...draft, variants: v })} onPendingChange={(p) => setUnadded((u) => ({ ...u, variants: p }))} />
+          <ChipEditor label="Avoid" noun="avoid entry" values={draft.avoid} onChange={(v) => setDraft({ ...draft, avoid: v })} onPendingChange={(p) => setUnadded((u) => ({ ...u, avoid: p }))} struck />
           {formError ? <p role="alert" className="text-[12px] text-red-600">{formError}</p> : null}
           {note ? <p className="text-[12px] text-ink-soft">{note}</p> : null}
           <div className="flex gap-2">

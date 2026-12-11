@@ -158,6 +158,8 @@ describe('flagged vocab hooks', () => {
     expect(keys).toContainEqual(['admin', 'flagged', 'vocab']);
     expect(keys).toContainEqual(['phrases', 'topics']);
     expect(keys).toContainEqual(['phrases', 'topic']);
+    expect(keys).toContainEqual(['vocab', 'topics']);
+    expect(keys).toContainEqual(['vocab', 'topic']);
   });
 
   it('useEditFlaggedVocab PATCHes the edit (empty lists allowed) and returns outcome + item', async () => {

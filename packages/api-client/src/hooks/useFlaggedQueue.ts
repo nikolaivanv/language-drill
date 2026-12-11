@@ -79,6 +79,8 @@ function invalidateVocabViews(queryClient: ReturnType<typeof useQueryClient>) {
   // Approving/editing changes what the public-to-learner Phrases pages show.
   void queryClient.invalidateQueries({ queryKey: ['phrases', 'topics'] });
   void queryClient.invalidateQueries({ queryKey: ['phrases', 'topic'] });
+  void queryClient.invalidateQueries({ queryKey: ['vocab', 'topics'] });
+  void queryClient.invalidateQueries({ queryKey: ['vocab', 'topic'] });
 }
 
 export function useFlaggedVocab({

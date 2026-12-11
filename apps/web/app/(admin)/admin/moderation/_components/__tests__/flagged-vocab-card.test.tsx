@@ -89,6 +89,19 @@ describe('FlaggedVocabCard', () => {
     expect(onEdit).toHaveBeenCalledWith({ gloss: 'Check, please', approve: true });
   });
 
+  it('refuses to save while text typed in an add box has not been added', () => {
+    const { onEdit } = renderCard();
+    fireEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+    fireEvent.change(screen.getByLabelText(/add avoid entry/i), { target: { value: 'pagar la factura' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/add or clear the text/i);
+    expect(onEdit).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/add avoid entry/i), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText(/gloss/i), { target: { value: 'Check, please' } });
+    fireEvent.click(screen.getByRole('button', { name: /^save$/i }));
+    expect(onEdit).toHaveBeenCalledWith({ gloss: 'Check, please' });
+  });
+
   it('shows a validation message and does not save when a value is in both lists', () => {
     const { onEdit } = renderCard();
     fireEvent.click(screen.getByRole('button', { name: /^edit$/i }));
