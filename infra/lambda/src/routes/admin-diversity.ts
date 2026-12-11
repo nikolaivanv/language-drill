@@ -61,6 +61,7 @@ type BuiltSeed =
   | { kind: 'curated'; source: string; poolSize: number; usedCount: number; unused: string[] }
   | { kind: 'frequency-band'; band: string; rankMax: number; distinctSeeds: number; unlabelledRows: number }
   | { kind: 'vocab-target' }
+  | { kind: 'phrase-target' }
   | { kind: 'none' };
 
 type BuiltCell = {

@@ -22,3 +22,22 @@ export type PhraseTopicSlug = (typeof PHRASE_TOPIC_SKELETON)[number]['slug'];
 export function phraseTopicKey(language: string, level: string, slug: PhraseTopicSlug): string {
   return `${language.toLowerCase()}-${level.toLowerCase()}-phrases-${slug}`;
 }
+
+/**
+ * One curated phrase handed to the translation generator as a per-draft seed
+ * (an approved `vocab_target` row of a phrases umbrella). Lives here, not in
+ * `@language-drill/db`, so `@language-drill/ai` can type `GenerationSpec`
+ * without importing db. `phrase` is the canonical lemma, `displayForm` the
+ * learner-facing form with slots.
+ */
+export type PhraseTargetSeed = {
+  targetId: string;
+  phrase: string;
+  displayForm: string;
+  gloss: string;
+  variants: string[];
+  avoid: string[];
+};
+
+/** Approved exercises a phrase needs before it counts as covered. */
+export const PHRASE_EXERCISES_PER_TARGET = 2;

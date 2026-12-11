@@ -51,6 +51,8 @@ import {
   type CoverageTags,
   type LearningLanguage,
   normalizeWord,
+  PHRASE_EXERCISES_PER_TARGET,
+  type PhraseTargetSeed,
 } from '@language-drill/shared';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 
@@ -72,6 +74,7 @@ import type { Cell } from './cells';
 import { fetchFreeWritingPromptSummaries } from './free-writing-dedup';
 import { runGeneratorPool } from './generator-pool';
 import { runOutcomePool } from './outcome-pool';
+import { pickPhraseTargetSeeds } from './phrase-target-seed';
 import { pickConjugationSeeds, pickSeeds } from './seed-picker';
 import { seedKindFor } from './seed-kind';
 import { VOCAB_MAX_PER_WORD } from './validate-and-insert';
@@ -367,6 +370,97 @@ export async function loadApprovedVocabTargets(
       return (a.freqRank ?? Number.MAX_SAFE_INTEGER) - (b.freqRank ?? Number.MAX_SAFE_INTEGER);
     })
     .map((r) => ({ lemma: r.lemma, displayForm: r.displayForm }));
+}
+
+/**
+ * Approved phrase targets of a phrases umbrella, as generator seeds. Empty when
+ * nothing is approved yet — the caller then requests zero drafts.
+ */
+export async function loadApprovedPhraseTargets(
+  db: Db,
+  language: string,
+  umbrellaKey: string,
+): Promise<PhraseTargetSeed[]> {
+  const rows = await db
+    .select({
+      id: vocabTarget.id,
+      lemma: vocabTarget.lemma,
+      displayForm: vocabTarget.displayForm,
+      gloss: vocabTarget.gloss,
+      variants: vocabTarget.variants,
+      avoid: vocabTarget.avoid,
+    })
+    .from(vocabTarget)
+    .where(
+      and(
+        eq(vocabTarget.language, language),
+        eq(vocabTarget.umbrellaKey, umbrellaKey),
+        eq(vocabTarget.status, 'approved'),
+      ),
+    );
+  return rows.map((r) => ({
+    targetId: r.id,
+    phrase: r.lemma,
+    displayForm: r.displayForm,
+    gloss: r.gloss,
+    variants: [...(r.variants ?? [])],
+    avoid: [...(r.avoid ?? [])],
+  }));
+}
+
+/**
+ * Approved exercises per phrase target in this cell, keyed on
+ * `content_json.targetPhrase.targetId` (the generator copies its seed there).
+ * APPROVED statuses only: a flagged draft is not coverage.
+ */
+export async function loadPhraseTargetCoverage(
+  db: Db,
+  cell: Cell,
+): Promise<Map<string, number>> {
+  const rows = await db
+    .select({
+      targetId: sql<string>`content_json->'targetPhrase'->>'targetId'`,
+      n: sql<number>`count(*)::int`,
+    })
+    .from(exercises)
+    .where(
+      and(
+        eq(exercises.language, cell.language),
+        eq(exercises.difficulty, cell.cefrLevel),
+        eq(exercises.type, cell.exerciseType),
+        eq(exercises.grammarPointKey, cell.grammarPoint.key),
+        inArray(exercises.reviewStatus, ['auto-approved', 'manual-approved']),
+        sql`content_json->'targetPhrase'->>'targetId' IS NOT NULL`,
+      ),
+    )
+    .groupBy(sql`content_json->'targetPhrase'->>'targetId'`);
+  const counts = new Map<string, number>();
+  for (const r of rows) {
+    if (typeof r.targetId === 'string' && r.targetId) counts.set(r.targetId, Number(r.n));
+  }
+  return counts;
+}
+
+/**
+ * Per-draft phrase seeds for a phrases cell: deficit-ranked over the approved
+ * targets, at most `PHRASE_EXERCISES_PER_TARGET` approved exercises each. May
+ * return fewer than `count` (or none) — the cell then asks only for what it
+ * can seed. The coverage query is skipped when there are no targets.
+ */
+export async function buildPhraseTargetSeeds(
+  db: Db,
+  cell: Cell,
+  count: number,
+): Promise<PhraseTargetSeed[]> {
+  const targets = await loadApprovedPhraseTargets(db, cell.language, cell.grammarPoint.key);
+  if (targets.length === 0) return [];
+  const approvedCountByTarget = await loadPhraseTargetCoverage(db, cell);
+  return pickPhraseTargetSeeds({
+    targets,
+    approvedCountByTarget,
+    count,
+    perTarget: PHRASE_EXERCISES_PER_TARGET,
+  });
 }
 
 /**
@@ -705,6 +799,14 @@ export async function buildSeedWords(
 ): Promise<readonly (string | null)[] | undefined> {
   const kind = seedKindFor(cell);
   if (kind === null) return undefined;
+
+  if (kind === 'phrase-target') {
+    // Never `undefined` (= free generation): an un-authored phrases umbrella
+    // yields [] and the cell requests zero drafts. `priorSeeds` is unused —
+    // deficit ranking replaces the one-shot exclude (a phrase needs two).
+    const seeds = await buildPhraseTargetSeeds(db, cell, count);
+    return seeds.map((t) => t.targetId);
+  }
 
   if (kind === 'vocab-target') {
     const targets = await loadApprovedVocabTargets(db, cell.language, cell.grammarPoint.key);
@@ -1050,18 +1152,22 @@ export async function runOneCell(input: RunOneCellInput): Promise<CellResult> {
               ? await fetchPriorStems(db, cell)
               : undefined;
 
-    const rawSeedWords = await buildCellSeedWords(
-      db,
-      cell,
-      args.count,
-      args.batchSeed,
-      args.coverageTargets,
-    );
-    // A curated vocab_recall cell asks only for the drafts it can seed; the
-    // audit row records that count so a zero-draft run reads as nothing
-    // requested (low-yield threshold 0), not as a failed batch.
+    // A phrases cell seeds each draft with one curated phrase; `seedWords`
+    // carries the target ids (persisted as content_json.seedWord) and
+    // `phraseTargets` the aligned phrase payload for the generator.
+    const cellSeedKind = seedKindFor(cell);
+    const phraseTargets =
+      cellSeedKind === 'phrase-target'
+        ? await buildPhraseTargetSeeds(db, cell, args.count)
+        : undefined;
+    const rawSeedWords = phraseTargets
+      ? phraseTargets.map((t) => t.targetId)
+      : await buildCellSeedWords(db, cell, args.count, args.batchSeed, args.coverageTargets);
+    // A curated vocab_recall or phrases cell asks only for the drafts it can
+    // seed; the audit row records that count so a zero-draft run reads as
+    // nothing requested (low-yield threshold 0), not as a failed batch.
     const { seeds: seedWords, count } =
-      seedKindFor(cell) === 'vocab-target'
+      cellSeedKind === 'vocab-target' || cellSeedKind === 'phrase-target'
         ? capToSeededTargets(rawSeedWords, args.count)
         : { seeds: rawSeedWords, count: args.count };
     if (count !== args.count) {
@@ -1090,6 +1196,7 @@ export async function runOneCell(input: RunOneCellInput): Promise<CellResult> {
       // type, so passing it for every cell is harmless.
       levelScopePoints: grammarPointsAtOrBelow(cell.language, cell.cefrLevel),
       seedWords,
+      phraseTargets,
       coverageTargets: args.coverageTargets,
       topicTargets: args.topicTargets,
       // Per-cell generator model (Haiku 5.5 for ES/DE A1–B1, Sonnet 4.6

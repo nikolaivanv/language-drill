@@ -283,6 +283,18 @@ function rowsToFillAllCellsExcept(
 
 /** First Round-1 `vocab_recall` cell for `es-a1-vocab-food-drink` — a stable,
  *  real curriculum umbrella used by the Spec 2 coverage-aware `need` tests. */
+function esRestaurantPhrasesCell(): Cell {
+  const cell = allRoundOneCells().find(
+    (c) =>
+      c.exerciseType === 'translation' &&
+      c.grammarPoint.key === 'es-b1-phrases-restaurant-cafe',
+  );
+  if (cell === undefined) {
+    throw new Error('es-b1-phrases-restaurant-cafe translation cell not in curriculum');
+  }
+  return cell;
+}
+
 function esFoodDrinkVocabCell(): Cell {
   const cell = allRoundOneCells().find(
     (c) =>
@@ -1042,7 +1054,9 @@ describe('scheduler run-level cell cap', () => {
   it('caps enqueued cells at SCHEDULER_MAX_CELLS_PER_RUN and logs the deferred count', async () => {
     process.env['SCHEDULER_MAX_CELLS_PER_RUN'] = '3';
     // Empty rows → every round-1 cell is under target; there are far more than 3.
-    const total = allRoundOneCells().length;
+    // Phrases cells are excluded: with no approved phrase targets they are
+    // skipped outright, never enqueued or deferred.
+    const total = allRoundOneCells().filter((c) => c.grammarPoint.kind !== 'phrases').length;
     expect(total).toBeGreaterThan(3);
     mockGroupBy.mockResolvedValueOnce([]);
 
@@ -1341,5 +1355,78 @@ describe('scheduler Spec 2: vocab-target coverage-aware need', () => {
     // resolveCellTarget(subject) is the flat vocab_recall cap (10); raw
     // approved-pool count is 4 → need = 6.
     expect(subjectMsg!.spec.count).toBe(resolveCellTarget(subject) - 4);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phrases (Task 6 / R7) — a phrases translation cell is measured in exercise
+// slots: target = 2 × approved targets, approvedInPool = Σ min(approved, 2).
+// Reads 3 and 4 of the bare-where chain (after the two vocab-target reads) are
+// the approved phrase targets and the approved phrase exercises.
+// ---------------------------------------------------------------------------
+
+describe('scheduler: phrase-target coverage', () => {
+  function subjectMessage(subject: Cell) {
+    return capturedBatches()
+      .flatMap(decodeBatch)
+      .map((m) => parseGenerationJobMessage(m))
+      .find(
+        (m) =>
+          m.spec.grammarPointKey === subject.grammarPoint.key &&
+          m.spec.cefrLevel === subject.cefrLevel &&
+          m.spec.language === subject.language &&
+          m.spec.exerciseType === subject.exerciseType,
+      );
+  }
+
+  it('3 approved targets at {2,1,0} approved exercises → enqueues the 3 missing exercises', async () => {
+    const subject = esRestaurantPhrasesCell();
+    mockGroupBy.mockResolvedValueOnce(rowsToFillAllCellsExcept(new Set([subject.cellKey]), 0));
+    mockWhereResult.mockResolvedValueOnce([]); // vocab targets
+    mockWhereResult.mockResolvedValueOnce([]); // vocab exercises
+    const umbrella = { language: subject.language, umbrellaKey: subject.grammarPoint.key };
+    mockWhereResult.mockResolvedValueOnce([
+      { id: 't1', ...umbrella },
+      { id: 't2', ...umbrella },
+      { id: 't3', ...umbrella },
+    ]);
+    mockWhereResult.mockResolvedValueOnce([
+      { ...umbrella, targetId: 't1' },
+      { ...umbrella, targetId: 't1' },
+      { ...umbrella, targetId: 't2' },
+    ]);
+
+    await handler();
+
+    const msg = subjectMessage(subject);
+    expect(msg).toBeDefined();
+    // target 6 (2 × 3 targets) − approvedInPool 3 (2 + 1 + 0) = 3 missing.
+    expect(msg!.spec.count).toBe(3);
+  });
+
+  it('skips a phrases umbrella with zero approved targets, even with an empty pool', async () => {
+    const subject = esRestaurantPhrasesCell();
+    mockGroupBy.mockResolvedValueOnce(rowsToFillAllCellsExcept(new Set([subject.cellKey]), 0));
+
+    await handler();
+
+    expect(subjectMessage(subject)).toBeUndefined();
+  });
+
+  it('stops once every approved target has two approved exercises', async () => {
+    const subject = esRestaurantPhrasesCell();
+    mockGroupBy.mockResolvedValueOnce(rowsToFillAllCellsExcept(new Set([subject.cellKey]), 0));
+    mockWhereResult.mockResolvedValueOnce([]);
+    mockWhereResult.mockResolvedValueOnce([]);
+    const umbrella = { language: subject.language, umbrellaKey: subject.grammarPoint.key };
+    mockWhereResult.mockResolvedValueOnce([{ id: 't1', ...umbrella }]);
+    mockWhereResult.mockResolvedValueOnce([
+      { ...umbrella, targetId: 't1' },
+      { ...umbrella, targetId: 't1' },
+    ]);
+
+    await handler();
+
+    expect(subjectMessage(subject)).toBeUndefined();
   });
 });

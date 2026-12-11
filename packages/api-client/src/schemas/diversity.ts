@@ -42,6 +42,7 @@ export const DiversitySeedSchema = z.discriminatedUnion('kind', [
     unlabelledRows: z.number(),
   }),
   z.object({ kind: z.literal('vocab-target') }),
+  z.object({ kind: z.literal('phrase-target') }),
   z.object({ kind: z.literal('none') }),
 ]);
 

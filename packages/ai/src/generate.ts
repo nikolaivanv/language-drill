@@ -27,6 +27,7 @@ import {
   Language,
   deterministicUuid,
   type GrammarPoint,
+  type PhraseTargetSeed,
   type SentenceConstructionContent,
   TOPIC_HINT_VALUES,
   type TranslationContent,
@@ -759,6 +760,13 @@ export type GenerationSpec = {
    * (task 15); `undefined` → every ordinal unseeded.
    */
   seedWords?: readonly (string | null)[];
+  /**
+   * Phrases cells only: the curated phrase each ordinal must test, aligned
+   * with `seedWords` (`seedWords[i] === phraseTargets[i].targetId`). Resolved
+   * by `runOneCell` from the umbrella's approved `vocab_target` rows (ai must
+   * not import db). `undefined` for every non-phrases cell.
+   */
+  phraseTargets?: readonly (PhraseTargetSeed | null)[];
   /**
    * Phase 2 coverage controller: explicit per-ordinal axis targets
    * (`coverageTargets[ordinal]`) from the scheduler. `undefined` → no coverage
