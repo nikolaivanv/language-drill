@@ -138,3 +138,36 @@ describe("routeValidationResult — reason codes, detail, and ordering", () => {
     expect(decision.flaggedReasons).toEqual([]);
   });
 });
+
+describe("routeValidationResult — target-phrase-unnatural", () => {
+  it("rejects deterministically on the tagged reason, even with a high score", () => {
+    const d = routeValidationResult(
+      withResult({
+        qualityScore: 0.95,
+        flaggedReasons: ["Target-Phrase-Unnatural: 'x' is literal"],
+      }),
+    );
+    expect(d.reviewStatus).toBe("rejected");
+    expect(d.flaggedReasons).toEqual([
+      {
+        code: GenerationReasonCode.TargetPhraseUnnatural,
+        detail: "Target-Phrase-Unnatural: 'x' is literal",
+      },
+    ]);
+  });
+
+  it("matches the tag anywhere in the reason", () => {
+    const d = routeValidationResult(
+      withResult({ flaggedReasons: ["note: target-phrase-unnatural (avoid entry)"] }),
+    );
+    expect(d.reviewStatus).toBe("rejected");
+  });
+
+  it("leaves other drafts unaffected", () => {
+    expect(
+      routeValidationResult(withResult({ flaggedReasons: ["some other note"] }))
+        .reviewStatus,
+    ).toBe("auto-approved"); // unchanged: a free-form note alone never flagged
+    expect(routeValidationResult(PASSING).reviewStatus).toBe("auto-approved");
+  });
+});

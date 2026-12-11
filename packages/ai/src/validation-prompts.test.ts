@@ -691,7 +691,23 @@ describe("buildValidationUserPrompt", () => {
     expect(withTp).toContain("gave up");
     expect(withTp).toContain("target-phrase-unnatural");
     expect(withTp).toContain("native translator");
-    expect(withTp.startsWith(without.split("\n\nScore the dimensions")[0])).toBe(true);
+    expect(without).toBe(
+      `## Validate this Translation exercise
+
+**Spec:** language=${baseSpec.language}, cefrLevel=${baseSpec.cefrLevel}, grammar point=${baseSpec.grammarPoint.key}
+**Instructions:** Translate to Spanish.
+**Source Text (EN):** He finally gave up.
+**Target Language:** ES
+**Reference Translation:** Por fin tiró la toalla.
+**Acceptable Answers (structurally-different renderings, also accepted):** (none declared — the source must admit only one natural structure)
+
+Score the dimensions in the system prompt and submit via the tool.
+
+**Coverage tags (descriptive only — do NOT change qualityScore based on these):** also fill the \`coverage\` object with the realized value(s) for this draft:
+- \`coverage.person\`: the grammatical person/number the target answer realizes (1sg/2sg/3sg/1pl/2pl/3pl). Report what the draft ACTUALLY produced, not what was requested.
+- \`coverage.polarity\`: whether the target sentence is affirmative or negative.
+- \`coverage.sentenceType\`: the clause type of the target sentence (declarative/interrogative/imperative).`,
+    );
   });
 
   it("renders a vocab_recall draft with every documented field + Spec preamble", () => {

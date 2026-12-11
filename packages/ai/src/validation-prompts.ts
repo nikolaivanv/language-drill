@@ -546,7 +546,7 @@ function renderTargetPhraseCheck(content: TranslationContent): string {
 **Accepted Variants:** ${variants}
 **Avoid (literal / mis-collocated renderings):** ${avoid}
 **English Span:** ${tp.englishSpan}
-Check that a reasonable native translator would naturally render the English span with the target phrase or one of its variants. If not, add the tag \`target-phrase-unnatural\` to \`flaggedReasons\` AND cap \`qualityScore\` at 0.6 so the draft routes to review. The same flag applies when the Reference Translation uses neither the target phrase nor a variant, or when Acceptable Answers contains an Avoid entry.`;
+Check that a reasonable native translator would naturally render the English span with the target phrase or one of its variants. If not, add the tag \`target-phrase-unnatural\` to \`flaggedReasons\` (the draft is then rejected automatically; no score adjustment is needed). The same flag applies when the Reference Translation uses neither the target phrase nor a variant, or when Acceptable Answers contains an Avoid entry.`;
 }
 
 function buildTranslationValidationUserPrompt(
