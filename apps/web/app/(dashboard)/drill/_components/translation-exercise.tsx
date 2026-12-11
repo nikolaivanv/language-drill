@@ -55,7 +55,8 @@ const SEVERITY_COLOR: Record<EvaluationError['severity'], string> = {
 
 /**
  * Phrase translations only: the evaluator's verdict on the target phrase.
- * `avoided` = a correct workaround, so name the phrase natives would also
+ * `avoided` = the phrase was not used (the answer itself is graded
+ * separately and may still fail), so name the phrase natives would also
  * use; `mis-collocated` = a calque / wrong collocate, so show the phrase as
  * the correction. `used` (or no verdict / no target phrase) adds nothing.
  */
@@ -70,7 +71,7 @@ function PhraseUseNote({
   if (phraseUse === 'avoided') {
     return (
       <p data-testid="phrase-use" className="t-body text-ink-soft">
-        Correct — natives would also say «{phrase}»
+        Natives would also say «{phrase}»
       </p>
     );
   }

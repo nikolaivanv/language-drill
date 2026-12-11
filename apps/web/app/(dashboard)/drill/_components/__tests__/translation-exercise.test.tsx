@@ -471,15 +471,18 @@ describe('phrase feedback (phraseUse)', () => {
   it('avoided: names the phrase natives would also say', () => {
     renderTranslation({ content: phraseContent, submission: withPhraseUse('avoided') });
     expect(screen.getByTestId('phrase-use')).toHaveTextContent(
-      'Correct — natives would also say «pedir la cuenta»',
+      'Natives would also say «pedir la cuenta»',
     );
+    // phraseUse says nothing about the answer's score, so the note must not
+    // call it correct (a failed answer can also avoid the phrase).
+    expect(screen.getByTestId('phrase-use')).not.toHaveTextContent(/correct/i);
   });
 
   it('mis-collocated: shows the phrase as the correction', () => {
     renderTranslation({ content: phraseContent, submission: withPhraseUse('mis-collocated') });
     const note = screen.getByTestId('phrase-use');
     expect(note).toHaveTextContent('pedir la cuenta');
-    expect(note).not.toHaveTextContent(/natives would also say/);
+    expect(note).not.toHaveTextContent(/would also say/i);
     expect(screen.getByTestId('phrase-correction')).toHaveTextContent('pedir la cuenta');
   });
 
