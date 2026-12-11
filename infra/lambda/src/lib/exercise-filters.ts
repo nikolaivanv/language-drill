@@ -3,6 +3,7 @@ import {
   exercises as exercisesTable,
   userExerciseHistory,
   scoringEvidenceFilter,
+  listedPhraseExerciseFilter,
 } from '@language-drill/db';
 import { inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 
@@ -182,3 +183,12 @@ export function freshFirstOrderBy(userId: string) {
  *     quo, not better.
  */
 export { scoringEvidenceFilter };
+
+/**
+ * Re-exported from `@language-drill/db` (where `listedPhraseTargetFilter`, its
+ * vocab_target twin, also lives): keeps a phrases-topic exercise only while its
+ * `content_json.targetPhrase.targetId` names an approved pos='phrase' target of
+ * the same umbrella. Call site: routes/sessions.ts POST /sessions targeted
+ * phrases pull.
+ */
+export { listedPhraseExerciseFilter };

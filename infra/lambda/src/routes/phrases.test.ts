@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 
 const targetQueue: unknown[][] = [];
 const mockLoadStats = vi.fn();
+const mockListedPhraseTargetFilter = vi.fn(() => ({ __mockToken: 'listed-phrase-target-filter' }));
 
 function builder(queue: unknown[][]): unknown {
   const b: Record<string, unknown> = {
@@ -39,6 +40,7 @@ vi.mock('@language-drill/db', () => ({
   vocabTarget: { language: 'l', umbrellaKey: 'u', pos: 'p', status: 's', id: 'id', displayForm: 'd' },
   exercises: {},
   userExerciseHistory: {},
+  listedPhraseTargetFilter: () => mockListedPhraseTargetFilter(),
   ALL_CURRICULA: POINTS,
   getGrammarPoint: (k: string) => POINTS.find((p) => p.key === k),
   curriculumOrderOf: (k: string) => POINTS.findIndex((p) => p.key === k),
@@ -86,6 +88,8 @@ describe('phrases routes', () => {
         strong: 1,
       },
     ]);
+    // Listed = the shared approved + pos='phrase' predicate (generation uses it too).
+    expect(mockListedPhraseTargetFilter).toHaveBeenCalledTimes(1);
   });
 
   it('topic detail: phrases with derived state', async () => {
@@ -100,6 +104,7 @@ describe('phrases routes', () => {
     expect(body.key).toBe('es-b1-phrases-restaurant-cafe');
     expect(body.scenarioKeys).toEqual(['s1']);
     expect(body.phrases.map((p: AnyJson) => p.state)).toEqual(['practiced-strong', 'not-yet']);
+    expect(mockListedPhraseTargetFilter).toHaveBeenCalledTimes(1);
   });
 
   it('404 for unknown and non-phrases keys', async () => {

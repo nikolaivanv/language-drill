@@ -23,6 +23,7 @@ import {
   freshFirstOrderBy,
   inCurriculumFilter,
   inCurriculumSql,
+  listedPhraseExerciseFilter,
   scoringEvidenceFilter,
 } from '../lib/exercise-filters';
 import { mergeSessionRows } from '../lib/session-selection';
@@ -206,9 +207,16 @@ sessions.post('/sessions', async (c) => {
   if (grammarPointKey) {
     // Over-fetch targeted rows; fill any shortfall from the broader pool.
     // A phrases topic admits its own key past the curriculum filter and gets
-    // no top-up (below): a short pull just yields a shorter session.
+    // no top-up (below): a short pull just yields a shorter session. It also
+    // keeps only rows whose phrase is still LISTED (approved, pos='phrase' —
+    // the topic page's predicate): un-approving a phrase must take its
+    // exercises out of the drill even before they are demoted.
     const targetedWhere = isPhrasesTarget
-      ? [...commonWhere, inCurriculumFilter(exercisesTable, { allowPhrasesKey: grammarPointKey })]
+      ? [
+          ...commonWhere,
+          inCurriculumFilter(exercisesTable, { allowPhrasesKey: grammarPointKey }),
+          listedPhraseExerciseFilter(),
+        ]
       : baseWhere;
     const targeted = await db
       .select()

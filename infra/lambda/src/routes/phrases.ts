@@ -8,6 +8,7 @@ import { Hono } from 'hono';
 import { and, asc, eq } from 'drizzle-orm';
 import {
   vocabTarget,
+  listedPhraseTargetFilter,
   getGrammarPoint,
   curriculumOrderOf,
   ALL_CURRICULA,
@@ -27,8 +28,7 @@ const phraseWhere = (language: string, umbrellaKey: string) =>
   and(
     eq(vocabTarget.language, language),
     eq(vocabTarget.umbrellaKey, umbrellaKey),
-    eq(vocabTarget.pos, 'phrase'),
-    eq(vocabTarget.status, 'approved'),
+    listedPhraseTargetFilter(),
   );
 
 phrases.get('/phrases/topics/:umbrellaKey', async (c) => {
@@ -73,11 +73,7 @@ phrases.get('/phrases/topics', async (c) => {
     .select({ id: vocabTarget.id, umbrellaKey: vocabTarget.umbrellaKey })
     .from(vocabTarget)
     .where(
-      and(
-        eq(vocabTarget.language, language),
-        eq(vocabTarget.pos, 'phrase'),
-        eq(vocabTarget.status, 'approved'),
-      ),
+      and(eq(vocabTarget.language, language), listedPhraseTargetFilter()),
     );
 
   const byUmbrella = new Map<string, string[]>();

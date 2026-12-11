@@ -74,6 +74,7 @@ import type { Cell } from './cells';
 import { fetchFreeWritingPromptSummaries } from './free-writing-dedup';
 import { runGeneratorPool } from './generator-pool';
 import { runOutcomePool } from './outcome-pool';
+import { listedPhraseTargetFilter } from '../vocab-target/listed-phrase';
 import { pickPhraseTargetSeeds } from './phrase-target-seed';
 import { pickConjugationSeeds, pickSeeds } from './seed-picker';
 import { seedKindFor } from './seed-kind';
@@ -373,7 +374,8 @@ export async function loadApprovedVocabTargets(
 }
 
 /**
- * Approved phrase targets of a phrases umbrella, as generator seeds. Empty when
+ * Listed phrase targets (approved AND pos='phrase' — `listedPhraseTargetFilter`,
+ * the topic page's predicate) of a phrases umbrella, as generator seeds. Empty when
  * nothing is approved yet — the caller then requests zero drafts.
  */
 export async function loadApprovedPhraseTargets(
@@ -395,7 +397,7 @@ export async function loadApprovedPhraseTargets(
       and(
         eq(vocabTarget.language, language),
         eq(vocabTarget.umbrellaKey, umbrellaKey),
-        eq(vocabTarget.status, 'approved'),
+        listedPhraseTargetFilter(),
       ),
     );
   return rows.map((r) => ({

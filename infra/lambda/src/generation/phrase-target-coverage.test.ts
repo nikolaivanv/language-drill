@@ -5,10 +5,14 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import type { Db } from '@language-drill/db';
 
 import {
   computePhraseTargetCoverage,
   computePhraseTargetCoveragePerUmbrella,
+  loadPhraseTargetCoveragePerUmbrella,
 } from './phrase-target-coverage';
 
 describe('computePhraseTargetCoverage', () => {
@@ -81,5 +85,30 @@ describe('computePhraseTargetCoveragePerUmbrella', () => {
       coveredTargets: 0,
       need: 2,
     });
+  });
+});
+
+describe('loadPhraseTargetCoveragePerUmbrella', () => {
+  it('counts only LISTED targets (approved AND pos=phrase), the topic page predicate', async () => {
+    const wheres: unknown[] = [];
+    const queue: unknown[][] = [[{ id: 't1', language: 'ES', umbrellaKey: 'es-b1-phrases-restaurant-cafe' }], []];
+    const db = {
+      select: () => {
+        const result = Promise.resolve(queue.shift() ?? []);
+        const chain = {
+          from: () => chain,
+          where: (w: unknown) => {
+            wheres.push(w);
+            return result;
+          },
+        };
+        return chain;
+      },
+    } as unknown as Db;
+    const out = await loadPhraseTargetCoveragePerUmbrella(db, ['es-b1-phrases-restaurant-cafe']);
+    expect(out.get('ES|es-b1-phrases-restaurant-cafe')).toMatchObject({ approvedTargets: 1 });
+    const { sql, params } = new PgDialect().sqlToQuery(wheres[0] as SQL);
+    expect(sql).toContain('"vocab_target"."pos" = $');
+    expect(params).toEqual(expect.arrayContaining(['approved', 'phrase', 'es-b1-phrases-restaurant-cafe']));
   });
 });

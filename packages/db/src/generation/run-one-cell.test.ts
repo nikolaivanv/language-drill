@@ -36,7 +36,8 @@ import {
   REJECTED_BRANCH_CODES,
   type LearningLanguage,
 } from '@language-drill/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, type SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import {
   afterAll,
   afterEach,
@@ -1948,15 +1949,21 @@ describe('buildSeedWords — contextual_paraphrase (curated pool, no DB)', () =>
 function queuedSelectDb(queue: ReadonlyArray<ReadonlyArray<Record<string, unknown>>>): {
   db: Db;
   updates: Array<Record<string, unknown>>;
+  /** The `where` argument of each select, in call order. */
+  wheres: unknown[];
 } {
   let i = 0;
   const updates: Array<Record<string, unknown>> = [];
+  const wheres: unknown[] = [];
   const db = {
     select: () => {
       const result = Promise.resolve(queue[i++] ?? []);
       const chain = {
         from: () => chain,
-        where: () => chain,
+        where: (w: unknown) => {
+          wheres.push(w);
+          return chain;
+        },
         groupBy: () => chain,
         having: () => chain,
         orderBy: () => chain,
@@ -1973,7 +1980,7 @@ function queuedSelectDb(queue: ReadonlyArray<ReadonlyArray<Record<string, unknow
       },
     }),
   } as unknown as Db;
-  return { db, updates };
+  return { db, updates, wheres };
 }
 
 function phrasesTranslationCell(): Cell {
@@ -2026,6 +2033,14 @@ describe('buildSeedWords — phrase-target (no DB)', () => {
       variants: ['para llevar (var)'],
       avoid: [],
     });
+  });
+
+  it('loads only LISTED targets (approved AND pos=phrase), the same predicate as the topic page', async () => {
+    const { db, wheres } = queuedSelectDb([[phraseRow('t-a', 'para llevar')], []]);
+    await buildPhraseTargetSeeds(db, phrasesTranslationCell(), 2);
+    const { sql, params } = new PgDialect().sqlToQuery(wheres[0] as SQL);
+    expect(sql).toContain('"vocab_target"."pos" = $');
+    expect(params).toEqual(expect.arrayContaining(['approved', 'phrase', 'es-b1-phrases-restaurant-cafe']));
   });
 });
 

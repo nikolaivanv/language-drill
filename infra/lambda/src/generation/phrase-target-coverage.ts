@@ -13,7 +13,7 @@
  */
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { exercises, vocabTarget, type Db } from '@language-drill/db';
+import { exercises, listedPhraseTargetFilter, vocabTarget, type Db } from '@language-drill/db';
 import { PHRASE_EXERCISES_PER_TARGET } from '@language-drill/shared';
 
 export type PhraseTargetCoverage = {
@@ -89,7 +89,8 @@ export function computePhraseTargetCoveragePerUmbrella(
 }
 
 /**
- * Two reads scoped to the given phrases umbrellas (approved targets; approved
+ * Two reads scoped to the given phrases umbrellas (listed targets — approved AND
+ * pos='phrase', `listedPhraseTargetFilter`, the topic page's predicate; approved
  * translation exercises carrying a target id) + combine. No query when there
  * are no phrases umbrellas.
  */
@@ -107,7 +108,7 @@ export async function loadPhraseTargetCoveragePerUmbrella(
       umbrellaKey: vocabTarget.umbrellaKey,
     })
     .from(vocabTarget)
-    .where(and(eq(vocabTarget.status, 'approved'), inArray(vocabTarget.umbrellaKey, keys)));
+    .where(and(listedPhraseTargetFilter(), inArray(vocabTarget.umbrellaKey, keys)));
 
   const exRows = await db
     .select({

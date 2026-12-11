@@ -175,6 +175,7 @@ const mockFreshFirstOrderBy = vi.fn((userId: string) => ({ __mockToken: 'fresh-f
 const mockScoringEvidenceFilter = vi.fn((table: unknown) => ({ __mockToken: 'scoring-evidence-filter', table }));
 const mockInCurriculumFilter = vi.fn((table: unknown, _opts?: unknown) => ({ __mockToken: 'in-curriculum-filter', table }));
 const mockInCurriculumSql = vi.fn((column: string) => ({ __mockToken: 'in-curriculum-sql', column }));
+const mockListedPhraseExerciseFilter = vi.fn(() => ({ __mockToken: 'listed-phrase-exercise-filter' }));
 const mockLoadPhraseStats = vi.fn(async () => new Map());
 vi.mock('../lib/phrase-coverage', async (orig) => ({
   ...(await orig<typeof import('../lib/phrase-coverage')>()),
@@ -189,6 +190,7 @@ vi.mock('../lib/exercise-filters', () => ({
   audioReadyFilter: (table: unknown) => mockAudioReadyFilter(table),
   freshFirstOrderBy: (userId: string) => mockFreshFirstOrderBy(userId),
   scoringEvidenceFilter: (table: unknown) => mockScoringEvidenceFilter(table),
+  listedPhraseExerciseFilter: () => mockListedPhraseExerciseFilter(),
 }));
 
 // presignAudioUrl hits the AWS SDK and is env-gated (returns null when
@@ -856,6 +858,15 @@ describe('POST /sessions', () => {
       expect(mockLimit).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps only rows whose targetPhrase.targetId is still a listed phrase (approved, pos=phrase)', async () => {
+      mockListedPhraseExerciseFilter.mockClear();
+      mockLimit.mockResolvedValueOnce(['p1'].map((id) => targetedRow(id, 'B1')));
+      mockReturning.mockResolvedValueOnce([{ id: 'session-phrases' }]);
+      const res = await post();
+      expect(res.status).toBe(200);
+      expect(mockListedPhraseExerciseFilter).toHaveBeenCalledTimes(1);
+    });
+
     it('orders exercises of not-yet-strong phrases first: untested, weak, strong', async () => {
       const phraseRow = (id: string, targetId: string) => ({
         ...targetedRow(id, 'B1'),
@@ -902,6 +913,7 @@ describe('POST /sessions', () => {
         authEnv,
       );
       for (const call of mockInCurriculumFilter.mock.calls) expect(call[1]).toBeUndefined();
+      expect(mockListedPhraseExerciseFilter).not.toHaveBeenCalled();
     });
   });
 
