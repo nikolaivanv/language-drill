@@ -11,9 +11,9 @@ const PAGE_SIZE = 50;
 const ACTIONS = [
   'flagged.approve', 'flagged.reject', 'content.demote', 'content.reject',
   'generation.trigger', 'revalidate.apply', 'invite.create', 'invite.revoke',
-  'user_flag.reject', 'user_flag.dismiss',
+  'user_flag.reject', 'user_flag.dismiss', 'vocab.edit', 'vocab.approve-all',
 ];
-const TARGET_TYPES = ['exercise', 'theory_topic', 'cell', 'invite', 'exercise_flag'];
+const TARGET_TYPES = ['exercise', 'theory_topic', 'cell', 'invite', 'exercise_flag', 'vocab_target'];
 
 export default function AuditPage() {
   const { getToken } = useAuth();

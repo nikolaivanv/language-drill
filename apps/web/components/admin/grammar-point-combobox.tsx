@@ -13,6 +13,7 @@ export function GrammarPointCombobox({
   onChange,
   disabled,
   placeholder = 'grammar point',
+  ariaLabel = 'grammar point',
 }: {
   options: GrammarPointOption[];
   /** Selected grammar point key, or '' for none. */
@@ -20,6 +21,8 @@ export function GrammarPointCombobox({
   onChange: (key: string) => void;
   disabled?: boolean;
   placeholder?: string;
+  /** Accessible name of the input (e.g. "topic" when listing vocab umbrellas). */
+  ariaLabel?: string;
 }) {
   const selectedItem = useMemo(
     () => options.find((o) => o.key === value) ?? null,
@@ -68,7 +71,7 @@ export function GrammarPointCombobox({
     <div className="relative">
       <Input
         {...getInputProps({ disabled, placeholder, autoComplete: 'off' })}
-        aria-label="grammar point"
+        aria-label={ariaLabel}
         className="rounded-md"
       />
       <ul

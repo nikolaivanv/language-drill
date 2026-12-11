@@ -42,6 +42,15 @@ describe('AuditPage', () => {
     expect(lastArgs.params).toMatchObject({ action: 'invite.revoke', offset: 0 });
   });
 
+  it('lists the vocab review actions and target type in the filters', () => {
+    mockUseAuditLog.mockReturnValue({ isLoading: false, isError: false, data: { items: [], total: 0 } });
+    render(<AuditPage />);
+    const actions = Array.from((screen.getByLabelText(/action/i) as HTMLSelectElement).options).map((o) => o.value);
+    expect(actions).toEqual(expect.arrayContaining(['vocab.edit', 'vocab.approve-all']));
+    const targets = Array.from((screen.getByLabelText(/target/i) as HTMLSelectElement).options).map((o) => o.value);
+    expect(targets).toContain('vocab_target');
+  });
+
   it('shows the loading state', () => {
     mockUseAuditLog.mockReturnValue({ isLoading: true, isError: false, data: undefined });
     render(<AuditPage />);

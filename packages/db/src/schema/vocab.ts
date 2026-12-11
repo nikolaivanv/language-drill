@@ -59,7 +59,7 @@ export const vocabTarget = pgTable(
     freqRank: integer('freq_rank'), // from vocab_lemma.rank; null if unmatched
     tier: text('tier').notNull(), // core | common | extended (TS-enforced)
     pos: text('pos'), // noun | verb | adjective | adverb | phrase | other (VocabPos); null until backfilled
-    status: text('status').notNull().default('flagged'), // flagged | approved
+    status: text('status').notNull().default('flagged'), // flagged | approved | rejected
     source: text('source').notNull().default('llm'), // llm | edited
     variants: text('variants').array().notNull().default([]), // accepted alternative phrasings (phrases)
     avoid: text('avoid').array().notNull().default([]), // calques / wrong renderings to avoid (phrases)
