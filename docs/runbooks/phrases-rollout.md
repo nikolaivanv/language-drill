@@ -127,7 +127,70 @@ For every flagged phrase check, in this order:
 4. It belongs in this topic at this level; no duplicate of a phrase the language
    already holds.
 
-Then approve (same flow as vocab targets). Repeat per topic.
+### Review, edit, approve: which tool does what
+
+- **Read (CLI, read-only):** list one topic's flagged rows. Phrase rows print
+  their `variants` and `avoid` lists, which is what checks 2 and 3 above need:
+
+  ```bash
+  pnpm --filter @language-drill/db review:flagged-vocab --language ES \
+    --umbrella es-b1-phrases-restaurant-cafe
+  ```
+
+  The CLI never edits a row. It reads `DATABASE_URL` from the environment
+  (the dev branch locally); for prod, read the same rows through the Neon MCP
+  `run_sql` instead.
+- **Edit (reviewed SQL):** fix a gloss, a variant or an avoid entry, or delete a
+  row, with an explicit `UPDATE vocab_target SET ... WHERE id = '<uuid>'` (or
+  `DELETE`) keyed on the row id. Write the statements down, have them reviewed,
+  run them on prod **through the Neon MCP** (never with a `DATABASE_URL` pulled
+  from Secrets Manager), and read the rows back afterwards.
+- **Approve (CLI):** one row with `--approve <id>`, or a reviewed topic with
+  `--approve-all --umbrella <key>`.
+
+  > **`--approve-all` without `--umbrella` approves every flagged row of the
+  > language: vocab targets and phrases together**, including topics nobody
+  > reviewed. Always pass `--umbrella`. The command prints the scope it approved.
+
+Repeat per topic.
+
+### Editing or un-approving a phrase after approval
+
+At generation time a phrase's `variants` and `avoid` are **copied into each
+exercise's `content_json.targetPhrase`**, and grading reads that copy, not the
+`vocab_target` row. So editing an approved phrase does not update its existing
+exercises; they keep grading against the old lists. Un-approving a phrase takes
+its exercises out of the drill (the targeted pull keeps only rows whose phrase
+is still listed), but the rows stay in the approved pool.
+
+So **any post-approval edit to a phrase's `variants`, `avoid`, `lemma` or gloss,
+and any un-approval, must be followed by demoting that phrase's exercises.** The
+scheduler then refills the phrase from the edited row (an un-approved phrase is
+not refilled).
+
+1. Capture the ids **in the repo** (`demote:pool` has no rollback artifact),
+   with a read-only query through the Neon MCP:
+
+   ```sql
+   SELECT id FROM exercises
+   WHERE grammar_point_key = '<phrases-key>'
+     AND type = 'translation'
+     AND review_status IN ('auto-approved', 'manual-approved')
+     AND content_json->'targetPhrase'->>'targetId' = '<vocab_target id>';
+   ```
+
+   Save one id per line to e.g. `docs/analysis/phrases-edits/<phrase-slug>-ids.txt`
+   and commit it.
+2. Demote, dry-run first:
+
+   ```bash
+   pnpm demote:pool --language ES --cefr B1 --type translation \
+     --grammar-point <phrases-key> --reason pool-hygiene --ids-file <file>
+   # same command plus --apply
+   ```
+
+   **`--reason pool-hygiene`**, not `quality`: the exercises were fine for the
+   phrase as it stood, so learners keep the credit they earned.
 
 ---
 
@@ -149,6 +212,40 @@ How phrase cells behave once it is on:
 - A manual trigger is possible without the cron: see memory
   "Trigger one prod generation cell" (raw SQS needs `topicTargets`).
 
+### Before resuming the cron: one dev cell end to end
+
+After step 3 has approved phrases for an ES B1 topic **on the dev branch**, run
+one cell through the dev stack's generation queue. This exercises the whole
+phrase path (seed loading, phrase prompt, `targetPhraseSpan` parsing, the
+validator's phrase check and deterministic rejection, insert) on real models,
+which no local test does.
+
+```bash
+Q=$(aws --region eu-central-1 sqs list-queues \
+  --queue-name-prefix LanguageDrillStack-dev-GenerationQueue \
+  --query 'QueueUrls[0]' --output text)
+echo "$Q"   # must be the dev queue, not the DLQ and not prod
+aws --region eu-central-1 sqs send-message --queue-url "$Q" --message-body '{
+  "jobId":"<fresh uuid>","trigger":"admin",
+  "spec":{"language":"ES","cefrLevel":"B1","exerciseType":"translation",
+          "grammarPointKey":"es-b1-phrases-restaurant-cafe","topicDomain":null,
+          "count":4,"batchSeed":"phrases-dev-smoke-1",
+          "topicTargets":["food","travel","work","family"]},
+  "maxCostUsd":2}'
+```
+
+- Send the message literally (no shell loop building the JSON). `topicTargets`
+  must have exactly `count` entries from `TOPIC_DOMAINS`; the phrase prompt
+  does not use the topic domain (the topic's situation is fixed), but the
+  scheduler always sends the array, so the smoke test matches what the cron
+  will send.
+- The cell asks only for as many drafts as its approved phrases can seed
+  (2 per phrase), so `requested_count` on the job row may be below 4.
+- Check, on the dev branch: the `generation_jobs` row for that `jobId`
+  (status, cost, approved count), and the new rows' `content_json.targetPhrase`
+  (target id, `englishSpan` a substring of `sourceText`) and their sentences.
+  The two exercises of one phrase should sit in different contexts.
+
 ### Known gap: `eval:gen` does not exercise phrase mode yet
 
 `packages/ai/scripts/fixtures/cells-phrases.json` exists, but
@@ -156,8 +253,8 @@ How phrase cells behave once it is on:
 `pnpm eval:gen --dataset-file <that file>` will not run the phrase-mode prompt
 path and its approval-rate number means nothing for phrases. **Follow-up to do
 before relying on that number:** teach `eval-gen-run.ts` to load phrase seeds
-for `phrases` cells. Until then, judge phrase generation from the first real
-nightly run (next section), not from `eval:gen`.
+for `phrases` cells. Until then, judge phrase generation from the dev smoke
+cell above and the first real nightly run (next section), not from `eval:gen`.
 
 ---
 
