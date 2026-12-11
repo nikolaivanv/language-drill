@@ -98,7 +98,9 @@ export function computeSkillMovements(params: {
   const out: SkillMovement[] = [];
   for (const [key, label] of labels) {
     const after = afterMap.get(key);
-    if (!after) continue; // defensive: an affected point always has ≥1 row
+    // No replayed state: e.g. a phrase point whose only rows carry evidence
+    // weight 0 (an `avoided` verdict) folds to nothing, so it has no movement.
+    if (!after) continue;
     const before = beforeMap.get(key);
     out.push({
       grammarPointKey: key,
