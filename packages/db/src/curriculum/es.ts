@@ -8432,7 +8432,7 @@ const esCurriculum: readonly GrammarPoint[] = [
       ],
       examplesNegative: ['*¿Puedo tener la cuenta? — calque of "Can I have the bill?"'],
       commonErrors: [
-        'Using tener for "to have" food or drink instead of tomar or the waiter\'s me pone.',
+        'Using tener for "to have" food or drink instead of tomar or the customer\'s me pone.',
         'Saying quiero bluntly where Spanish uses quería or ¿me pone…?',
       ],
     },
@@ -8461,9 +8461,9 @@ const esCurriculum: readonly GrammarPoint[] = [
         'estar para chuparse los dedos — to be finger-licking good',
         'dejar propina — to leave a tip',
       ],
-      examplesNegative: ['*poner una queja sobre el plato — calque of "to put a complaint about the dish"'],
+      examplesNegative: ['*dar una queja a la camarera — calque of "to give a complaint" (use quejarse / presentar una queja)'],
       commonErrors: [
-        'Using hacer una queja instead of presentar / poner una queja or quejarse de.',
+        'Using dar una queja instead of presentar / poner una queja or quejarse de.',
         'Translating "it was cooked rare" literally instead of poco hecho.',
       ],
     },
@@ -8495,7 +8495,7 @@ const esCurriculum: readonly GrammarPoint[] = [
       ],
       examplesNegative: ['*tomar una derecha — calque of "take a right" (use girar a la derecha)'],
       commonErrors: [
-        'Using perder vs. faltar or fallar for "to miss" a transport connection.',
+        'Using echar de menos for missing a train or flight; it is perder el tren / el vuelo (echar de menos is for missing a person).',
         'Saying dar la vuelta a la derecha instead of girar a la derecha.',
       ],
     },
@@ -8555,9 +8555,9 @@ const esCurriculum: readonly GrammarPoint[] = [
         'me duele la cabeza — I have a headache',
         'pedir cita con el médico — to make a doctor\'s appointment',
       ],
-      examplesNegative: ['*tengo un dolor en mi cabeza — calque of "I have a pain in my head" (use me duele la cabeza)'],
+      examplesNegative: ['*mi cabeza está doliendo — calque of "my head is hurting" (use me duele la cabeza / tengo dolor de cabeza)'],
       commonErrors: [
-        'Using tener with body parts (tengo mi cabeza) instead of the doler construction.',
+        'Making the body part the subject with a possessive (mi cabeza duele) instead of me duele la cabeza.',
         'Saying "I am cold/hot" as soy frío instead of tengo frío.',
       ],
     },
@@ -8574,7 +8574,7 @@ const esCurriculum: readonly GrammarPoint[] = [
       examplesNegative: ['*tomar una prescripción — calque of "to take a prescription"'],
       commonErrors: [
         'Using prescripción where receta is the normal word for a doctor\'s prescription.',
-        'Using estoy constipado for "I have a cold" — a false friend (it means having a cold in Spain, not constipation).',
+        'Using constipado for English "constipated"; constipado means having a cold, and constipated is estreñido.',
       ],
     },
     {
@@ -8634,7 +8634,7 @@ const esCurriculum: readonly GrammarPoint[] = [
       ],
       examplesNegative: ['*arreglar una reparación — calque of "to fix a repair"'],
       commonErrors: [
-        'Using hacer una reparación instead of realizar / arreglar una avería.',
+        'Saying tomar cuidado de la avería instead of encargarse de / ocuparse de la avería.',
         'Calquing "to take care of" as tomar cuidado de instead of hacerse cargo de.',
       ],
     },
@@ -8665,7 +8665,7 @@ const esCurriculum: readonly GrammarPoint[] = [
       examplesNegative: ['*levantar a alguien — calque of "to stand someone up" (use dar plantón)'],
       commonErrors: [
         'Using no puedo venir for every refusal and missing softer forms like me va fatal / no me viene bien.',
-        'Translating "I\'m busy" as estoy ocupado for a social refusal instead of tengo un compromiso.',
+        'Declining with only no puedo; a polite excuse such as tengo un compromiso / tengo planes sounds more natural.',
       ],
     },
     {
@@ -8692,9 +8692,9 @@ const esCurriculum: readonly GrammarPoint[] = [
         'desempeñar un papel — to play a role',
         'cumplir los plazos — to meet the deadlines',
       ],
-      examplesNegative: ['*jugar un papel importante en la empresa — calque of "to play a role"'],
+      examplesNegative: ['*tomar un papel importante en la empresa — calque of "to take a role" (use desempeñar un papel)'],
       commonErrors: [
-        'Using jugar un papel instead of desempeñar / tener un papel.',
+        'Using jugar un papel, which is tolerated but less idiomatic than desempeñar un papel.',
         'Translating "to meet a deadline" as encontrar un plazo instead of cumplir un plazo.',
       ],
     },
@@ -8750,7 +8750,7 @@ const esCurriculum: readonly GrammarPoint[] = [
         'Telling a story at B2: narrating a longer anecdote with background and foreground, flashbacks, digressions and returning to the point, quoting what people said, building humour or suspense, and idiomatic narrative collocations (el caso es que, sin ir más lejos, resultó ser).',
       examplesPositive: [
         'el caso es que... — the thing is that...',
-        'sin más ni más — all of a sudden / without further ado',
+        'de buenas a primeras — all of a sudden',
       ],
       examplesNegative: ['*cortando una larga historia corta — calque of "to cut a long story short"'],
       commonErrors: [
@@ -8797,7 +8797,7 @@ const esCurriculum: readonly GrammarPoint[] = [
         'hacer una reclamación — to make / file a complaint',
         'ponerse en contacto con alguien — to get in touch with someone',
       ],
-      examplesNegative: ['*poner una queja — calque of "to put in a complaint" (use presentar una queja / reclamación)'],
+      examplesNegative: ['*dar una reclamación al hotel — calque of "to give a complaint" (use presentar / hacer una reclamación)'],
       commonErrors: [
         'Saying "it is not working" as no está trabajando instead of no funciona.',
         'Using hacer una queja instead of presentar una queja / reclamación.',
