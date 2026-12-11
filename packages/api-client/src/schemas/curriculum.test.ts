@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CurriculumMapResponseSchema } from './curriculum';
+import { CurriculumEntrySchema, CurriculumMapResponseSchema } from './curriculum';
 
 const point = (over = {}) => ({
   key: 'tr-a1-vowel-harmony', name: 'Vowel harmony', cefrLevel: 'A1', order: 1,
@@ -55,5 +55,18 @@ describe('CurriculumMapResponseSchema', () => {
         points: [point({ errorSample: { wrongText: 'x' } })] }],
     });
     expect(r.success).toBe(false);
+  });
+});
+
+describe('CurriculumEntrySchema kind', () => {
+  it('parses a phrases entry', () => {
+    const r = CurriculumEntrySchema.safeParse({
+      key: 'es-b1-phrases-restaurant-cafe', kind: 'phrases', name: 'Eating out', description: 'd',
+      cefrLevel: 'B1', language: 'ES', examplesPositive: [], examplesNegative: [], commonErrors: [],
+      prerequisiteKeys: [], targetOverride: null, clozeUnsuitable: false,
+      sentenceConstructionSuitable: false, conjugationSuitable: false, coverageSpec: null,
+      freeWritingRegister: null, exerciseTypes: ['translation'], constructionVariantIds: [],
+    });
+    expect(r.success).toBe(true);
   });
 });

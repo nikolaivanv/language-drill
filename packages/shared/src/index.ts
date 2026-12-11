@@ -174,6 +174,19 @@ export type TranslationContent = {
    */
   acceptableAnswers?: string[];
   topicHint?: string;
+  /**
+   * Phrases practice only: the curated phrase this translation is seeded to
+   * elicit. `variants` are other accepted forms; `avoid` are literal /
+   * mis-collocated renderings; `englishSpan` is the part of `sourceText` that
+   * cues the phrase.
+   */
+  targetPhrase?: {
+    targetId: string;
+    phrase: string;
+    variants: string[];
+    avoid: string[];
+    englishSpan: string;
+  };
 };
 
 /**
@@ -446,6 +459,9 @@ export type EvaluationError = {
   code?: "missing-article" | "wrong-article" | "revealed";
 };
 
+/** Whether the learner produced the target phrase of a phrases exercise. */
+export type PhraseUse = 'used' | 'avoided' | 'mis-collocated';
+
 export type EvaluationResult = {
   score: number;
   grammarAccuracy: number;
@@ -460,6 +476,8 @@ export type EvaluationResult = {
    * Absent on rows written before 2026-07-05 — treat as 'llm'.
    */
   evaluationSource?: 'deterministic' | 'llm';
+  /** Phrases exercises only: verdict on the target phrase. */
+  phraseUse?: PhraseUse;
   /**
    * The learner's whole answer with every error fixed (and rewritten to do the
    * task if it missed it); verbatim when nothing was wrong. For a cloze, only
@@ -520,6 +538,7 @@ export type DictationResult = {
   estimatedCefrEvidence: string; // == listeningCefr
   evaluationSource?: "deterministic" | "llm"; // mirrors EvaluationResult (dictation grading is LLM-sourced)
   correctedAnswer?: string; // mirrors EvaluationResult (never set by the dictation grader)
+  phraseUse?: PhraseUse; // mirrors EvaluationResult (never set by the dictation grader)
   // dictation-specific:
   rawCharAccuracy: number;
   adjustedCharAccuracy: number;
@@ -668,6 +687,7 @@ export { deterministicUuid } from "./deterministic-uuid";
 export type { ConstructionVariant, CurriculumCefrLevel, GrammarPoint } from "./curriculum-types";
 
 export * from "./coverage";
+export * from "./phrase-topics";
 
 // ---------------------------------------------------------------------------
 // Construction variants — deficit-ranked picker for sub-construction seeding

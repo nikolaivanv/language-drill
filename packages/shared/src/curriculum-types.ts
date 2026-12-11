@@ -13,6 +13,7 @@ import type { CefrLevel, ExerciseType } from './index';
 import type { LearningLanguage } from './onboarding';
 import type { CoverageSpec } from './coverage';
 import type { VocabGroup } from './vocab-pos';
+import type { PhraseTopicSlug } from './phrase-topics';
 
 /**
  * The CEFR levels covered by the round-1 curriculum. C1/C2 are intentionally
@@ -101,7 +102,7 @@ export type ConstructionVariant = Readonly<{
 export type GrammarPoint = Readonly<{
   /** Stable identifier; format: `<lang>-<level>-<slug>`, e.g. `'es-b1-present-subjunctive'`. */
   key: string;
-  kind: 'grammar' | 'vocab' | 'dictation' | 'free-writing' | 'paraphrase';
+  kind: 'grammar' | 'vocab' | 'dictation' | 'free-writing' | 'paraphrase' | 'phrases';
   name: string;
   /** ≤ 300 chars; English; injected verbatim into Phase 2 prompts. */
   description: string;
@@ -288,4 +289,10 @@ export type GrammarPoint = Readonly<{
    * exhaust. Enforced by a curriculum invariant.
    */
   paraphrase?: { seeds: readonly string[] };
+  /**
+   * Phrases umbrella config. Present iff kind === 'phrases'. `skeletonSlug`
+   * names the topic in `PHRASE_TOPIC_SKELETON`; `scenarioKeys` optionally
+   * narrows the scenarios the generator rotates through.
+   */
+  phrases?: { skeletonSlug: PhraseTopicSlug; scenarioKeys?: readonly string[] };
 }>;
