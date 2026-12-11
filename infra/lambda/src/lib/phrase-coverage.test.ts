@@ -1,13 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../db', () => ({ db: {} }));
-vi.mock('@language-drill/db', () => ({
-  exercises: {},
-  userExerciseHistory: {},
-}));
+vi.mock('@language-drill/db', async (orig) => await orig());
 vi.mock('./exercise-filters', () => ({ approvedStatusFilter: () => ({}) }));
 
-import { derivePhraseState, orderRowsByPhraseNeed, type PhraseStat } from './phrase-coverage';
+import { PgDialect } from 'drizzle-orm/pg-core';
+import { creditedUsedPredicate, derivePhraseState, orderRowsByPhraseNeed, type PhraseStat } from './phrase-coverage';
 
 describe('derivePhraseState', () => {
   it('not-yet without stat or approved exercise', () => {
@@ -38,5 +36,13 @@ describe('orderRowsByPhraseNeed', () => {
     ]);
     const rows = [row('a', 'strong'), row('b', 'fresh'), row('c', 'weak'), row('d', 'fresh2')];
     expect(orderRowsByPhraseNeed(rows, stats).map((r) => r.id)).toEqual(['b', 'd', 'c', 'a']);
+  });
+});
+
+describe('creditedUsedPredicate', () => {
+  it('requires phraseUse used and evidence_weight null or > 0', () => {
+    const { sql } = new PgDialect().sqlToQuery(creditedUsedPredicate());
+    expect(sql).toContain("'phraseUse') = 'used'");
+    expect(sql).toMatch(/"evidence_weight" is null or .*"evidence_weight" > 0/);
   });
 });

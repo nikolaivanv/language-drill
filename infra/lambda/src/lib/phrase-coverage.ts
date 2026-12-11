@@ -31,6 +31,15 @@ export function derivePhraseState(stat: PhraseStat | undefined): CoverageState {
   return 'practiced-weak';
 }
 
+/**
+ * Attempts that earn phrase credit: graded `phraseUse: 'used'` AND carrying
+ * evidence (weight > 0; NULL is legacy weight 1). A full-answer-revealed
+ * attempt is stored with weight 0 and must not make a phrase strong.
+ */
+export function creditedUsedPredicate() {
+  return sql`(${userExerciseHistory.responseJson} -> 'evaluation' ->> 'phraseUse') = 'used' and (${userExerciseHistory.evidenceWeight} is null or ${userExerciseHistory.evidenceWeight} > 0)`;
+}
+
 /** targetId (vocab_target.id) -> stat, for one (user, language, umbrella). */
 export async function loadPhraseStats(
   userId: string,
@@ -45,7 +54,7 @@ export async function loadPhraseStats(
       attempts: sql<number>`count(${userExerciseHistory.id})::int`,
       bestUsedScore: sql<
         number | null
-      >`max(case when (${userExerciseHistory.responseJson} -> 'evaluation' ->> 'phraseUse') = 'used' then ${userExerciseHistory.score} end)::float8`,
+      >`max(case when ${creditedUsedPredicate()} then ${userExerciseHistory.score} end)::float8`,
     })
     .from(exercises)
     .leftJoin(
