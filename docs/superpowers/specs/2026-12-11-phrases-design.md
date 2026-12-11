@@ -148,7 +148,7 @@ article stripping (phrases never match by surface text — see Coverage),
 `vocab_lemma` join / frequency rank, the authoring
 validator's "lemma appears verbatim in example" check (phrases inflect:
 *desempeñó un papel*), the themed word-class mix (nouns ≤60% etc.), and the
-family-scoped dedup (phrases dedup within the phrases family only).
+family-scoped dedup (phrases dedup within the phrases family **and** against vocab-family multi-word targets).
 
 ### Authoring phrases
 
