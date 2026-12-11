@@ -1212,6 +1212,9 @@ exercises.post('/exercises/:id/word-hints', async (c) => {
 
   try {
     const result = await resolveWordHints({
+      phraseMask: content.targetPhrase
+        ? { sourceText: content.sourceText, englishSpan: content.targetPhrase.englishSpan }
+        : undefined,
       readCache: async () => {
         const hit = await db
           .select({ units: exerciseWordHints.unitsJson })
