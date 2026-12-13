@@ -1023,6 +1023,16 @@ describe('generate from a topic', () => {
     expect(run(c1).cefr).toBe(CefrLevel.C1);
   });
 
+  it('gives a C1 learner their level back when they return to their own idea', () => {
+    const level = (value: string) => ({ type: 'GENERATE_FIELD', field: 'cefr', value }) as const;
+    const topic = { type: 'GENERATE_SOURCE', source: 'topic' } as const;
+    const prompt = { type: 'GENERATE_SOURCE', source: 'prompt' } as const;
+    expect(run(level('C1'), topic, prompt).cefr).toBe(CefrLevel.C1);
+    // A level picked while on the topic tab is their own choice and stays.
+    expect(run(level('C1'), topic, level('A2'), prompt).cefr).toBe(CefrLevel.A2);
+    expect(run(level('C1'), topic, prompt, level('B2'), topic, prompt).cefr).toBe(CefrLevel.B2);
+  });
+
   it('keeps the typed idea when switching back', () => {
     const generate = run(
       { type: 'GENERATE_FIELD', field: 'topic', value: 'a cat' },

@@ -298,16 +298,17 @@ function better(first: Draft, second: Draft): Draft {
  * Write a reading text around a topic's items and confirm which ones it really
  * contains. Makes at most one further attempt — when the first draft is
  * unusable, too hard, or uses fewer than half of the items aimed for — and only
- * if the time left is at least what the first one took.
+ * if the time left is at least what the first one took. `elapsedMs` is how long
+ * the request had been running already; it comes out of the same budget.
  */
 export async function generateTopicReadingText(
   client: Anthropic,
   input: GenerateTopicReadingInput,
-  opts: { budgetMs?: number; now?: () => number } = {},
+  opts: { elapsedMs?: number; now?: () => number } = {},
 ): Promise<GenerateTopicReadingResult> {
-  const { budgetMs = TOPIC_READING_BUDGET_MS, now = Date.now } = opts;
+  const { elapsedMs = 0, now = Date.now } = opts;
   const startedAt = now();
-  const timeLeft = () => budgetMs - (now() - startedAt);
+  const timeLeft = () => TOPIC_READING_BUDGET_MS - elapsedMs - (now() - startedAt);
   const write = (retry?: RetryReasons) =>
     writeDraft(client, input, retry, AbortSignal.timeout(Math.max(1, timeLeft())));
 

@@ -87,8 +87,11 @@ function setup(replies: Reply[]) {
           ],
     };
   });
-  const run = (over: Partial<GenerateTopicReadingInput> = {}) =>
-    generateTopicReadingText({ messages: { create } } as never, input(over), { now: () => clock });
+  const run = (over: Partial<GenerateTopicReadingInput> = {}, elapsedMs?: number) =>
+    generateTopicReadingText({ messages: { create } } as never, input(over), {
+      now: () => clock,
+      elapsedMs,
+    });
   return { create, run };
 }
 
@@ -241,6 +244,16 @@ describe("generateTopicReadingText", () => {
     const { create, run } = setup([{ ...easy(2), takesMs: 13_000 }]);
     expect((await run()).located).toHaveLength(2);
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts the time the request had already taken", async () => {
+    const reply = { ...easy(2), takesMs: 10_000 };
+    const fresh = setup([reply, easy(4)]);
+    await fresh.run();
+    expect(fresh.create).toHaveBeenCalledTimes(2);
+    const late = setup([reply]);
+    await late.run({}, 5_000);
+    expect(late.create).toHaveBeenCalledTimes(1);
   });
 
   it("gives every call an abort signal", async () => {

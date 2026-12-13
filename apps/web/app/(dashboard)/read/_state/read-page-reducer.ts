@@ -148,6 +148,8 @@ export type ReadPageState = {
     source: 'prompt' | 'topic';
     /** Always at level `cefr` and in `language`; changing either drops it. */
     topicChoice: ReadingTopicChoice | null;
+    /** The C1/C2 level topic mode replaced with B2, to give back on leaving it. */
+    cefrBeforeTopic?: CefrLevel;
   };
   /** `null` while the most-recent entry is still being resolved from the entries query. */
   activeEntryId: string | null;
@@ -267,14 +269,20 @@ const STREAMING_PLACEHOLDER: Extract<AnnotateStreamSlice, { phase: 'streaming' }
  * no topic that belongs to another level or language than the one shown.
  */
 function settleGenerate(prev: GenerateState, next: GenerateState): GenerateState {
-  const cefr =
-    next.source === 'topic' && !READING_TOPIC_LEVELS.includes(next.cefr)
-      ? CefrLevel.B2
-      : next.cefr;
+  let { cefr, cefrBeforeTopic } = next;
+  if (next.source === 'topic' && !READING_TOPIC_LEVELS.includes(cefr)) {
+    cefrBeforeTopic = cefr;
+    cefr = CefrLevel.B2;
+  } else if (cefr !== prev.cefr) {
+    cefrBeforeTopic = undefined; // they picked another level themselves
+  } else if (next.source === 'prompt' && cefrBeforeTopic !== undefined) {
+    cefr = cefrBeforeTopic;
+    cefrBeforeTopic = undefined;
+  }
   const stale =
     next.topicChoice !== null &&
     (next.topicChoice.cefr !== cefr || next.language !== prev.language);
-  return { ...next, cefr, topicChoice: stale ? null : next.topicChoice };
+  return { ...next, cefr, cefrBeforeTopic, topicChoice: stale ? null : next.topicChoice };
 }
 
 export function readPageReducer(state: ReadPageState, action: Action): ReadPageState {

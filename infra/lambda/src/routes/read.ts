@@ -950,6 +950,7 @@ async function generateFromTopic(
   c: Context<{ Bindings: Bindings; Variables: Variables }>,
   rawBody: unknown,
 ): Promise<Response> {
+  const startedAt = Date.now();
   const bodyResult = GenerateTopicBodySchema.safeParse(rawBody);
   if (!bodyResult.success) {
     return c.json(
@@ -1005,7 +1006,7 @@ async function generateFromTopic(
           avoid,
         })),
       aim,
-    });
+    }, { elapsedMs: Date.now() - startedAt });
   } catch (err) {
     console.error('[POST /read/generate] Topic reading generation failed:', err);
     return c.json(

@@ -457,6 +457,16 @@ describe('POST /read/generate — vocabulary or phrase topic', () => {
     });
   });
 
+  it('tells the writer how long the request has already taken', async () => {
+    mockLoadTopicCandidates.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      return candidates(24);
+    });
+    await buildRequest(app, topicBody);
+    const [, , opts] = mockGenerateTopicReadingText.mock.calls[0];
+    expect(opts.elapsedMs).toBeGreaterThanOrEqual(35);
+  });
+
   it('offers the number of items the length calls for, and its aim', async () => {
     await buildRequest(app, topicBody);
     const [, input] = mockGenerateTopicReadingText.mock.calls[0];
