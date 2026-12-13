@@ -121,8 +121,8 @@ one coherent situation: *(numbers are Claude's call, tune on the sample run)*
   item rather than force it, do not explain or gloss items, do not list them.
   Claude picks the form that suits the topic (story, dialogue, email, …) and
   reports it as one of the existing `ReadingCategory` values.
-- The tool returns title, text, category and `used`: for each item, its id and
-  the **exact pieces of text** that realise it, in order. Pieces, not one
+- The tool returns title, text, category and `used`: for each item, its
+  words as listed (numbers were seen to slip by one) and the **exact pieces of text** that realise it, in order. Pieces, not one
   string, because items can be split: *ruft … an*, *pidió el libro prestado*.
 - The existing `max_tokens` of 1024 is too small for a long text plus `used`;
   raise it for topic texts and treat a `max_tokens` stop as a failed draft.
@@ -134,7 +134,8 @@ unmet). Only the first occurrence is marked. An item whose ranges overlap an
 already kept item is dropped. This proves the piece is in the text, not that
 it is the right word; that is checked by reading the sample run.
 
-**Level check.** `scoreTextLevel` must skip the words inside kept ranges.
+**Level check.** `scoreTextLevel` must skip the words inside kept ranges,
+their repeats elsewhere in the text, and names of people and places.
 Topic items are often rare by frequency, so counting them would brand good
 texts "runs hard" and trigger a simpler rewrite that strips the very items.
 

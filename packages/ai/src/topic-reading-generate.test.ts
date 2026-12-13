@@ -45,6 +45,7 @@ const input = (over: Partial<GenerateTopicReadingInput> = {}): GenerateTopicRead
 type Reply = {
   text?: string;
   used?: unknown;
+  names?: unknown;
   stop?: string;
   noTool?: boolean;
   error?: Error;
@@ -55,7 +56,7 @@ type Reply = {
 /** The first `n` words used in one easy sentence each. */
 const easy = (n: number, tail = ""): Reply => ({
   text: WORDS.slice(0, n).map((w) => `Es la ${w}.`).join(" ") + ` Todo es bueno.${tail}`,
-  used: WORDS.slice(0, n).map((w, i) => ({ id: `i${i + 1}`, pieces: [w] })),
+  used: WORDS.slice(0, n).map((w) => ({ item: w, pieces: [w] })),
 });
 
 const HARD = " Idiosincrasia epistemológica hermenéutica contemporánea subvierte paradigma ontológico.";
@@ -80,6 +81,7 @@ function setup(replies: Reply[]) {
                 text: r.text,
                 category: ReadingCategory.STORY,
                 used: r.used ?? [],
+                names: r.names ?? [],
               },
             },
           ],
@@ -111,8 +113,8 @@ describe("generateTopicReadingText", () => {
         ...reply,
         used: [
           ...(reply.used as unknown[]),
-          { id: "i99", pieces: ["bueno"] },
-          { id: "i5", pieces: ["libro"] },
+          { item: "bueno", pieces: ["bueno"] },
+          { item: "libro", pieces: ["libro"] },
         ],
       },
     ]);
@@ -125,7 +127,7 @@ describe("generateTopicReadingText", () => {
     expect((await run()).located).toHaveLength(4);
 
     const { run: runMalformed } = setup([
-      { ...reply, used: [...(reply.used as unknown[]), null, { id: 5 }, { id: "i5", pieces: "libro" }] },
+      { ...reply, used: [...(reply.used as unknown[]), null, { item: 5 }, { item: "libro", pieces: "libro" }] },
     ]);
     expect((await runMalformed()).located).toHaveLength(4);
   });
@@ -135,8 +137,8 @@ describe("generateTopicReadingText", () => {
       {
         text: "Es la casa. Es el más bueno.",
         used: [
-          { id: "i1", pieces: ["casa"] },
-          { id: "i2", pieces: ["más"] },
+          { item: "casa", pieces: ["casa"] },
+          { item: "perro", pieces: ["más"] },
         ],
       },
     ]);
@@ -176,7 +178,7 @@ describe("generateTopicReadingText", () => {
     const { create, run } = setup([
       {
         text: `Es la ${rare[0]}. Es la ${rare[1]}. Es la ${rare[2]}. La casa es grande.`,
-        used: rare.map((w, i) => ({ id: `i${i + 1}`, pieces: [w] })),
+        used: rare.map((w) => ({ item: w, pieces: [w] })),
       },
     ]);
     const result = await run({
@@ -185,6 +187,37 @@ describe("generateTopicReadingText", () => {
     });
     expect(create).toHaveBeenCalledTimes(1);
     expect(result.runsHard).toBe(false);
+  });
+
+  it("does not count repeated topic items or names as difficulty", async () => {
+    const reply = {
+      text: "Es la hermenéutica. La hermenéutica de Wenceslao es buena. Wenceslao va a Villarriba.",
+      used: [{ item: "hermenéutica", pieces: ["hermenéutica"] }],
+      names: ["Wenceslao", "Villarriba"],
+    };
+    const items = [
+      { id: uuid(1), displayForm: "hermenéutica", gloss: "hermeneutics", variants: [], avoid: [] },
+    ];
+    const { create, run } = setup([reply]);
+    const result = await run({ items });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(result.difficultyScore).toBe(0);
+    // Only the first place is marked for the reader.
+    expect(result.located).toEqual([{ id: uuid(1), ranges: [{ start: 6, end: 18 }] }]);
+  });
+
+  it("still counts a rare ordinary word reported as a name", async () => {
+    const text = "Es la casa. La hermenéutica es buena.";
+    const { run } = setup([
+      { text, used: [{ item: "casa", pieces: ["casa"] }], names: ["hermenéutica"] },
+      { text, used: [{ item: "casa", pieces: ["casa"] }], names: ["hermenéutica"] },
+    ]);
+    expect((await run({ aim: 1 })).difficultyScore).toBeGreaterThan(0);
+  });
+
+  it("matches a reported item whatever its case", async () => {
+    const { run } = setup([{ text: "Es la casa.", used: [{ item: " Casa ", pieces: ["casa"] }] }]);
+    expect((await run({ aim: 1 })).located.map((l) => l.id)).toEqual([uuid(1)]);
   });
 
   it("prefers a draft at level over a harder one with more items", async () => {
@@ -253,7 +286,7 @@ describe("generateTopicReadingText", () => {
 });
 
 describe("buildTopicReadingUserPrompt", () => {
-  it("gives the topic, the length window and every item, under short ids", () => {
+  it("gives the topic, the length window and every item, without database ids", () => {
     const items = input().items;
     items[0] = { ...items[0], variants: ["el hogar"], avoid: ["la domus"] };
     const prompt = buildTopicReadingUserPrompt(input({ items }));
@@ -261,7 +294,6 @@ describe("buildTopicReadingUserPrompt", () => {
       expect(prompt).toContain(s);
     }
     for (const w of WORDS) expect(prompt).toContain(w);
-    expect(prompt).toContain("i1");
     expect(prompt).not.toContain(uuid(1));
   });
 });

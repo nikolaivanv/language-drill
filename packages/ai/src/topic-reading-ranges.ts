@@ -51,6 +51,27 @@ function findPieces(text: string, pieces: readonly string[]): TextRange[] | null
   return null;
 }
 
+/** Every place where one of `words` stands on its own, whatever its case. */
+export function findEveryOccurrence(
+  text: string,
+  words: readonly string[],
+  language: LearningLanguage,
+): TextRange[] {
+  const locale = language.toLowerCase();
+  const lowered = text.toLocaleLowerCase(locale);
+  const ignoreCase = lowered.length === text.length;
+  const haystack = ignoreCase ? lowered : text;
+  return [...new Set(words)].flatMap((word) => {
+    const needle = ignoreCase ? word.toLocaleLowerCase(locale) : word;
+    const found: TextRange[] = [];
+    if (needle === "") return found;
+    for (let r = findPiece(haystack, needle, 0); r; r = findPiece(haystack, needle, r.end)) {
+      found.push(r);
+    }
+    return found;
+  });
+}
+
 function overlaps(a: TextRange, b: TextRange): boolean {
   return a.start < b.end && b.start < a.end;
 }

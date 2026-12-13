@@ -13,7 +13,7 @@ import { applyShaped, extractToolUse, shapeToolRequest } from "./model-request.j
 import { READING_GENERATION_MODEL, READING_GENERATION_TEMPERATURE } from "./reading-generate.js";
 import { buildReadingGenerationSystemPrompt } from "./reading-generation-prompts.js";
 import { scoreTextLevel } from "./reading-level-check.js";
-import { locateUsedItems, type LocatedItem, type UsedItem } from "./topic-reading-ranges.js";
+import { findEveryOccurrence, locateUsedItems, type LocatedItem } from "./topic-reading-ranges.js";
 
 /** Room for a long text plus the list of used items. */
 export const TOPIC_READING_MAX_TOKENS = 3000;
@@ -43,7 +43,10 @@ export const TOPIC_READING_TOOL: Anthropic.Tool = {
         items: {
           type: "object",
           properties: {
-            id: { type: "string", description: "The item's id from the list, e.g. i3." },
+            item: {
+              type: "string",
+              description: "The item exactly as it stands in the list, without its meaning.",
+            },
             pieces: {
               type: "array",
               items: { type: "string" },
@@ -52,11 +55,16 @@ export const TOPIC_READING_TOOL: Anthropic.Tool = {
                 "One piece when they stand together; several, in order, when other words come between them.",
             },
           },
-          required: ["id", "pieces"],
+          required: ["item", "pieces"],
         },
       },
+      names: {
+        type: "array",
+        items: { type: "string" },
+        description: "Every name of a person or place in the text, once each, without endings.",
+      },
     },
-    required: ["title", "text", "category", "used"],
+    required: ["title", "text", "category", "used", "names"],
   },
 };
 
@@ -101,7 +109,11 @@ export class NoTopicItemsUsedError extends Error {
 
 type RetryReasons = { tooHard: boolean; tooFewItems: boolean; tooLong: boolean };
 
-const shortId = (index: number) => `i${index + 1}`;
+/**
+ * The model names an item by its words, not by a number: with numbers it was
+ * seen to slip by one and attach another item's meaning to a word.
+ */
+const itemKey = (displayForm: string) => displayForm.normalize("NFC").trim().toLowerCase();
 
 export function buildTopicReadingUserPrompt(
   input: GenerateTopicReadingInput,
@@ -112,13 +124,13 @@ export function buildTopicReadingUserPrompt(
   const langName = LANGUAGE_NATIVE_NAME[language];
   const aim = Math.min(input.aim, items.length);
 
-  const list = items.map((item, i) => {
+  const list = items.map((item) => {
     const notes = [
       item.variants.length > 0 ? `also counts: ${item.variants.join("; ")}` : null,
       item.avoid.length > 0 ? `never write: ${item.avoid.join("; ")}` : null,
     ].filter((n) => n !== null);
     const suffix = notes.length > 0 ? ` [${notes.join(" | ")}]` : "";
-    return `${shortId(i)}. ${item.displayForm} — ${item.gloss}${suffix}`;
+    return `- ${item.displayForm} — ${item.gloss}${suffix}`;
   });
 
   const corrections = [
@@ -146,7 +158,9 @@ export function buildTopicReadingUserPrompt(
     "- Do not translate, explain, list or highlight the items.",
     "",
     "In `used`, report each list item the text contains, copying its words exactly as they stand in the text. " +
-      "Copy only the item's own words, not the words that fill its slots.",
+      "Copy only the item's own words, not the words that fill its slots. " +
+      "An inflected form counts; a different word of the same family does not " +
+      "(a verb is not its noun, an adjective is not its adverb).",
     ...corrections.map((c) => `IMPORTANT: this replaces an earlier version; ${c}`),
   ].join("\n");
 }
@@ -160,11 +174,13 @@ class UnusableDraftError extends Error {
   }
 }
 
+type ReportedItem = { item: string; pieces: string[] };
+
 /**
  * Strict mode should guarantee an array, but models have sent nested lists as a
  * JSON string before; a bad list costs marks, never the text.
  */
-function parseUsed(raw: unknown): UsedItem[] {
+function parseUsed(raw: unknown): ReportedItem[] {
   let value = raw;
   if (typeof value === "string") {
     try {
@@ -175,10 +191,10 @@ function parseUsed(raw: unknown): UsedItem[] {
   }
   if (!Array.isArray(value)) return [];
   return value.filter(
-    (u): u is UsedItem =>
+    (u): u is ReportedItem =>
       typeof u === "object" &&
       u !== null &&
-      typeof u.id === "string" &&
+      typeof u.item === "string" &&
       Array.isArray(u.pieces) &&
       u.pieces.every((p: unknown) => typeof p === "string"),
   );
@@ -220,7 +236,7 @@ async function writeDraft(
 
   const raw = extractToolUse(response, TOPIC_READING_TOOL.name, {
     label: "Topic reading generation",
-  }) as { title?: unknown; text?: unknown; category?: unknown; used?: unknown };
+  }) as { title?: unknown; text?: unknown; category?: unknown; used?: unknown; names?: unknown };
 
   const text = typeof raw.text === "string" ? raw.text.normalize("NFC").trim() : "";
   if (text === "") throw new UnusableDraftError("topic reading text is empty");
@@ -228,19 +244,33 @@ async function writeDraft(
     throw new UnusableDraftError(`topic reading text has ${text.length} characters`, true);
   }
 
-  const idByShortId = new Map(input.items.map((item, i) => [shortId(i), item.id]));
-  const used = parseUsed(raw.used).flatMap(({ id, pieces }) => {
-    const callerId = idByShortId.get(id);
-    return callerId === undefined
-      ? []
-      : [{ id: callerId, pieces: pieces.map((p) => p.normalize("NFC")) }];
+  const idByForm = new Map(input.items.map((item) => [itemKey(item.displayForm), item.id]));
+  const used = parseUsed(raw.used).flatMap(({ item, pieces }) => {
+    const id = idByForm.get(itemKey(item));
+    return id === undefined ? [] : [{ id, pieces: pieces.map((p) => p.normalize("NFC")) }];
   });
   const located = locateUsedItems(text, used, input.language);
+  // A name says nothing about difficulty, and a topic word is marked once but
+  // often repeated. Both are rare by frequency, so neither may count.
+  const names = Array.isArray(raw.names)
+    ? raw.names
+        .filter((n): n is string => typeof n === "string")
+        .map((n) => n.normalize("NFC").trim())
+        .filter((n) => /^\p{Lu}/u.test(n))
+    : [];
+  const marked = located.flatMap((l) => l.ranges);
   const level = scoreTextLevel({
     language: input.language,
     cefr: input.cefr,
     text,
-    excludeRanges: located.flatMap((l) => l.ranges),
+    excludeRanges: [
+      ...marked,
+      ...findEveryOccurrence(
+        text,
+        [...marked.map((r) => text.slice(r.start, r.end)), ...names],
+        input.language,
+      ),
+    ],
   });
 
   const categories: readonly unknown[] = Object.values(ReadingCategory);
