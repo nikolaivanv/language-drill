@@ -25,36 +25,32 @@ export type PickPhraseTargetSeedsOptions = {
 };
 
 /**
- * Fewest-approved first (ties by targetId), each target filling at most
- * `perTarget - approved` consecutive slots. Each seed carries its
- * `occurrence` (approved + position among this target's slots), so two slots
- * of one phrase — or a slot after an approved exercise — get distinct context
- * directives, plus the target's existing approved `sourceText`s. Returns fewer than `count` seeds
- * when the remaining deficit is smaller — never pads with nulls, because an
- * unseeded phrases draft would free-generate an off-list phrase.
+ * Fewest-approved first (ties by targetId), ONE slot per phrase per call. Drafts
+ * of one run cannot see each other, so giving a phrase both its slots at once
+ * produced near-duplicate pairs (dev smoke 2026-12-13); written in a later run,
+ * the second draft is shown the first one's `sourceText` and told to differ.
+ * Each seed carries its `occurrence` (= approved so far), so the second exercise
+ * also gets a different context directive. Returns fewer than `count` seeds when
+ * fewer phrases are short — never pads with nulls, because an unseeded phrases
+ * draft would free-generate an off-list phrase.
  */
 export function pickPhraseTargetSeeds(opts: PickPhraseTargetSeedsOptions): PhraseTargetSeed[] {
   const { targets, approvedCountByTarget, existingSourceTextsByTarget, count, perTarget } = opts;
   const approved = (t: PhraseTargetSeed): number => approvedCountByTarget.get(t.targetId) ?? 0;
-  const ranked = [...targets].sort((a, b) => {
-    const d = approved(a) - approved(b);
-    if (d !== 0) return d;
-    return a.targetId < b.targetId ? -1 : a.targetId > b.targetId ? 1 : 0;
-  });
-
-  const result: PhraseTargetSeed[] = [];
-  for (const t of ranked) {
-    const done = approved(t);
-    const deficit = Math.max(0, perTarget - done);
-    const existing = existingSourceTextsByTarget?.get(t.targetId);
-    for (let i = 0; i < deficit && result.length < count; i++) {
-      result.push({
+  return targets
+    .filter((t) => approved(t) < perTarget)
+    .sort((a, b) => {
+      const d = approved(a) - approved(b);
+      if (d !== 0) return d;
+      return a.targetId < b.targetId ? -1 : a.targetId > b.targetId ? 1 : 0;
+    })
+    .slice(0, Math.max(0, count))
+    .map((t) => {
+      const existing = existingSourceTextsByTarget?.get(t.targetId);
+      return {
         ...t,
-        occurrence: done + i,
+        occurrence: approved(t),
         ...(existing && existing.length > 0 ? { existingSourceTexts: [...existing] } : {}),
-      });
-    }
-    if (result.length >= count) break;
-  }
-  return result;
+      };
+    });
 }

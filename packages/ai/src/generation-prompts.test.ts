@@ -17,6 +17,8 @@ import { getGrammarPoint, grammarPointsAtOrBelow } from "@language-drill/db";
 import { CEFR_LEVEL_DESCRIPTORS, EVALUATION_SYSTEM_PROMPT } from "./prompts.js";
 import {
   GENERATION_PROMPT_VERSION,
+  PHRASE_CONTEXT_DIRECTIVES,
+  phraseContextDirective,
   GENERATION_SYSTEM_PROMPT_TEMPLATE,
   HISTORY_STEM_TYPES,
   historyStem,
@@ -385,7 +387,7 @@ describe("buildGenerationSystemPrompt", () => {
     // 14 polarity-slot rows in the live es-b1-superlatives-comparisons pool were
     // undetermined this way. Cure is an in-stem evaluative anchor, never
     // enumeration (más/menos are antonyms, not alternants).
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-11b");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-13");
     // Polarity-determinacy rule pinned in the cached template prefix.
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain(
       "Polarity determinacy on comparative/superlative blanks",
@@ -559,7 +561,7 @@ describe("buildGenerationSystemPrompt", () => {
   it("bumps the generation prompt version to 2026-10-20", () => {
     // 2026-10-07: cell-history ("Already in this cell") prompt section for
     // cloze / translation / sentence_construction. Prompt edit → Langfuse push per env.
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-11b");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-13");
   });
 
   it("pins the substitute-back rule in the cached template prefix", () => {
@@ -1946,7 +1948,7 @@ describe("historyStem", () => {
 
 describe("vocab_recall citation forms (2026-10-17)", () => {
   it("teaches vocab_recall citation forms for non-nouns", () => {
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-11b");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-13");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain("vocab_recall citation forms");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain("acordarse de");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toMatch(/feminine.*acceptableAnswers/);
@@ -2005,7 +2007,7 @@ describe("phrase-mode translation prompts", () => {
   };
 
   it("bumps GENERATION_PROMPT_VERSION", () => {
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-11b");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-13");
   });
 
   it("user prompt carries the phrase, display form, gloss, variants and the natural-rendering instruction", () => {
@@ -2042,6 +2044,30 @@ describe("phrase-mode translation prompts", () => {
     );
     // Never "vary across drafts": the model only ever sees one draft.
     expect(first).not.toMatch(/across drafts/i);
+  });
+
+  it("starts phrases at different directives so a topic uses all four, not just the first two", () => {
+    const counts = new Array(PHRASE_CONTEXT_DIRECTIVES.length).fill(0);
+    for (let i = 0; i < 400; i++) {
+      const targetId = `${i.toString(16).padStart(8, "0")}-2222-4333-8444-${(i * 7919).toString(16).padStart(12, "0")}`;
+      const first = phraseContextDirective({ ...seed, targetId, occurrence: 0 });
+      const second = phraseContextDirective({ ...seed, targetId, occurrence: 1 });
+      expect(second).not.toBe(first);
+      counts[PHRASE_CONTEXT_DIRECTIVES.indexOf(first)]++;
+      counts[PHRASE_CONTEXT_DIRECTIVES.indexOf(second)]++;
+    }
+    for (const n of counts) expect(n).toBeGreaterThan(120); // 200 = perfectly even
+  });
+
+  it("never asks for a retelling of a phrase that is itself a question", () => {
+    const recounting = PHRASE_CONTEXT_DIRECTIVES.find((d) => /recounting/.test(d));
+    expect(recounting).toBeDefined();
+    for (let i = 0; i < 40; i++) {
+      const q = { ...seed, phrase: "¿me lo puede cambiar?", targetId: `question-${i}` };
+      const directives = [0, 1].map((occurrence) => phraseContextDirective({ ...q, occurrence }));
+      expect(directives).not.toContain(recounting);
+      expect(directives[0]).not.toBe(directives[1]);
+    }
   });
 
   it("quotes the phrase's existing approved sourceText as a situation to differ from", () => {

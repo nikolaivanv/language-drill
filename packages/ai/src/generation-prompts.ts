@@ -373,7 +373,12 @@ function renderRecentStems(recentStems: readonly string[]): string {
 // Directives describe a context shape, never an example sentence (#727). User
 // prompt only: the system template and every non-phrase prompt are
 // byte-identical; no Langfuse push is needed for this bump.
-export const GENERATION_PROMPT_VERSION = "generate@2026-12-11b";
+// Bumped 2026-12-13 — all four context directives in use. `occurrence` alone
+// indexed them and a phrase only gets two exercises, so every phrase used the
+// first two and half a topic was "Did you…?" questions (dev smoke 2026-12-13).
+// Each phrase now starts at its own offset (`phraseContextDirective`). User
+// prompt only; no Langfuse push needed.
+export const GENERATION_PROMPT_VERSION = "generate@2026-12-13";
 
 /**
  * True for a translation cell of a `kind: 'phrases'` umbrella: the one shape
@@ -1094,11 +1099,11 @@ ${modeBlock}${paraphraseBlock}${lexemeHintBlock}${coverageBlock}${digitFormBlock
  * prompt.
  */
 /**
- * Per-occurrence context directives for phrase drafts, indexed by the seed's
- * `occurrence` (mod length). Each phrase gets two exercises, generated as
- * separate calls, so the directive must differ per call for the two contexts
- * to differ. Context SHAPES only — speaker, sentence type, moment — never an
- * example sentence: directive examples get copied (#727).
+ * Context directives for phrase drafts, picked by `phraseContextDirective`.
+ * Every draft is its own call, so the directive must differ per call for a
+ * phrase's two contexts to differ. Context SHAPES only — speaker, sentence
+ * type, moment — never an example sentence: directive examples get copied
+ * (#727).
  */
 export const PHRASE_CONTEXT_DIRECTIVES: readonly string[] = [
   "a statement or request said by the person most directly involved, at the start of the situation.",
@@ -1106,6 +1111,28 @@ export const PHRASE_CONTEXT_DIRECTIVES: readonly string[] = [
   "someone recounting the situation afterwards (past tense or reported speech) to a person who was not there.",
   "a complication, change of plan or small problem that comes up partway through the situation.",
 ];
+
+const RECOUNTING_DIRECTIVE_INDEX = 2;
+
+/**
+ * The context directive for one phrase draft: consecutive occurrences take
+ * consecutive directives, starting at a per-phrase offset hashed from the
+ * target id. The offset is stable across runs (a phrase's exercises are
+ * written in different runs) and spreads all the directives over a topic.
+ *
+ * A phrase that is itself a question ("¿me lo puede cambiar?") skips the
+ * recounting directive: reported speech changes the phrase's form, so the
+ * validator would reject the draft, and the retry would get the same directive.
+ */
+export function phraseContextDirective(seed: PhraseTargetSeed): string {
+  const isQuestion = seed.phrase.trim().endsWith("?");
+  const directives = isQuestion
+    ? PHRASE_CONTEXT_DIRECTIVES.filter((_, i) => i !== RECOUNTING_DIRECTIVE_INDEX)
+    : PHRASE_CONTEXT_DIRECTIVES;
+  let hash = 0;
+  for (const ch of seed.targetId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return directives[(hash + (seed.occurrence ?? 0)) % directives.length]!;
+}
 
 function buildPhraseUserPrompt(
   inputs: GenerationPromptInputs,
@@ -1123,10 +1150,7 @@ function buildPhraseUserPrompt(
     seed.avoid.length > 0
       ? `Wrong renderings learners produce — never use these in \`referenceTranslation\` or \`acceptableAnswers\`: ${quoteList(seed.avoid)}.\n`
       : "";
-  const occurrence = seed.occurrence ?? 0;
-  const contextLine = `Context for this exercise: ${
-    PHRASE_CONTEXT_DIRECTIVES[occurrence % PHRASE_CONTEXT_DIRECTIVES.length]
-  }\n`;
+  const contextLine = `Context for this exercise: ${phraseContextDirective(seed)}\n`;
   const existing = seed.existingSourceTexts ?? [];
   const existingLine =
     existing.length > 0
