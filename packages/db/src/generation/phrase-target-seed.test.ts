@@ -17,7 +17,7 @@ describe('pickPhraseTargetSeeds', () => {
   const B = target('b');
   const C = target('c');
 
-  it('deficit-ranks targets and caps each at perTarget - approved slots', () => {
+  it('deficit-ranks targets, skips covered ones and gives each phrase one slot per run', () => {
     const picked = pickPhraseTargetSeeds({
       targets: [C, B, A],
       approvedCountByTarget: new Map([
@@ -28,17 +28,17 @@ describe('pickPhraseTargetSeeds', () => {
       count: 5,
       perTarget: 2,
     });
-    expect(picked.map((t) => t.targetId)).toEqual(['a', 'a', 'b']);
+    expect(picked.map((t) => t.targetId)).toEqual(['a', 'b']);
   });
 
   it('breaks deficit ties by targetId and stops at count', () => {
     const picked = pickPhraseTargetSeeds({
       targets: [C, B, A],
       approvedCountByTarget: new Map(),
-      count: 4,
+      count: 2,
       perTarget: 2,
     });
-    expect(picked.map((t) => t.targetId)).toEqual(['a', 'a', 'b', 'b']);
+    expect(picked.map((t) => t.targetId)).toEqual(['a', 'b']);
   });
 
   it('returns [] when there are no targets or every target is covered', () => {
@@ -55,7 +55,7 @@ describe('pickPhraseTargetSeeds', () => {
     ).toEqual([]);
   });
 
-  it('numbers each phrase occurrence (approved + slot) so its two exercises get distinct contexts', () => {
+  it('numbers the occurrence by approved exercises so the next run gets a distinct context', () => {
     const picked = pickPhraseTargetSeeds({
       targets: [B, A],
       approvedCountByTarget: new Map([['b', 1]]),
@@ -64,7 +64,6 @@ describe('pickPhraseTargetSeeds', () => {
     });
     expect(picked.map((t) => [t.targetId, t.occurrence])).toEqual([
       ['a', 0],
-      ['a', 1],
       ['b', 1],
     ]);
   });

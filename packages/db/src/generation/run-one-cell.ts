@@ -463,8 +463,8 @@ export async function loadPhraseTargetPool(db: Db, cell: Cell): Promise<PhraseTa
 
 /**
  * Per-draft phrase seeds for a phrases cell: deficit-ranked over the approved
- * targets, at most `PHRASE_EXERCISES_PER_TARGET` approved exercises each. May
- * return fewer than `count` (or none) — the cell then asks only for what it
+ * targets, one draft per phrase per run, until each has
+ * `PHRASE_EXERCISES_PER_TARGET` approved exercises. May return fewer than `count` (or none) — the cell then asks only for what it
  * can seed. The coverage query is skipped when there are no targets.
  */
 export async function buildPhraseTargetSeeds(

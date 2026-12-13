@@ -2015,7 +2015,7 @@ describe('buildSeedWords — phrase-target (no DB)', () => {
     expect(seeds).toEqual([]);
   });
 
-  it('seeds target ids deficit-first, two exercises per phrase', async () => {
+  it('seeds target ids deficit-first, one draft per phrase per run', async () => {
     const { db } = queuedSelectDb([
       [phraseRow('t-b', 'pedir la cuenta'), phraseRow('t-a', 'para llevar'), phraseRow('t-c', 'reservar mesa')],
       // One row per approved exercise (targetId + sourceText).
@@ -2026,7 +2026,7 @@ describe('buildSeedWords — phrase-target (no DB)', () => {
       ],
     ]);
     const targets = await buildPhraseTargetSeeds(db, phrasesTranslationCell(), 5);
-    expect(targets.map((t) => t.targetId)).toEqual(['t-a', 't-a', 't-b']);
+    expect(targets.map((t) => t.targetId)).toEqual(['t-a', 't-b']);
     expect(targets[0]).toEqual({
       targetId: 't-a',
       phrase: 'para llevar',
@@ -2036,10 +2036,10 @@ describe('buildSeedWords — phrase-target (no DB)', () => {
       avoid: [],
       occurrence: 0,
     });
-    expect(targets.map((t) => t.occurrence)).toEqual([0, 1, 1]);
+    expect(targets.map((t) => t.occurrence)).toEqual([0, 1]);
     // The phrase's existing approved sentence is carried so the prompt can ask
     // for a different situation (whitespace collapsed).
-    expect(targets[2]!.existingSourceTexts).toEqual(['Can we get the bill?']);
+    expect(targets[1]!.existingSourceTexts).toEqual(['Can we get the bill?']);
   });
 
   it('loads only LISTED targets (approved AND pos=phrase), the same predicate as the topic page', async () => {

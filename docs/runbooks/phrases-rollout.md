@@ -56,7 +56,7 @@ serving whatever Langfuse holds.
 | Prompt | Source | Operation |
 |---|---|---|
 | Phrase-target generation + validation (NEW) | `packages/ai/src/phrase-target-prompts.ts` (`PHRASE_TARGET_GENERATION_PROMPT_VERSION`, `PHRASE_TARGET_VALIDATION_PROMPT_VERSION`) | `bootstrap-prompts` (create-only) |
-| Exercise generation (EDITED: system template gained `{{phraseSection}}`, `GENERATION_PROMPT_VERSION` = `generate@2026-12-11b`; the `b` bump changed only the per-draft phrase user prompt) | `generation-prompts.ts` | `push-prompts` |
+| Exercise generation (EDITED: system template gained `{{phraseSection}}`, `GENERATION_PROMPT_VERSION` = `generate@2026-12-13`; the bumps after `2026-12-11` changed only the per-draft phrase user prompt) | `generation-prompts.ts` | `push-prompts` |
 | Answer evaluation (version bumped to `evaluate@2026-12-11`) | `prompts.ts` | `push-prompts` if it reports drift |
 | Exercise validation (version bumped to `validate@2026-12-11`) | `validation-prompts.ts` | `push-prompts` if it reports drift |
 
@@ -206,7 +206,9 @@ How phrase cells behave once it is on:
 
 - A cell with **zero approved phrases never generates** (so un-reviewed topics
   stay quiet and cost nothing).
-- The target is **2 approved exercises per phrase**; the scheduler keeps
+- The target is **2 approved exercises per phrase**, written **one per run**: the
+  second draft is shown the first one's sentence and told to differ, so a topic
+  needs at least two nights to fill. The scheduler keeps
   converging as new phrases are approved, so approving more later needs no
   further switch.
 - A manual trigger is possible without the cron: see memory
@@ -240,7 +242,11 @@ aws --region eu-central-1 sqs send-message --queue-url "$Q" --message-body '{
   scheduler always sends the array, so the smoke test matches what the cron
   will send.
 - The cell asks only for as many drafts as its approved phrases can seed
-  (2 per phrase), so `requested_count` on the job row may be below 4.
+  (1 per phrase per run), so `requested_count` on the job row may be lower than
+  `count`.
+- **Send the job twice**, the second after the first has finished, with `count`
+  equal to the number of approved phrases. A single run never writes a phrase's
+  second exercise, so it cannot show whether pairs are near-duplicates.
 - Check, on the dev branch: the `generation_jobs` row for that `jobId`
   (status, cost, approved count), and the new rows' `content_json.targetPhrase`
   (target id, `englishSpan` a substring of `sourceText`) and their sentences.
