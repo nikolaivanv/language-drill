@@ -64,3 +64,12 @@ describe('ProvenanceHeader', () => {
     expect(rewriteBtn).toBeDisabled();
   });
 });
+
+describe('ProvenanceHeader — topic text', () => {
+  it('names the topic instead of quoting the prompt', () => {
+    render(<ProvenanceHeader {...defaultProps} topicName="At a restaurant" />);
+    expect(screen.getByText('from “At a restaurant”')).toBeInTheDocument();
+    expect(screen.queryByText(/a short story about a cat/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'another text' })).toBeInTheDocument();
+  });
+});

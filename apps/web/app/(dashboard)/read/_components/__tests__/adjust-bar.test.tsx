@@ -125,3 +125,21 @@ describe('AdjustBar', () => {
     }
   });
 });
+
+describe('AdjustBar — topic text', () => {
+  it('offers only a longer text and another text', () => {
+    const onAdjust = vi.fn();
+    render(
+      <AdjustBar
+        variant="topic"
+        cefr={CefrLevel.B1}
+        length={ReadingTextLength.SHORT}
+        onAdjust={onAdjust}
+      />,
+    );
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['longer', 'another text']);
+    buttons.forEach((b) => fireEvent.click(b));
+    expect(onAdjust.mock.calls).toEqual([['longer'], ['rewrite']]);
+  });
+});

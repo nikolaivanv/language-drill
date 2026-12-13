@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { CefrLevel, Language } from '@language-drill/shared';
+import { CefrLevel, Language, ReadingTextLength } from '@language-drill/shared';
 import type { DeepCard, FlaggedMap, ReadingTopic, WordFlag } from '@language-drill/shared';
 import type {
   ReadEntriesResponse,
@@ -1699,5 +1699,71 @@ describe('ReadPage — text on a topic', () => {
     expect(button(/generate a passage/i)).toBeEnabled();
     fireEvent.click(button('switch to German'));
     expect(button(/generate a passage/i)).toBeDisabled();
+  });
+
+  const openEntry = (over: Partial<ReadEntryResponse> = {}) => {
+    setEntries(ENTRIES_3);
+    setEntry({
+      ...FULL_ENTRY,
+      text: TEXT,
+      flaggedWords: {},
+      kind: 'generated',
+      category: null,
+      cefr: CefrLevel.B1,
+      length: ReadingTextLength.SHORT,
+      prompt: 'At a restaurant',
+      topic: TOPIC,
+      ...over,
+    });
+  };
+  const marks = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-topic-item]')].map((e) => e.textContent).join('');
+
+  it('restores marks, panel, header and adjust bar for a saved text', () => {
+    openEntry();
+    const { container } = renderPage();
+    expect(marks(container)).toBe('pidió la cuenta');
+    expect(screen.getByText('IN THIS TEXT (1)')).toBeInTheDocument();
+    expect(screen.getByText('from “At a restaurant”')).toBeInTheDocument();
+    expect(button('longer')).toBeInTheDocument();
+  });
+
+  it('ignores a stored topic that does not fit its text', () => {
+    openEntry({ text: 'Marta' });
+    const { container } = renderPage();
+    expect(marks(container)).toBe('');
+    expect(screen.queryByText(/IN THIS TEXT/)).not.toBeInTheDocument();
+  });
+
+  it('asks for another or a longer text on the same topic', () => {
+    openEntry();
+    renderPage();
+    fireEvent.click(screen.getAllByRole('button', { name: 'another text' })[0]);
+    fireEvent.click(button('longer'));
+    expect(generateMutate.mock.calls.map((c) => c[0])).toEqual([
+      { language: 'ES', length: 'short', umbrellaKey: RESTAURANT },
+      { language: 'ES', length: 'medium', umbrellaKey: RESTAURANT },
+    ]);
+  });
+
+  it('marks an unsaved text from the answer that produced it', () => {
+    stubAnnotateCompleteOnStart({});
+    returnTopicText();
+    const { container } = renderPage();
+    generateFromTopic();
+    expect(marks(container)).toBe('pidió la cuenta');
+  });
+
+  it('never puts the marks of an unsaved text on a saved one', () => {
+    stubAnnotateCompleteOnStart({});
+    returnTopicText();
+    setEntries(ENTRIES_3);
+    const { container } = renderPage();
+    generateFromTopic();
+    setEntry({ ...FULL_ENTRY, text: 'La aldea grande y vieja de mi madre.' });
+    fireEvent.click(button(/^history/i));
+    fireEvent.click(button(/second/i));
+    expect(screen.getByTestId('rd-text')).toHaveTextContent('La aldea grande');
+    expect(marks(container)).toBe('');
   });
 });

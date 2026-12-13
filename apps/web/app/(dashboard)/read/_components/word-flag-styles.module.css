@@ -113,3 +113,23 @@
 .underReview {
   box-shadow: inset 0 -2px 0 0 var(--color-ok);
 }
+
+/* TOPIC — part of a vocabulary/phrase item the text was written around. A double
+ * ink underline: a different shape AND colour from the dotted/amber flag styles,
+ * which it replaces. Also applied to the spaces and punctuation inside an item,
+ * so it reads as one unit. */
+.topic {
+  text-decoration: underline double var(--color-ink-soft);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+button.topic:not(.topicActive):hover {
+  background: var(--color-paper-3);
+}
+
+/* Every piece of the item whose meaning is open or was picked in the panel. */
+.topicActive {
+  background: var(--color-accent-soft);
+  text-decoration-color: var(--color-accent);
+}

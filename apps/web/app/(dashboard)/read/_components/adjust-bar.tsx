@@ -18,12 +18,20 @@ type Props = {
   length: ReadingTextLength;
   onAdjust: (kind: AdjustKind) => void;
   busy?: boolean;
+  /** A topic belongs to one level, so its texts get no easier/harder. */
+  variant?: 'prompt' | 'topic';
 };
 
 const CEFR_VALUES = Object.values(CefrLevel);
 const LENGTH_VALUES = Object.values(ReadingTextLength);
 
-export function AdjustBar({ cefr, length, onAdjust, busy = false }: Props) {
+export function AdjustBar({
+  cefr,
+  length,
+  onAdjust,
+  busy = false,
+  variant = 'prompt',
+}: Props) {
   const isAtLowestCefr = CEFR_VALUES[0] === cefr;
   const isAtHighestCefr = CEFR_VALUES[CEFR_VALUES.length - 1] === cefr;
   const isAtLongest = LENGTH_VALUES[LENGTH_VALUES.length - 1] === length;
@@ -32,25 +40,29 @@ export function AdjustBar({ cefr, length, onAdjust, busy = false }: Props) {
     <div className="flex items-center gap-[8px] flex-wrap">
       <span className="t-micro text-ink-mute shrink-0">ADJUST</span>
 
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={busy || isAtLowestCefr}
-        onClick={() => onAdjust('easier')}
-        aria-label="make easier"
-      >
-        − make easier
-      </Button>
+      {variant === 'prompt' && (
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy || isAtLowestCefr}
+            onClick={() => onAdjust('easier')}
+            aria-label="make easier"
+          >
+            − make easier
+          </Button>
 
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={busy || isAtHighestCefr}
-        onClick={() => onAdjust('harder')}
-        aria-label="make harder"
-      >
-        + make harder
-      </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy || isAtHighestCefr}
+            onClick={() => onAdjust('harder')}
+            aria-label="make harder"
+          >
+            + make harder
+          </Button>
+        </>
+      )}
 
       <Button
         variant="ghost"
@@ -67,9 +79,9 @@ export function AdjustBar({ cefr, length, onAdjust, busy = false }: Props) {
         size="sm"
         disabled={busy}
         onClick={() => onAdjust('rewrite')}
-        aria-label="rewrite"
+        aria-label={variant === 'topic' ? 'another text' : 'rewrite'}
       >
-        ↻ rewrite
+        ↻ {variant === 'topic' ? 'another text' : 'rewrite'}
       </Button>
     </div>
   );

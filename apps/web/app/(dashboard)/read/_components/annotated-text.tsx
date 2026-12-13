@@ -40,8 +40,9 @@
 // ---------------------------------------------------------------------------
 
 import * as React from 'react';
-import { tokenize, type FlaggedMap } from '@language-drill/shared';
+import { tokenize, type FlaggedMap, type ReadingTopicItem } from '@language-drill/shared';
 import { cn } from '../../../../lib/cn';
+import { splitByItem } from '../_lib/topic-marks';
 import type { Intensity } from '../_state/read-page-reducer';
 import styles from './word-flag-styles.module.css';
 
@@ -89,7 +90,15 @@ type Props = {
   underReview?: { lemmas: Set<string>; surfaces: Set<string> };
   onWordClick: (word: string, rect: DOMRect) => void;
   onSpanSelect?: (span: SpanSelection) => void;
+  /** Vocabulary/phrase items the text was written around, to mark. */
+  topicItems?: readonly ReadingTopicItem[];
+  /** Index of the item to highlight, all its pieces together. */
+  activeTopicItem?: number | null;
+  /** A tap on a marked word; replaces the two callbacks above for that tap. */
+  onTopicItemTap?: (itemIndex: number, span: SpanSelection) => void;
 };
+
+const NO_ITEMS: readonly ReadingTopicItem[] = [];
 
 // ---------------------------------------------------------------------------
 // Span-type resolution — mirrors `infra/lambda/src/routes/read-span-utils.ts`
@@ -183,6 +192,9 @@ export function AnnotatedText({
   underReview,
   onWordClick,
   onSpanSelect,
+  topicItems = NO_ITEMS,
+  activeTopicItem = null,
+  onTopicItemTap,
 }: Props) {
   // Tokenize and annotate each token with its character offsets. The tokenizer
   // reconstructs the passage byte-for-byte, so accumulating `raw.length` yields
@@ -198,8 +210,9 @@ export function AnnotatedText({
 
   // Latest props/derived values, read by the stable window mouseup handler so
   // it never needs re-subscribing (add/remove stay symmetric).
-  const liveRef = React.useRef({ tokens, text, flaggedMap, onWordClick, onSpanSelect });
-  liveRef.current = { tokens, text, flaggedMap, onWordClick, onSpanSelect };
+  const live = { tokens, text, flaggedMap, onWordClick, onSpanSelect, topicItems, onTopicItemTap };
+  const liveRef = React.useRef(live);
+  liveRef.current = live;
 
   // Selection (token indices) — refs drive finalize; state drives the highlight.
   const selectionRef = React.useRef<{ anchor: number; head: number } | null>(null);
@@ -215,6 +228,11 @@ export function AnnotatedText({
 
   const emitTap = React.useCallback((token: OffsetToken, rect: DOMRect) => {
     const live = liveRef.current;
+    const item = itemAt(token, live.topicItems);
+    if (item !== null && live.onTopicItemTap) {
+      live.onTopicItemTap(item, { start: token.start, end: token.end, type: 'word', rect });
+      return;
+    }
     // onWordClick stays flagged-only (the parent's handler is skim-specific).
     if (live.flaggedMap[token.key]) live.onWordClick(token.key, rect);
     if (live.onSpanSelect) {
@@ -387,6 +405,21 @@ export function AnnotatedText({
     };
   }, [beginSelection, extendSelection, finalizeSelection]);
 
+  const topicClass = (item: number) =>
+    cn(styles.topic, item === activeTopicItem && styles.topicActive);
+
+  // Spaces and punctuation, with the stretches inside a topic item marked.
+  const renderPlain = (start: number, end: number) =>
+    splitByItem(start, end, topicItems).map((s) =>
+      s.item === null ? (
+        <React.Fragment key={s.start}>{text.slice(s.start, s.end)}</React.Fragment>
+      ) : (
+        <span key={s.start} data-topic-item={s.item} className={topicClass(s.item)}>
+          {text.slice(s.start, s.end)}
+        </span>
+      ),
+    );
+
   return (
     <span ref={rootRef}>
       {tokens.map((token, i) => {
@@ -396,18 +429,19 @@ export function AnnotatedText({
           // below, so drop it here to avoid rendering it twice. The remaining
           // whitespace stays a normal line-break opportunity.
           const prev = tokens[i - 1];
-          const raw =
-            prev && prev.kind === 'word'
-              ? token.raw.slice(leadingPunct(token.raw).length)
-              : token.raw;
-          return <React.Fragment key={i}>{raw}</React.Fragment>;
+          const skip = prev?.kind === 'word' ? leadingPunct(token.raw).length : 0;
+          return (
+            <React.Fragment key={i}>{renderPlain(token.start + skip, token.end)}</React.Fragment>
+          );
         }
         // Pull the following separator's leading punctuation into this word's
         // no-break wrapper so a sentence-final "." can't orphan to the next line.
         const next = tokens[i + 1];
         const glued = next && next.kind === 'sep' ? leadingPunct(next.raw) : '';
+        const topicItem = itemAt(token, topicItems);
         const flag = flaggedMap[token.key];
-        const isFlagged = Boolean(flag);
+        // The topic mark replaces the rare-word styles.
+        const isFlagged = Boolean(flag) && topicItem === null;
         const inBank = bankSet.has(token.key) || Boolean(savedWordKeys?.has(token.key));
         const isActive = activeWord === token.key;
         const inSelection = selRange !== null && i >= selRange.min && i <= selRange.max;
@@ -424,6 +458,7 @@ export function AnnotatedText({
               type="button"
               data-word={token.key}
               data-idx={i}
+              data-topic-item={topicItem ?? undefined}
               className={cn(
                 styles.word,
                 // Highlight classes apply to flagged words only; non-flagged
@@ -431,6 +466,7 @@ export function AnnotatedText({
                 isFlagged && styles[intensity],
                 isFlagged && inBank && styles.saved,
                 isUnderReview && styles.underReview,
+                topicItem !== null && topicClass(topicItem),
                 isActive && styles.active,
                 inSelection && styles.selecting,
               )}
@@ -440,12 +476,17 @@ export function AnnotatedText({
             >
               {token.raw}
             </button>
-            {glued}
+            {renderPlain(token.end, token.end + glued.length)}
           </span>
         );
       })}
     </span>
   );
+}
+
+/** The topic item a word belongs to, or null. */
+function itemAt(token: OffsetToken, items: readonly ReadingTopicItem[]): number | null {
+  return splitByItem(token.start, token.end, items).find((s) => s.item !== null)?.item ?? null;
 }
 
 // Leading run of non-whitespace characters in a separator's raw text — the

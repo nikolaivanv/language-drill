@@ -47,6 +47,7 @@ import {
   type DeepCard,
   type Language,
   type LearningLanguage,
+  readingTopicFitsText,
   type ReadingIdea,
 } from '@language-drill/shared';
 import { useActiveLanguage } from '../../../components/shell/active-language-provider';
@@ -535,6 +536,13 @@ function ReadPageContent() {
         }
       : null;
   const annotatedEntry = persistedEntry ?? ephemeralEntry;
+  // Read the topic from where the text itself comes from, so one text's marks
+  // can never land on another.
+  const topicOfText = persistedEntry ? persistedEntry.topic : state.provenance?.topic;
+  const shownTopic =
+    topicOfText && annotatedEntry && readingTopicFitsText(topicOfText, annotatedEntry.text)
+      ? topicOfText
+      : null;
 
   const annotateError =
     annotate.state.phase === 'error'
@@ -693,9 +701,10 @@ function ReadPageContent() {
   const generateFromTopic = (
     choice: { umbrellaKey: string; name: string },
     length: ReadingTextLength,
+    language: LearningLanguage = activeLanguage,
   ) => {
     generateMutation.mutate(
-      { language: activeLanguage, length, umbrellaKey: choice.umbrellaKey },
+      { language, length, umbrellaKey: choice.umbrellaKey },
       {
         onSuccess: (data) => {
           dispatch({
@@ -706,7 +715,7 @@ function ReadPageContent() {
               cefr: data.cefr,
               length,
               prompt: choice.name,
-              language: activeLanguage,
+              language,
               topic: data.topic ?? null,
             },
           });
@@ -787,6 +796,13 @@ function ReadPageContent() {
       nextCefr = cefrValues[Math.min(cefrValues.length - 1, cefrIdx + 1)];
     } else if (kind === 'longer') {
       nextLength = lengthValues[Math.min(lengthValues.length - 1, lengthIdx + 1)];
+    }
+
+    if (prov.topic) {
+      // A topic has one level; both buttons ask for a fresh text with newly
+      // chosen items.
+      generateFromTopic(prov.topic, nextLength, prov.language as LearningLanguage);
+      return;
     }
 
     generateMutation.mutate(
@@ -1383,6 +1399,7 @@ function ReadPageContent() {
       body = (
         <AnnotatedView
           entry={annotatedEntry}
+          topic={shownTopic}
           bank={state.bank}
           intensity={state.intensity}
           entryId={state.activeEntryId}

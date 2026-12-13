@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import type { FlaggedMap } from '@language-drill/shared';
-import { CefrLevel } from '@language-drill/shared';
+import type { FlaggedMap, ReadingTopic, ReadingTopicItem } from '@language-drill/shared';
+import { CefrLevel, ReadingTextLength } from '@language-drill/shared';
 import { AnnotatedView } from '../annotated-view';
 
 // AnnotatedView branches on `useIsMobile()` — default to desktop so the
@@ -537,5 +537,148 @@ describe('AnnotatedView — Listen audio control placement', () => {
     // Open the word-bank sheet via the header chip → bankSheetOpen → suppressed.
     fireEvent.click(screen.getByRole('button', { name: /word bank/i }));
     expect(screen.getByTestId('passage-audio')).toHaveAttribute('data-suppressed', 'true');
+  });
+});
+
+const topicItem = (
+  displayForm: string,
+  gloss: string,
+  ranges: Array<[number, number]>,
+): ReadingTopicItem => ({
+  targetId: '00000000-0000-4000-8000-000000000001',
+  displayForm,
+  gloss,
+  variants: [],
+  exampleSentence: '',
+  ranges: ranges.map(([start, end]) => ({ start, end })),
+});
+
+describe('AnnotatedView — topic text', () => {
+  const topic: ReadingTopic = {
+    umbrellaKey: 'es-b1-phrases-restaurant',
+    name: 'At a restaurant',
+    kind: 'phrases',
+    items: [topicItem('una aldea', 'a village', [[0, 5]])],
+  };
+  const setup = (over: Partial<React.ComponentProps<typeof AnnotatedView>> = {}) => {
+    const handlers = { onPopoverOpen: vi.fn(), onSpanSelect: vi.fn(), onPopoverClose: vi.fn() };
+    const view = render(<AnnotatedView {...baseProps} topic={topic} {...handlers} {...over} />);
+    return { ...handlers, ...view };
+  };
+  const word = (name: string) => screen.getByRole('button', { name });
+  const card = () => screen.queryByText('una aldea');
+
+  it('opens the meaning card on a marked word without any lookup', () => {
+    const { onPopoverOpen, onSpanSelect } = setup();
+    fireEvent.click(word('aldea'));
+    expect(card()).toBeInTheDocument();
+    expect(onPopoverOpen).not.toHaveBeenCalled();
+    expect(onSpanSelect).not.toHaveBeenCalled();
+  });
+
+  it('"look closer" closes the card and does what a tap on the word does', () => {
+    const { onPopoverOpen, onSpanSelect } = setup();
+    fireEvent.click(word('aldea'));
+    fireEvent.click(screen.getByRole('button', { name: /look closer/i }));
+    expect(card()).not.toBeInTheDocument();
+    expect(onPopoverOpen).toHaveBeenCalledWith('aldea', expect.any(Number), expect.any(Number));
+    expect(onSpanSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ start: 0, end: 5, type: 'word' }),
+    );
+  });
+
+  it('"look closer" skips the rare-word card for a word that is not flagged', () => {
+    const { onPopoverOpen, onSpanSelect } = setup({
+      entry: { ...baseProps.entry, flaggedWords: {} },
+    });
+    fireEvent.click(word('aldea'));
+    fireEvent.click(screen.getByRole('button', { name: /look closer/i }));
+    expect(onPopoverOpen).not.toHaveBeenCalled();
+    expect(onSpanSelect).toHaveBeenCalled();
+  });
+
+  it('closes the card on a tap on another word, outside, or Escape', () => {
+    const { onSpanSelect } = setup();
+    fireEvent.click(word('aldea'));
+    fireEvent.click(word('grande'));
+    expect(card()).not.toBeInTheDocument();
+    expect(onSpanSelect).toHaveBeenCalledWith(expect.objectContaining({ start: 6, end: 12 }));
+
+    fireEvent.click(word('aldea'));
+    fireEvent.mouseDown(document.body);
+    expect(card()).not.toBeInTheDocument();
+
+    fireEvent.click(word('aldea'));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(card()).not.toBeInTheDocument();
+  });
+
+  it('closes an open word card when a marked word is tapped', () => {
+    const { onPopoverClose } = setup({ activeWord: { word: 'aldea', x: 0, y: 0 } });
+    fireEvent.click(word('aldea'));
+    expect(onPopoverClose).toHaveBeenCalled();
+  });
+
+  it('picking a meaning scrolls to the item and highlights it, without the card', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { container } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'a village' }));
+    expect(scrollIntoView.mock.contexts[0]).toBe(container.querySelector('[data-topic-item="0"]'));
+    expect(screen.getByRole('button', { name: 'a village' })).toHaveAttribute('aria-pressed', 'true');
+    expect(card()).not.toBeInTheDocument();
+  });
+
+  it('forgets the open item when another text takes its place', () => {
+    const { rerender } = setup();
+    fireEvent.click(word('aldea'));
+    rerender(
+      <AnnotatedView {...baseProps} topic={topic} entry={{ ...baseProps.entry, text: 'aldea nueva' }} />,
+    );
+    expect(card()).not.toBeInTheDocument();
+  });
+
+  it('shows the panel above the word bank, and alone when no word is flagged', () => {
+    const { rerender } = setup();
+    const panel = screen.getByText('IN THIS TEXT (1)');
+    expect(
+      panel.compareDocumentPosition(screen.getByText('word bank')) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    rerender(
+      <AnnotatedView {...baseProps} topic={topic} entry={{ ...baseProps.entry, flaggedWords: {} }} />,
+    );
+    expect(screen.getByText('IN THIS TEXT (1)')).toBeInTheDocument();
+    expect(screen.queryByText('word bank')).not.toBeInTheDocument();
+  });
+
+  it('on mobile opens the card in a sheet and puts the panel below the text', () => {
+    mockIsMobile.mockReturnValue(true);
+    setup();
+    expect(
+      screen.getByTestId('rd-text').compareDocumentPosition(screen.getByText('IN THIS TEXT (1)')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(word('aldea'));
+    expect(screen.getByRole('dialog', { name: 'meaning of una aldea' })).toHaveAttribute(
+      'aria-modal',
+      'true',
+    );
+  });
+
+  it('has the topic header and adjust bar', () => {
+    setup({
+      provenance: {
+        kind: 'generated', category: null, cefr: CefrLevel.B1, length: ReadingTextLength.SHORT,
+        prompt: 'At a restaurant', language: 'ES',
+      },
+    });
+    expect(screen.getByText('from “At a restaurant”')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'make easier' })).not.toBeInTheDocument();
+  });
+
+  it('shows none of this without a topic', () => {
+    const { container } = setup({ topic: null });
+    expect(container.querySelector('[data-topic-item]')).toBeNull();
+    expect(screen.queryByText(/IN THIS TEXT/)).not.toBeInTheDocument();
   });
 });
