@@ -283,6 +283,22 @@ type AnyJson = Record<string, any>;
 // POST /read/entries — persist annotated passage + bank (Req 8.1, 9.3, 12.3)
 // ---------------------------------------------------------------------------
 
+const READING_TOPIC = {
+  umbrellaKey: 'es-b1-phrases-restaurant',
+  name: 'At a restaurant',
+  kind: 'phrases',
+  items: [
+    {
+      targetId: '00000000-0000-4000-8000-000000000001',
+      displayForm: 'con indiferencia',
+      gloss: 'with indifference',
+      variants: [],
+      exampleSentence: '',
+      ranges: [{ start: 3, end: 8 }],
+    },
+  ],
+};
+
 describe('POST /read/entries', () => {
   let app: Hono;
 
@@ -505,6 +521,35 @@ describe('POST /read/entries', () => {
     });
     // No vocab insert for empty bank.
     expect(txCapture.vocabInsertRows).toHaveLength(0);
+  });
+
+  const save = (extra: Record<string, unknown>) =>
+    app.request(
+      '/read/entries',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...validBody, bank: [], ...extra }),
+      },
+      authEnv,
+    );
+
+  it('stores the topic snapshot of a topic text, and null for any other text', async () => {
+    const saved = [{ id: 'entry-topic', pastedAt: new Date('2026-05-04T08:00:00.000Z') }];
+    txCapture.entryReturning.push(saved, saved);
+    expect((await save({ kind: 'generated', topic: READING_TOPIC })).status).toBe(201);
+    expect((await save({})).status).toBe(201);
+    expect(txCapture.entryInsertValues.map((v) => v.topic)).toEqual([READING_TOPIC, null]);
+  });
+
+  it('returns 400 VALIDATION_ERROR when a topic range lies outside the text', async () => {
+    const [item] = READING_TOPIC.items;
+    const res = await save({
+      topic: { ...READING_TOPIC, items: [{ ...item, ranges: [{ start: 3, end: 5000 }] }] },
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as AnyJson).code).toBe('VALIDATION_ERROR');
+    expect(txCapture.entryInsertValues).toHaveLength(0);
   });
 
   it('returns 400 VALIDATION_ERROR when a bank entry is not a key of flagged', async () => {
@@ -790,6 +835,20 @@ describe('GET /read/entries/:id', () => {
       length: null,
       prompt: null,
     });
+  });
+
+  it.each([
+    ['the stored topic', READING_TOPIC, READING_TOPIC],
+    ['null for an entry without one', undefined, null],
+  ])('returns %s', async (_name, stored, expected) => {
+    mockLimit.mockResolvedValueOnce([
+      {
+        id: validUuid, language: 'ES', title: '', source: '', text: 'La aldea ...',
+        flaggedWords: {}, bank: [], pastedAt: new Date('2026-05-04T08:00:00.000Z'), topic: stored,
+      },
+    ]);
+    const res = await app.request(`/read/entries/${validUuid}`, { method: 'GET' }, authEnv);
+    expect(((await res.json()) as AnyJson).topic).toEqual(expected);
   });
 
   it('returns 404 ENTRY_NOT_FOUND + Cache-Control: no-store when the entry is owned by another user', async () => {

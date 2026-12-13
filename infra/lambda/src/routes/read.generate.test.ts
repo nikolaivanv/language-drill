@@ -85,12 +85,37 @@ vi.mock('@language-drill/db', () => ({
   readEntries: {},
   userVocabulary: {},
   vocabularyReviewState: {},
+  getGrammarPoint: (key: string) => POINTS[key],
+}));
+
+// Curriculum stand-ins for the topic path.
+const POINTS: Record<string, unknown> = {
+  'es-b1-phrases-restaurant': {
+    key: 'es-b1-phrases-restaurant', kind: 'phrases', language: 'ES', cefrLevel: 'B1',
+    name: 'At a restaurant', description: 'Booking, ordering and paying.',
+  },
+  'es-b1-subjunctive': {
+    key: 'es-b1-subjunctive', kind: 'grammar', language: 'ES', cefrLevel: 'B1',
+    name: 'Subjunctive', description: '',
+  },
+};
+
+// Loading and recording hit the database; ranking stays real.
+const mockLoadTopicCandidates = vi.fn();
+const mockRecordTopicReads = vi.fn();
+vi.mock('../lib/topic-reading', async (importActual) => ({
+  rankTopicCandidates: (await importActual<typeof import('../lib/topic-reading')>())
+    .rankTopicCandidates,
+  loadTopicCandidates: (...args: unknown[]) => mockLoadTopicCandidates(...args),
+  recordTopicReads: (...args: unknown[]) => mockRecordTopicReads(...args),
 }));
 
 const mockGenerateReadingText = vi.fn();
+const mockGenerateTopicReadingText = vi.fn();
 vi.mock('@language-drill/ai', () => ({
   createClaudeClient: vi.fn(() => ({})),
   generateReadingText: (...args: unknown[]) => mockGenerateReadingText(...args),
+  generateTopicReadingText: (...args: unknown[]) => mockGenerateTopicReadingText(...args),
 }));
 
 // Deterministic plan resolution; the cap logic is exercised via `usageCount`.
@@ -358,5 +383,150 @@ describe('POST /read/generate', () => {
     expect(
       insertValuesCalls.find((r) => r.eventType === 'text_generation'),
     ).toBeUndefined();
+  });
+});
+
+describe('POST /read/generate — vocabulary or phrase topic', () => {
+  let app: Hono;
+  const KEY = 'es-b1-phrases-restaurant';
+  const topicBody = { language: 'ES', length: 'short', umbrellaKey: KEY };
+  const uuid = (i: number) => `00000000-0000-4000-8000-0000000000${String(i).padStart(2, '0')}`;
+  const candidates = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: uuid(i + 1),
+      displayForm: `form ${i + 1}`,
+      gloss: `gloss ${i + 1}`,
+      variants: [`variant ${i + 1}`],
+      avoid: [`avoid ${i + 1}`],
+      exampleSentence: `example ${i + 1}`,
+      state: 'untested',
+      timesRead: 0,
+    }));
+  const usageRows = () => insertValuesCalls.filter((r) => r.eventType === 'text_generation');
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    cacheRow = undefined;
+    usageCount = 0;
+    capacityVerdict = 'ok';
+    insertValuesCalls.length = 0;
+    process.env.ANTHROPIC_API_KEY = 'test-key';
+    mockLoadTopicCandidates.mockResolvedValue(candidates(24));
+    mockRecordTopicReads.mockResolvedValue(undefined);
+    mockGenerateTopicReadingText.mockResolvedValue({
+      title: 'Una cena',
+      text: 'Marta pidió la cuenta.',
+      category: 'story',
+      located: [{ id: uuid(2), ranges: [{ start: 6, end: 21 }] }],
+      difficultyScore: 0.05,
+      runsHard: false,
+      attempts: 1,
+    });
+    vi.resetModules();
+    const mod = await import('./read');
+    app = new Hono();
+    app.route('/', mod.default);
+  });
+
+  it('returns the text at the topic level with the items it contains', async () => {
+    const res = await buildRequest(app, topicBody);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      title: 'Una cena',
+      text: 'Marta pidió la cuenta.',
+      cefr: 'B1',
+      category: 'story',
+      difficultyScore: 0.05,
+      fromCache: false,
+      runsHard: false,
+      topic: {
+        umbrellaKey: KEY,
+        name: 'At a restaurant',
+        kind: 'phrases',
+        items: [
+          {
+            targetId: uuid(2),
+            displayForm: 'form 2',
+            gloss: 'gloss 2',
+            variants: ['variant 2'],
+            exampleSentence: 'example 2',
+            ranges: [{ start: 6, end: 21 }],
+          },
+        ],
+      },
+    });
+  });
+
+  it('offers the number of items the length calls for, and its aim', async () => {
+    await buildRequest(app, topicBody);
+    const [, input] = mockGenerateTopicReadingText.mock.calls[0];
+    expect(input).toMatchObject({
+      language: 'ES', cefr: 'B1', length: 'short', aim: 6,
+      topicName: 'At a restaurant', topicDescription: 'Booking, ordering and paying.',
+    });
+    expect(input.items).toHaveLength(10);
+    expect(Object.keys(input.items[0]).sort()).toEqual(['avoid', 'displayForm', 'gloss', 'id', 'variants']);
+  });
+
+  it('meters one generation, records only the items used, and leaves the shared cache alone', async () => {
+    await buildRequest(app, topicBody);
+    expect(usageRows()).toEqual([
+      {
+        userId: 'user_123',
+        eventType: 'text_generation',
+        metadata: { language: 'ES', cefr: 'B1', length: 'short', umbrellaKey: KEY },
+      },
+    ]);
+    expect(mockRecordTopicReads).toHaveBeenCalledWith('user_123', [uuid(2)]);
+    expect(mockLimit).not.toHaveBeenCalled(); // the cache lookup
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(insertValuesCalls.some((r) => 'cacheKey' in r)).toBe(false);
+    expect(mockGenerateReadingText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an unknown topic', { ...topicBody, umbrellaKey: 'nope' }],
+    ['a grammar point', { ...topicBody, umbrellaKey: 'es-b1-subjunctive' }],
+    ["another language's topic", { ...topicBody, language: 'DE' }],
+    ['a missing length', { language: 'ES', umbrellaKey: KEY }],
+  ])('rejects %s with 400', async (_name, body) => {
+    const res = await buildRequest(app, body);
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as AnyJson).code).toBe('VALIDATION_ERROR');
+    expect(mockGenerateTopicReadingText).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a topic with no approved items', async () => {
+    mockLoadTopicCandidates.mockResolvedValue([]);
+    const res = await buildRequest(app, topicBody);
+    expect(res.status).toBe(404);
+    expect(((await res.json()) as AnyJson).code).toBe('NOT_FOUND');
+    expect(mockGenerateTopicReadingText).not.toHaveBeenCalled();
+  });
+
+  it('respects the global brake and the daily limit', async () => {
+    capacityVerdict = 'killed';
+    expect((await buildRequest(app, topicBody)).status).toBe(503);
+    capacityVerdict = 'ok';
+    usageCount = 20;
+    expect((await buildRequest(app, topicBody)).status).toBe(429);
+    expect(mockGenerateTopicReadingText).not.toHaveBeenCalled();
+  });
+
+  it('answers 502 and charges nothing when no text could be written', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockGenerateTopicReadingText.mockRejectedValue(new Error('no items used'));
+    const res = await buildRequest(app, topicBody);
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as AnyJson).code).toBe('AI_UNAVAILABLE');
+    expect(usageRows()).toHaveLength(0);
+    expect(mockRecordTopicReads).not.toHaveBeenCalled();
+  });
+
+  it('still returns the text when recording the readings fails', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRecordTopicReads.mockRejectedValue(new Error('db down'));
+    expect((await buildRequest(app, topicBody)).status).toBe(200);
+    expect(log).toHaveBeenCalled();
   });
 });

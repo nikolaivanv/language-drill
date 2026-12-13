@@ -50,6 +50,14 @@ export function useSaveReadEntry({ fetchFn }: UseSaveReadEntryOptions) {
         flaggedWords: variables.flagged,
         bank: variables.bank,
         pastedAt: data.pastedAt,
+        // Without these the open reader would drop its header, adjust bar and
+        // topic marks the moment the text is saved.
+        kind: variables.kind,
+        category: variables.category,
+        cefr: variables.cefr,
+        length: variables.length,
+        prompt: variables.prompt,
+        topic: variables.topic,
       };
       queryClient.setQueryData(['readEntry', data.id], ephemeralEntry);
     },

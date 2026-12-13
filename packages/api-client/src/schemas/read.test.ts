@@ -19,6 +19,7 @@ import {
   DeleteVocabularyCardResponseSchema,
   GenerateReadingTextRequestSchema,
   GenerateReadingTextResponseSchema,
+  GenerateTopicReadingTextRequestSchema,
   ReadEntriesResponseSchema,
   ReadEntryResponseSchema,
   ReadEntrySummarySchema,
@@ -848,6 +849,37 @@ describe('DeleteVocabularyCardResponseSchema', () => {
 // ---------------------------------------------------------------------------
 
 describe('GenerateReadingText schemas', () => {
+  it('accepts a topic request by key and length', () => {
+    const request = { language: 'ES', length: 'medium', umbrellaKey: 'es-b1-vocab-connectors' };
+    expect(GenerateTopicReadingTextRequestSchema.parse(request)).toEqual(request);
+    expect(
+      GenerateTopicReadingTextRequestSchema.safeParse({ ...request, umbrellaKey: '' }).success,
+    ).toBe(false);
+  });
+
+  it('keeps the category and topic of a topic text', () => {
+    const response = {
+      title: 'Una cena', text: 'Marta pidió la cuenta.', cefr: 'B1', category: 'story',
+      difficultyScore: 0.1, fromCache: false, runsHard: false,
+      topic: {
+        umbrellaKey: 'es-b1-phrases-restaurant',
+        name: 'At a restaurant',
+        kind: 'phrases',
+        items: [
+          {
+            targetId: '00000000-0000-4000-8000-000000000001',
+            displayForm: 'con indiferencia',
+            gloss: 'with indifference',
+            variants: [],
+            exampleSentence: '',
+            ranges: [{ start: 3, end: 8 }],
+          },
+        ],
+      },
+    };
+    expect(GenerateReadingTextResponseSchema.parse(response)).toEqual(response);
+  });
+
   it('accepts a valid request', () => {
     const parsed = GenerateReadingTextRequestSchema.parse({
       language: 'TR',
