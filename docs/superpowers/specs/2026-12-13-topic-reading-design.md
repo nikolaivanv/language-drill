@@ -1,6 +1,6 @@
 # Topic reading — generated texts built from your vocabulary and phrase lists
 
-**Status:** design, awaiting approval (approach 1 picked 2026-12-13)
+**Status:** design approved 2026-12-13 (approach 1)
 **Author:** Nikolai + Claude
 
 Decisions marked *(Claude's call)* were not discussed; everything else was
