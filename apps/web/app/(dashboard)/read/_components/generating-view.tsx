@@ -24,9 +24,11 @@ type Provenance = {
 type Props = {
   languageLabel: string;
   provenance: Provenance;
+  /** Set when the text is built around a vocabulary or phrase topic. */
+  topicName?: string | null;
 };
 
-export function GeneratingView({ languageLabel, provenance }: Props) {
+export function GeneratingView({ languageLabel, provenance, topicName = null }: Props) {
   const { category, cefr, length } = provenance;
   const categoryLabel = category ?? 'passage';
 
@@ -46,7 +48,8 @@ export function GeneratingView({ languageLabel, provenance }: Props) {
 
       {/* Subline */}
       <p className="t-small text-ink-soft mt-[10px] mb-[32px]">
-        tuning a {length} {categoryLabel} to {cefr} in {languageLabel},
+        tuning a {length} {categoryLabel} to {cefr} in {languageLabel}
+        {topicName !== null && ` around “${topicName}”`},
         then calibrating the words worth collecting.
       </p>
 

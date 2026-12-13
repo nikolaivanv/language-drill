@@ -3,8 +3,8 @@
 // ---------------------------------------------------------------------------
 // LevelLadder — horizontal CEFR level bar with "your level" marker
 // ---------------------------------------------------------------------------
-// Props: value, yourLevel, onChange, disabled
-// Renders A1 → C2 as a segmented horizontal bar.
+// Props: value, yourLevel, onChange, levels, disabled
+// Renders A1 → C2 (or only `levels`) as a segmented horizontal bar.
 // Selected → bg-ink text-paper rounded-pill.
 // The cell matching `yourLevel` gets:
 //   • data-your-level="true" (test hook)
@@ -20,12 +20,19 @@ type Props = {
   value: CefrLevel;
   yourLevel: CefrLevel | null;
   onChange: (c: CefrLevel) => void;
+  levels?: readonly CefrLevel[];
   disabled?: boolean;
 };
 
 const CEFR_ORDER = Object.values(CefrLevel) as CefrLevel[];
 
-export function LevelLadder({ value, yourLevel, onChange, disabled }: Props) {
+export function LevelLadder({
+  value,
+  yourLevel,
+  onChange,
+  levels = CEFR_ORDER,
+  disabled,
+}: Props) {
   return (
     <div className="flex flex-col gap-[6px]">
       {/* Header row */}
@@ -36,7 +43,7 @@ export function LevelLadder({ value, yourLevel, onChange, disabled }: Props) {
 
       {/* Segmented bar */}
       <div className="flex overflow-hidden rounded-pill bg-paper-2">
-        {CEFR_ORDER.map((level) => {
+        {levels.map((level) => {
           const isSelected = value === level;
           const isYourLevel = yourLevel === level;
           return (
@@ -65,7 +72,7 @@ export function LevelLadder({ value, yourLevel, onChange, disabled }: Props) {
       </div>
 
       {/* "matched to your level" caption */}
-      {yourLevel != null && (
+      {yourLevel != null && levels.includes(yourLevel) && (
         <p className="t-micro flex items-center gap-[4px]">
           <span className="text-accent">•</span>
           <span>matched to your level</span>

@@ -10,11 +10,14 @@ const STALE_TIME_MS = 5 * 60 * 1000;
 export type UsePhraseTopicsParams = {
   language: string;
   fetchFn?: AuthenticatedFetch;
+  /** Set false to hold the request back until the list is needed. */
+  enabled?: boolean;
 };
 
 export function usePhraseTopics({
   language,
   fetchFn,
+  enabled = true,
 }: UsePhraseTopicsParams): UseQueryResult<PhraseTopicsResponse, Error> {
   return useQuery({
     queryKey: ['phrases', 'topics', language],
@@ -23,7 +26,7 @@ export function usePhraseTopics({
       const json: unknown = await response.json();
       return PhraseTopicsResponseSchema.parse(json);
     },
-    enabled: fetchFn !== undefined,
+    enabled: enabled && fetchFn !== undefined,
     staleTime: STALE_TIME_MS,
   });
 }

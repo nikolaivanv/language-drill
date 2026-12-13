@@ -2,12 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CefrLevel, Language } from '@language-drill/shared';
-import type { DeepCard, FlaggedMap, WordFlag } from '@language-drill/shared';
+import type { DeepCard, FlaggedMap, ReadingTopic, WordFlag } from '@language-drill/shared';
 import type {
   ReadEntriesResponse,
   ReadEntryResponse,
 } from '@language-drill/api-client';
-import { ActiveLanguageProvider } from '../../../components/shell';
+import { ActiveLanguageProvider, useActiveLanguage } from '../../../components/shell';
 import ReadPage from './page';
 import wordFlagStyles from './_components/word-flag-styles.module.css';
 
@@ -21,8 +21,15 @@ vi.mock('@clerk/nextjs', () => ({
 }));
 
 const mockPush = vi.fn();
+let topicParam: string | null = null;
+// Like the real router, replacing the URL drops the query string.
+const mockReplace = vi.fn(() => {
+  topicParam = null;
+});
+const mockRouter = { push: mockPush, replace: mockReplace };
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => mockRouter,
+  useSearchParams: () => new URLSearchParams(topicParam === null ? '' : { topic: topicParam }),
 }));
 
 const mockUseLanguageProfiles = vi.fn();
@@ -35,6 +42,8 @@ const mockUseReadAnnotateSpanStream = vi.fn();
 const mockUseSaveVocabularyCard = vi.fn();
 const mockUseDeleteVocabularyCard = vi.fn();
 const mockUseGenerateReadingText = vi.fn();
+const mockUseVocabTopics = vi.fn();
+const mockUsePhraseTopics = vi.fn();
 
 vi.mock('@language-drill/api-client', () => ({
   useLanguageProfiles: (...args: unknown[]) => mockUseLanguageProfiles(...args),
@@ -52,6 +61,8 @@ vi.mock('@language-drill/api-client', () => ({
     mockUseDeleteVocabularyCard(...args),
   useGenerateReadingText: (...args: unknown[]) =>
     mockUseGenerateReadingText(...args),
+  useVocabTopics: (...args: unknown[]) => mockUseVocabTopics(...args),
+  usePhraseTopics: (...args: unknown[]) => mockUsePhraseTopics(...args),
   // Under-review highlight source (Req 13.2) — default to no active lemmas so
   // existing reader assertions are unaffected.
   useActiveReviewLemmas: () => ({ data: { lemmas: [], surfaces: [] } }),
@@ -390,9 +401,31 @@ function setProfile(level: CefrLevel | null) {
   });
 }
 
+const RESTAURANT = 'es-b1-phrases-restaurant';
+
+function setTopics() {
+  const result = (topics: unknown[]) => ({
+    data: { topics },
+    isError: false,
+    refetch: vi.fn(),
+  });
+  mockUsePhraseTopics.mockReturnValue(
+    result([{ key: RESTAURANT, name: 'At a restaurant', cefrLevel: 'B1', total: 24 }]),
+  );
+  mockUseVocabTopics.mockReturnValue(
+    result([{ umbrellaKey: 'es-a2-vocab-city', name: 'City', cefrLevel: 'A2', wordCount: 30 }]),
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Render helper
 // ---------------------------------------------------------------------------
+
+/** Stands in for the shell's language switcher. */
+function SwitchToGerman() {
+  const { setActiveLanguage } = useActiveLanguage();
+  return <button onClick={() => setActiveLanguage(Language.DE)}>switch to German</button>;
+}
 
 function renderPage() {
   const queryClient = new QueryClient({
@@ -404,6 +437,7 @@ function renderPage() {
         profiles={[{ language: Language.ES, proficiencyLevel: CefrLevel.B1 }]}
       >
         <ReadPage />
+        <SwitchToGerman />
       </ActiveLanguageProvider>
     </QueryClientProvider>,
   );
@@ -424,6 +458,8 @@ beforeEach(() => {
   resetSpanMock();
   setVocabMutations();
   setGenerate();
+  setTopics();
+  topicParam = null;
 });
 
 afterEach(() => {
@@ -1530,5 +1566,138 @@ describe('ReadPage — history → entry load', () => {
     renderPage();
     expect(screen.getByTestId('annotated-skeleton')).toBeInTheDocument();
     expect(screen.getByText('annotating…')).toBeInTheDocument();
+  });
+});
+
+describe('ReadPage — text on a topic', () => {
+  const TOPIC: ReadingTopic = {
+    umbrellaKey: RESTAURANT,
+    name: 'At a restaurant',
+    kind: 'phrases',
+    items: [
+      {
+        targetId: '00000000-0000-4000-8000-000000000001',
+        displayForm: 'pedir la cuenta',
+        gloss: 'to ask for the bill',
+        variants: [],
+        exampleSentence: '',
+        ranges: [{ start: 6, end: 21 }],
+      },
+    ],
+  };
+  const TEXT = 'Marta pidió la cuenta.';
+
+  const returnTopicText = () =>
+    setGenerate({
+      mutateImpl: (_vars, opts) =>
+        opts?.onSuccess?.({
+          title: 'Una cena',
+          text: TEXT,
+          cefr: CefrLevel.B1,
+          category: 'story',
+          difficultyScore: 0,
+          fromCache: false,
+          runsHard: false,
+          topic: TOPIC,
+        }),
+    });
+  const button = (name: string | RegExp) => screen.getByRole('button', { name });
+  const openTopics = () => {
+    fireEvent.click(button(/\+ generate/i));
+    fireEvent.click(button('a topic'));
+  };
+  const generateFromTopic = () => {
+    openTopics();
+    fireEvent.click(button('At a restaurant'));
+    fireEvent.click(button(/generate a passage/i));
+  };
+
+  it('sends only the topic, the language and the length', () => {
+    renderPage();
+    generateFromTopic();
+    expect(generateMutate.mock.calls[0][0]).toEqual({
+      language: Language.ES,
+      length: 'short',
+      umbrellaKey: RESTAURANT,
+    });
+  });
+
+  it('saves the text with the topic, level and form the server returned', () => {
+    stubAnnotateCompleteOnStart({});
+    returnTopicText();
+    renderPage();
+    generateFromTopic();
+    fireEvent.click(button(/save text/i));
+    expect(saveMutate.mock.calls[0][0]).toMatchObject({
+      text: TEXT,
+      kind: 'generated',
+      category: 'story',
+      cefr: 'B1',
+      length: 'short',
+      prompt: 'At a restaurant',
+      topic: TOPIC,
+    });
+  });
+
+  it('saves a text pasted afterwards as pasted, without the topic', () => {
+    stubAnnotateCompleteOnStart({});
+    returnTopicText();
+    renderPage();
+    generateFromTopic();
+    fireEvent.click(button(/\+ paste/i));
+    fireEvent.change(screen.getByLabelText(/passage/i), { target: { value: 'aldea grande' } });
+    fireEvent.click(button(/annotate →/i));
+    fireEvent.click(button(/save text/i));
+    expect(saveMutate.mock.calls[0][0]).toMatchObject({ kind: 'pasted', topic: null });
+  });
+
+  it('fetches the topic lists only once they are needed', () => {
+    renderPage();
+    const enabled = () => mockUsePhraseTopics.mock.lastCall?.[0].enabled;
+    expect(enabled()).toBe(false);
+    openTopics();
+    expect(enabled()).toBe(true);
+  });
+
+  it('opens the composer on the topic in the URL instead of the latest text', () => {
+    topicParam = RESTAURANT;
+    setEntries(ENTRIES_3);
+    setEntry(FULL_ENTRY);
+    renderPage();
+    expect(button('a topic')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('At a restaurant')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('B1')).toHaveAttribute('aria-pressed', 'true');
+    expect(generateMutate).not.toHaveBeenCalled();
+    expect(mockReplace).toHaveBeenCalledWith('/read');
+  });
+
+  it('waits for the lists before resolving the topic in the URL', () => {
+    topicParam = 'es-a2-vocab-city';
+    mockUseVocabTopics.mockReturnValue({ data: undefined, isError: false, refetch: vi.fn() });
+    renderPage();
+    expect(screen.getByText(/loading topics/i)).toBeInTheDocument();
+    setTopics();
+    fireEvent.click(button(/^short/i));
+    expect(button('City')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('A2')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('opens "a topic" with nothing selected for an unknown topic in the URL', () => {
+    topicParam = 'de-b1-nope';
+    renderPage();
+    expect(button('a topic')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('B1')).toHaveAttribute('aria-pressed', 'true'); // the learner's level
+    expect(button(/generate a passage/i)).toBeDisabled();
+    expect(mockReplace).toHaveBeenCalledWith('/read');
+  });
+
+  it('drops the topic when the learner switches language', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {}); // jsdom cannot reload
+    renderPage();
+    openTopics();
+    fireEvent.click(button('At a restaurant'));
+    expect(button(/generate a passage/i)).toBeEnabled();
+    fireEvent.click(button('switch to German'));
+    expect(button(/generate a passage/i)).toBeDisabled();
   });
 });

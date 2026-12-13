@@ -155,3 +155,18 @@ describe('LevelLadder', () => {
     expect(screen.getByText('CEFR')).toBeInTheDocument();
   });
 });
+
+describe('LevelLadder — limited levels', () => {
+  it('offers only the given levels and no marker for a level outside them', () => {
+    render(
+      <LevelLadder
+        value={CefrLevel.B2}
+        yourLevel={CefrLevel.C1}
+        levels={[CefrLevel.B1, CefrLevel.B2]}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['B1', 'B2']);
+    expect(screen.queryByText(/matched to your level/i)).not.toBeInTheDocument();
+  });
+});

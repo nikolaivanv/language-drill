@@ -22,6 +22,8 @@ const baseState: GenerateState = {
   cefr: CefrLevel.B1,
   language: 'ES',
   category: null,
+  source: 'prompt',
+  topicChoice: null,
 };
 
 const defaultProps = {
@@ -31,6 +33,12 @@ const defaultProps = {
   yourLevel: null,
   onChange: () => {},
   onPickIdea: () => {},
+  onSourceChange: () => {},
+  onPickTopic: () => {},
+  phraseTopics: [],
+  vocabTopics: [],
+  topicsStatus: 'ready',
+  onRetryTopics: () => {},
   onGenerate: () => {},
   onCancel: () => {},
   isLoading: false,
@@ -241,5 +249,68 @@ describe('GenerateView — error + rate-limit messaging', () => {
   it('renders no alert when there is no error and not rate limited', () => {
     render(<GenerateView {...defaultProps} />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('GenerateView — source', () => {
+  const choice = {
+    umbrellaKey: 'es-b1-phrases-restaurant',
+    name: 'At a restaurant',
+    kind: 'phrases',
+    cefr: CefrLevel.B1,
+    itemCount: 24,
+  } as const;
+  const topicState: GenerateState = {
+    ...baseState,
+    source: 'topic',
+    length: ReadingTextLength.MEDIUM,
+  };
+  const generateButton = () => screen.getByRole('button', { name: /generate a passage/i });
+
+  it('opens on "my own idea" and switches on request', () => {
+    const onSourceChange = vi.fn();
+    render(<GenerateView {...defaultProps} onSourceChange={onSourceChange} />);
+    expect(screen.getByRole('button', { name: 'my own idea' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'a topic' }));
+    expect(onSourceChange).toHaveBeenCalledWith('topic');
+  });
+
+  it('replaces the idea form with the topics of the level, A1 to B2', () => {
+    render(<GenerateView {...defaultProps} state={topicState} phraseTopics={[choice]} />);
+    expect(screen.queryByLabelText(/what to read about/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'At a restaurant' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'B2' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'C1' })).not.toBeInTheDocument();
+  });
+
+  it('needs a topic before it can generate', () => {
+    const { rerender } = render(<GenerateView {...defaultProps} state={topicState} />);
+    expect(generateButton()).toBeDisabled();
+    rerender(<GenerateView {...defaultProps} state={{ ...topicState, topicChoice: choice }} />);
+    expect(generateButton()).toBeEnabled();
+  });
+
+  it('sums up what the text will use', () => {
+    const summary = (topicChoice: GenerateState['topicChoice']) => {
+      const { unmount } = render(
+        <GenerateView {...defaultProps} state={{ ...topicState, topicChoice }} />,
+      );
+      const text = screen.getByText(/you'll get/i).textContent;
+      unmount();
+      return text;
+    };
+    expect(summary(choice)).toBe(
+      "you'll get a medium (~160 word) text at B1 in español using about 9 phrases from “At a restaurant”.",
+    );
+    expect(summary({ ...choice, kind: 'vocab', name: 'Connectors', itemCount: 5 })).toBe(
+      "you'll get a medium (~160 word) text at B1 in español using about 5 words from “Connectors”.",
+    );
+  });
+
+  it('does not let a missing topic list block an idea of your own', () => {
+    render(
+      <GenerateView {...defaultProps} topicsStatus="error" state={{ ...baseState, topic: 'a cat' }} />,
+    );
+    expect(generateButton()).toBeEnabled();
   });
 });

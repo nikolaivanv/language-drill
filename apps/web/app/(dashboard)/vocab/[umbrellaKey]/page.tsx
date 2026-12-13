@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useAuth } from '@clerk/nextjs';
 import { createAuthenticatedFetch, useVocabTopicDetail } from '@language-drill/api-client';
 import { Chip } from '../../../../components/ui/chip';
+import { ReadTopicButton } from '../../../../components/read-topic-button';
 import { VocabWordCell } from '../_components/vocab-word-cell';
 import { DrillThisTopic } from '../_components/drill-this-topic';
 import { VocabListLoading, VocabListError } from '../_components/vocab-list-states';
@@ -73,7 +74,10 @@ export default function VocabDetailPage({ params }: VocabDetailPageProps) {
             <Chip className="t-mono">{data.cefrLevel}</Chip>
           </div>
         </div>
-        <DrillThisTopic umbrellaKey={data.umbrellaKey} drillable={drillable} />
+        <div className="flex flex-wrap justify-end gap-s-2">
+          {data.words.length > 0 ? <ReadTopicButton umbrellaKey={data.umbrellaKey} /> : null}
+          <DrillThisTopic umbrellaKey={data.umbrellaKey} drillable={drillable} />
+        </div>
       </header>
       <div className="grid grid-cols-2 gap-s-2 sm:grid-cols-3">
         {data.words.map((word) => (

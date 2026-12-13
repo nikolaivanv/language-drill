@@ -10,6 +10,7 @@ import {
   selectShouldShowEmpty,
   spanKey,
   type DeepSpan,
+  type ReadingTopicChoice,
   type ReadPageState,
 } from './read-page-reducer';
 
@@ -46,6 +47,8 @@ describe('initialState', () => {
         cefr: CefrLevel.A2,
         language: 'TR',
         category: null,
+        source: 'prompt',
+        topicChoice: null,
       },
     });
   });
@@ -975,10 +978,57 @@ describe('generate category + provenance', () => {
         length: ReadingTextLength.LONG,
         prompt: 'a cat',
         language: 'ES',
+        topic: null,
       },
     });
     expect(s.provenance?.kind).toBe('generated');
     s = readPageReducer(s, { type: 'SET_PROVENANCE', provenance: null });
     expect(s.provenance).toBeNull();
+  });
+});
+
+describe('generate from a topic', () => {
+  const choice: ReadingTopicChoice = {
+    umbrellaKey: 'es-b1-phrases-restaurant',
+    name: 'At a restaurant',
+    kind: 'phrases',
+    cefr: CefrLevel.B1,
+    itemCount: 24,
+  };
+  const run = (...actions: Parameters<typeof readPageReducer>[1][]) =>
+    actions.reduce(readPageReducer, initialState).generate;
+  const choose = [
+    { type: 'GENERATE_FIELD', field: 'language', value: 'ES' },
+    { type: 'GENERATE_SOURCE', source: 'topic' },
+    { type: 'GENERATE_TOPIC_CHOICE', choice },
+  ] as const;
+
+  it('takes the level from the chosen topic', () => {
+    expect(run(...choose)).toMatchObject({ topicChoice: choice, cefr: CefrLevel.B1 });
+  });
+
+  it('drops the topic when the level or the language changes, not when they stay', () => {
+    const level = (value: string) => ({ type: 'GENERATE_FIELD', field: 'cefr', value }) as const;
+    const language = (value: string) =>
+      ({ type: 'GENERATE_FIELD', field: 'language', value }) as const;
+    expect(run(...choose, level('B2')).topicChoice).toBeNull();
+    expect(run(...choose, language('DE')).topicChoice).toBeNull();
+    expect(run(...choose, level('B1'), language('ES')).topicChoice).toEqual(choice);
+  });
+
+  it('brings a level without topics down to B2', () => {
+    const c1 = { type: 'GENERATE_FIELD', field: 'cefr', value: 'C1' } as const;
+    expect(run(c1, { type: 'GENERATE_SOURCE', source: 'topic' }).cefr).toBe(CefrLevel.B2);
+    expect(run({ type: 'GENERATE_SOURCE', source: 'topic' }, c1).cefr).toBe(CefrLevel.B2);
+    expect(run(c1).cefr).toBe(CefrLevel.C1);
+  });
+
+  it('keeps the typed idea when switching back', () => {
+    const generate = run(
+      { type: 'GENERATE_FIELD', field: 'topic', value: 'a cat' },
+      ...choose,
+      { type: 'GENERATE_SOURCE', source: 'prompt' },
+    );
+    expect(generate).toMatchObject({ source: 'prompt', topic: 'a cat' });
   });
 });

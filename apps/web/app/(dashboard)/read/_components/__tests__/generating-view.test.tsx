@@ -113,3 +113,16 @@ describe('GeneratingView — progress affordance', () => {
     expect(status.querySelector('[aria-label="generating"]') ?? status.querySelector('[data-testid="generating-progress"]')).not.toBeNull();
   });
 });
+
+describe('GeneratingView — topic', () => {
+  it('says which topic the text is built around', () => {
+    render(
+      <GeneratingView
+        languageLabel="español"
+        provenance={{ ...baseProvenance, prompt: '' }}
+        topicName="At a restaurant"
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(/around “At a restaurant”/);
+  });
+});

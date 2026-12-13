@@ -8,6 +8,7 @@ import { Button } from '../../../../components/ui/button';
 import { Chip } from '../../../../components/ui/chip';
 import { StateFrame } from '../../vocab/_components/vocab-list-states';
 import { PhraseRow } from '../_components/phrase-row';
+import { ReadTopicButton } from '../../../../components/read-topic-button';
 import { DrillPhraseTopic } from '../_components/drill-phrase-topic';
 
 interface PhraseDetailPageProps {
@@ -83,7 +84,10 @@ export default function PhraseDetailPage({ params }: PhraseDetailPageProps) {
             <Chip className="t-mono">{data.cefrLevel}</Chip>
           </div>
         </div>
-        <DrillPhraseTopic umbrellaKey={data.key} drillable={drillable} />
+        <div className="flex flex-wrap justify-end gap-s-2">
+          {data.phrases.length > 0 ? <ReadTopicButton umbrellaKey={data.key} /> : null}
+          <DrillPhraseTopic umbrellaKey={data.key} drillable={drillable} />
+        </div>
       </header>
       {data.description ? <p className="t-body text-ink-soft">{data.description}</p> : null}
       {data.scenarioKeys.length > 0 ? (

@@ -17,8 +17,8 @@
 // the two together.
 // ---------------------------------------------------------------------------
 
-import { useMemo, useReducer, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useMemo, useReducer, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@clerk/nextjs';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -26,6 +26,7 @@ import {
   useActiveReviewLemmas,
   useDeleteVocabularyCard,
   useLanguageProfiles,
+  usePhraseTopics,
   useReadAnnotateSpanStream,
   useReadAnnotateStream,
   useGenerateReadingText,
@@ -34,6 +35,7 @@ import {
   useSaveReadEntry,
   useSaveVocabularyCard,
   useUpdateReadBank,
+  useVocabTopics,
   type ReadEntryResponse,
   type SavedVocabItem,
 } from '@language-drill/api-client';
@@ -56,6 +58,7 @@ import {
   spanKey,
   type AnnotateError,
   type DeepSpan,
+  type ReadingTopicChoice,
   type View,
 } from './_state/read-page-reducer';
 import {
@@ -119,10 +122,12 @@ function errorKindFromCode(code: string): AnnotatedErrorKind {
   }
 }
 
-export default function ReadPage() {
+function ReadPageContent() {
   const { activeLanguage } = useActiveLanguage();
   const { getToken } = useAuth();
   const router = useRouter();
+  // `/read?topic=<key>` (from a topic page) opens the composer on that topic.
+  const requestedTopicKey = useSearchParams().get('topic');
   const fetchFn = useMemo(() => createAuthenticatedFetch(getToken), [getToken]);
   const queryClient = useQueryClient();
 
@@ -156,6 +161,53 @@ export default function ReadPage() {
     }),
     [activeReviewLemmas.data],
   );
+
+  const topicsNeeded =
+    requestedTopicKey !== null ||
+    (state.view === 'generating' && state.generate.source === 'topic');
+  const phraseTopicsQuery = usePhraseTopics({
+    language: activeLanguage,
+    fetchFn,
+    enabled: topicsNeeded,
+  });
+  const vocabTopicsQuery = useVocabTopics({
+    language: activeLanguage,
+    fetchFn,
+    enabled: topicsNeeded,
+  });
+  // A topic without items has nothing to build a text from.
+  const phraseTopics = useMemo<ReadingTopicChoice[]>(
+    () =>
+      (phraseTopicsQuery.data?.topics ?? [])
+        .filter((t) => t.total > 0)
+        .map((t) => ({
+          umbrellaKey: t.key,
+          name: t.name,
+          kind: 'phrases',
+          cefr: t.cefrLevel as CefrLevel,
+          itemCount: t.total,
+        })),
+    [phraseTopicsQuery.data],
+  );
+  const vocabTopics = useMemo<ReadingTopicChoice[]>(
+    () =>
+      (vocabTopicsQuery.data?.topics ?? [])
+        .filter((t) => t.wordCount > 0)
+        .map((t) => ({
+          umbrellaKey: t.umbrellaKey,
+          name: t.name,
+          kind: 'vocab',
+          cefr: t.cefrLevel as CefrLevel,
+          itemCount: t.wordCount,
+        })),
+    [vocabTopicsQuery.data],
+  );
+  const topicsStatus =
+    phraseTopicsQuery.data && vocabTopicsQuery.data
+      ? 'ready'
+      : phraseTopicsQuery.isError || vocabTopicsQuery.isError
+        ? 'error'
+        : 'loading';
 
   const entryQuery = useReadEntry({
     fetchFn,
@@ -292,6 +344,11 @@ export default function ReadPage() {
   //    fires the auto-resolve exactly once after each language's list loads.
   const autoResolvedLangRef = useRef<string | null>(null);
   useEffect(() => {
+    if (requestedTopicKey !== null) {
+      // The learner came to generate a text; don't open the latest one instead.
+      autoResolvedLangRef.current = activeLanguage;
+      return;
+    }
     if (!entriesQuery.data) return;
     if (autoResolvedLangRef.current === activeLanguage) return;
     autoResolvedLangRef.current = activeLanguage;
@@ -299,7 +356,32 @@ export default function ReadPage() {
     if (state.activeEntryId === null && list.length >= 1) {
       dispatch({ type: 'LOAD_ENTRY', entryId: list[0].id });
     }
-  }, [entriesQuery.data, activeLanguage, state.activeEntryId]);
+  }, [entriesQuery.data, activeLanguage, state.activeEntryId, requestedTopicKey]);
+
+  // Topics belong to one language, so a switch must drop the chosen one.
+  useEffect(() => {
+    dispatch({ type: 'GENERATE_FIELD', field: 'language', value: activeLanguage });
+  }, [activeLanguage]);
+
+  // `?topic=`: open the composer right away, choose the topic once both lists
+  // are in, then clear the URL so a reload or "back" doesn't repeat it.
+  useEffect(() => {
+    if (requestedTopicKey === null) return;
+    dispatch({ type: 'GENERATE_SOURCE', source: 'topic' });
+    dispatch({ type: 'SET_VIEW', view: 'generating' });
+  }, [requestedTopicKey]);
+  useEffect(() => {
+    if (requestedTopicKey === null || topicsStatus !== 'ready') return;
+    const choice = [...phraseTopics, ...vocabTopics].find(
+      (t) => t.umbrellaKey === requestedTopicKey,
+    );
+    if (choice) {
+      dispatch({ type: 'GENERATE_TOPIC_CHOICE', choice });
+    } else if (proficiencyLevel !== null) {
+      dispatch({ type: 'GENERATE_FIELD', field: 'cefr', value: proficiencyLevel });
+    }
+    router.replace('/read');
+  }, [requestedTopicKey, topicsStatus, phraseTopics, vocabTopics, proficiencyLevel, router]);
 
   // 2. Save-toast auto-dismiss (4 s).
   useEffect(() => {
@@ -386,6 +468,7 @@ export default function ReadPage() {
           length: data.length,
           prompt: data.prompt ?? '',
           language: data.language,
+          topic: data.topic ?? null,
         },
       });
     } else {
@@ -569,6 +652,8 @@ export default function ReadPage() {
   };
 
   const handleAnnotate = () => {
+    // A pasted text must not inherit the generated text opened before it.
+    dispatch({ type: 'SET_PROVENANCE', provenance: null });
     startAnnotation(state.paste.text, state.paste.title);
   };
 
@@ -590,21 +675,57 @@ export default function ReadPage() {
     cefr: state.provenance?.cefr ?? null,
     length: state.provenance?.length ?? null,
     prompt: state.provenance?.prompt ?? null,
+    topic: state.provenance?.topic ?? null,
   });
 
   // Pick a popular-start / composer idea: prefill the composer's topic +
   // category, then open the launchpad (defaults CEFR + language). Works from
   // both the empty state and the composer's idea chips.
   const handlePickIdea = (idea: ReadingIdea) => {
+    dispatch({ type: 'GENERATE_SOURCE', source: 'prompt' });
     dispatch({ type: 'GENERATE_FIELD', field: 'topic', value: idea.prompt });
     dispatch({ type: 'GENERATE_FIELD', field: 'category', value: idea.category });
     handleViewChange('generating');
+  };
+
+  // A text built around a vocabulary or phrase topic. The server picks the items
+  // and the level, and says which items the text really contains.
+  const generateFromTopic = (
+    choice: { umbrellaKey: string; name: string },
+    length: ReadingTextLength,
+  ) => {
+    generateMutation.mutate(
+      { language: activeLanguage, length, umbrellaKey: choice.umbrellaKey },
+      {
+        onSuccess: (data) => {
+          dispatch({
+            type: 'SET_PROVENANCE',
+            provenance: {
+              kind: 'generated',
+              category: data.category ?? null,
+              cefr: data.cefr,
+              length,
+              prompt: choice.name,
+              language: activeLanguage,
+              topic: data.topic ?? null,
+            },
+          });
+          startAnnotation(data.text, data.title);
+        },
+      },
+    );
   };
 
   // Generate a passage, then feed it into the SAME annotate pipeline the paste
   // "Annotate" button uses: `startAnnotation` mirrors the text/title into
   // `state.paste` and fires the streaming annotate against `activeLanguage`.
   const handleGenerate = () => {
+    if (state.generate.source === 'topic') {
+      if (state.generate.topicChoice !== null) {
+        generateFromTopic(state.generate.topicChoice, state.generate.length);
+      }
+      return;
+    }
     const cefr = state.generate.cefr;
     const length = state.generate.length;
     const topic = state.generate.topic;
@@ -635,6 +756,7 @@ export default function ReadPage() {
               length,
               prompt: topic,
               language: activeLanguage,
+              topic: null,
             },
           });
           startAnnotation(data.text, data.title);
@@ -1147,11 +1269,17 @@ export default function ReadPage() {
       <GeneratingView
         languageLabel={languageLabel}
         provenance={{
-          category: state.generate.category,
+          category:
+            state.generate.source === 'topic' ? null : state.generate.category,
           cefr: state.generate.cefr,
           length: state.generate.length,
           prompt: state.generate.topic,
         }}
+        topicName={
+          state.generate.source === 'topic'
+            ? (state.generate.topicChoice?.name ?? null)
+            : null
+        }
       />
     ) : (
       <GenerateView
@@ -1172,6 +1300,15 @@ export default function ReadPage() {
           }
         }}
         onPickIdea={handlePickIdea}
+        onSourceChange={(source) => dispatch({ type: 'GENERATE_SOURCE', source })}
+        onPickTopic={(choice) => dispatch({ type: 'GENERATE_TOPIC_CHOICE', choice })}
+        phraseTopics={phraseTopics}
+        vocabTopics={vocabTopics}
+        topicsStatus={topicsStatus}
+        onRetryTopics={() => {
+          if (phraseTopicsQuery.isError) void phraseTopicsQuery.refetch();
+          if (vocabTopicsQuery.isError) void vocabTopicsQuery.refetch();
+        }}
         onGenerate={handleGenerate}
         onCancel={() => dispatch({ type: 'SET_VIEW', view: 'empty' })}
         isLoading={generateMutation.isPending}
@@ -1326,5 +1463,15 @@ export default function ReadPage() {
         />
       )}
     </div>
+  );
+}
+
+// `useSearchParams()` needs a Suspense boundary in a statically rendered route
+// (same wrapper as the drill page).
+export default function ReadPage() {
+  return (
+    <Suspense fallback={<div className="p-s-6" />}>
+      <ReadPageContent />
+    </Suspense>
   );
 }
