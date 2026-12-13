@@ -33,4 +33,24 @@ describe("scoreTextLevel", () => {
     expect(result.aboveLevelFraction).toBe(0);
     expect(result.tooHard).toBe(false);
   });
+
+  describe("excludeRanges", () => {
+    const text = "La casa es grande y la idiosincrasia epistemológica bebe agua.";
+    const rare = "idiosincrasia epistemológica";
+    const range = { start: text.indexOf(rare), end: text.indexOf(rare) + rare.length };
+    const score = (excludeRanges?: Array<{ start: number; end: number }>) =>
+      scoreTextLevel({ language: Language.ES, cefr: CefrLevel.A1, text, excludeRanges });
+
+    it("does not count words inside an excluded range", () => {
+      const full = score();
+      const excluded = score([range]);
+      expect(full.tooHard).toBe(true);
+      expect(excluded.tooHard).toBe(false);
+      expect(excluded.contentWordCount).toBe(full.contentWordCount - 2);
+    });
+
+    it("scores the whole text when nothing is excluded", () => {
+      expect(score([])).toEqual(score());
+    });
+  });
 });

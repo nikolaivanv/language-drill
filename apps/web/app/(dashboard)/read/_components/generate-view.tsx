@@ -8,7 +8,9 @@
 // `language`) and the `isLoading` / `errorBody` / `rateLimited` status flags;
 // this component holds no local state.
 //
-// The user describes a topic (free-text, or seeded by an idea chip), picks a
+// The text is built from the user's own idea or from a curated vocabulary or
+// phrase topic (`state.source`). For an idea,
+// the user describes a topic (free-text, or seeded by an idea chip), picks a
 // length and CEFR band on segmented controls, sees a live "you'll get" summary,
 // then hits Generate. While generating, the CTA reads "generating…".
 //
@@ -28,26 +30,39 @@ import {
   ReadingTextLength,
   READING_GEN_TOPIC_MAX_CHARS,
   READING_LENGTH_APPROX,
+  READING_TOPIC_ITEM_COUNTS,
   type ReadingIdea,
 } from '@language-drill/shared';
 import { Button } from '../../../../components/ui/button';
 import { Textarea } from '../../../../components/ui/textarea';
 import { cn } from '../../../../lib/cn';
-import type { GenerateState } from '../_state/read-page-reducer';
+import {
+  READING_TOPIC_LEVELS,
+  type GenerateField,
+  type GenerateState,
+  type ReadingTopicChoice,
+} from '../_state/read-page-reducer';
 import { IdeaCards } from './idea-cards';
 import { LengthControl } from './length-control';
 import { LevelLadder } from './level-ladder';
+import { TopicPicker } from './topic-picker';
 
 type Props = {
   state: GenerateState;
   ideas: readonly ReadingIdea[];
   languageLabel: string;
   yourLevel: CefrLevel | null;
-  onChange: <K extends keyof GenerateState>(
+  onChange: <K extends GenerateField>(
     field: K,
     value: GenerateState[K]
   ) => void;
   onPickIdea: (idea: ReadingIdea) => void;
+  onSourceChange: (source: GenerateState['source']) => void;
+  onPickTopic: (choice: ReadingTopicChoice) => void;
+  phraseTopics: readonly ReadingTopicChoice[];
+  vocabTopics: readonly ReadingTopicChoice[];
+  topicsStatus: 'loading' | 'error' | 'ready';
+  onRetryTopics: () => void;
   onGenerate: () => void;
   onCancel: () => void;
   isLoading: boolean;
@@ -66,6 +81,11 @@ const LENGTH_NAME: Record<ReadingTextLength, string> = {
   [ReadingTextLength.LONG]: 'long',
 };
 
+const SOURCES: ReadonlyArray<{ source: GenerateState['source']; label: string }> = [
+  { source: 'prompt', label: 'my own idea' },
+  { source: 'topic', label: 'a topic' },
+];
+
 export function GenerateView({
   state,
   ideas,
@@ -73,6 +93,12 @@ export function GenerateView({
   yourLevel,
   onChange,
   onPickIdea,
+  onSourceChange,
+  onPickTopic,
+  phraseTopics,
+  vocabTopics,
+  topicsStatus,
+  onRetryTopics,
   onGenerate,
   onCancel,
   isLoading,
@@ -82,19 +108,41 @@ export function GenerateView({
   const len = state.topic.length;
   const tooLong = len > READING_GEN_TOPIC_MAX_CHARS;
   const isEmpty = state.topic.trim().length === 0;
-  const cannotGenerate = isLoading || isEmpty || tooLong;
+  const fromTopic = state.source === 'topic';
+  const { topicChoice } = state;
+  const cannotGenerate =
+    isLoading || (fromTopic ? topicChoice === null : isEmpty || tooLong);
 
   const lengthName = LENGTH_NAME[state.length];
   const approx = READING_LENGTH_APPROX[state.length];
   const categoryLabel = state.category ?? 'passage';
+
+  const topicItems = topicChoice
+    ? `${Math.min(READING_TOPIC_ITEM_COUNTS[state.length].aim, topicChoice.itemCount)} ${
+        topicChoice.kind === 'phrases' ? 'phrases' : 'words'
+      } from “${topicChoice.name}”`
+    : null;
+
+  const levelLadder = (
+    <div className="mt-[22px]">
+      <LevelLadder
+        value={state.cefr}
+        yourLevel={yourLevel}
+        levels={fromTopic ? READING_TOPIC_LEVELS : undefined}
+        onChange={(c) => onChange('cefr', c)}
+        disabled={isLoading}
+      />
+    </div>
+  );
 
   return (
     <div className="mx-auto max-w-[720px] mobile:max-w-none">
       <div className="t-micro text-ink-mute">NEW TEXT</div>
       <h2 className="t-display-m mt-[4px]">generate a passage</h2>
       <p className="t-body text-ink-soft mt-[8px] mb-[22px]">
-        Describe what you&apos;d like to read. I&apos;ll write it in {languageLabel},
-        tuned to your level — then flag the words worth collecting.
+        {fromTopic
+          ? `Pick a topic you're learning. I'll write a text in ${languageLabel} around its words and phrases, so you meet them in context.`
+          : `Describe what you'd like to read. I'll write it in ${languageLabel}, tuned to your level — then flag the words worth collecting.`}
       </p>
 
       {(rateLimited || errorBody !== null) && (
@@ -108,40 +156,87 @@ export function GenerateView({
         </div>
       )}
 
-      {/* Topic */}
-      <div className="flex items-center justify-between mb-[6px]">
-        <label htmlFor="read-generate-topic" className="t-micro">
-          WHAT TO READ ABOUT
-        </label>
-        <span
-          aria-live="polite"
-          className={cn('t-mono text-[11px]', tooLong ? 'text-accent' : 'text-ink-mute')}
-        >
-          {len} / 200
-        </span>
+      {/* Source */}
+      <div
+        role="group"
+        aria-label="what to build the text from"
+        className="mb-[22px] flex overflow-hidden rounded-pill bg-paper-2"
+      >
+        {SOURCES.map(({ source, label }) => {
+          const isSelected = state.source === source;
+          return (
+            <button
+              key={source}
+              type="button"
+              aria-pressed={isSelected}
+              disabled={isLoading}
+              onClick={() => onSourceChange(source)}
+              className={cn(
+                'flex-1 py-[9px] text-[13px] font-medium transition-colors',
+                isSelected ? 'rounded-pill bg-ink text-paper' : 'text-ink hover:bg-paper-3',
+              )}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
-      <Textarea
-        id="read-generate-topic"
-        placeholder="a letter from someone leaving their hometown..."
-        value={state.topic}
-        maxLength={READING_GEN_TOPIC_MAX_CHARS}
-        onChange={(e) => onChange('topic', e.target.value)}
-        disabled={isLoading}
-      />
 
-      {/* Ideas */}
-      <div className="mt-[16px]">
-        <div className="t-small text-ink-soft mb-[8px]">
-          <span className="text-accent italic">or</span> start from an idea
-        </div>
-        <IdeaCards
-          variant="chip"
-          ideas={ideas}
-          selectedPrompt={state.topic}
-          onPick={onPickIdea}
-          disabled={isLoading}
-        />
-      </div>
+      {fromTopic ? (
+        <>
+          {/* Level first: it decides which topics there are to pick from. */}
+          {levelLadder}
+          <div className="mt-[22px]">
+            <TopicPicker
+              level={state.cefr}
+              phraseTopics={phraseTopics}
+              vocabTopics={vocabTopics}
+              selectedKey={topicChoice?.umbrellaKey ?? null}
+              onPick={onPickTopic}
+              status={topicsStatus}
+              onRetry={onRetryTopics}
+              disabled={isLoading}
+            />
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Topic */}
+          <div className="flex items-center justify-between mb-[6px]">
+            <label htmlFor="read-generate-topic" className="t-micro">
+              WHAT TO READ ABOUT
+            </label>
+            <span
+              aria-live="polite"
+              className={cn('t-mono text-[11px]', tooLong ? 'text-accent' : 'text-ink-mute')}
+            >
+              {len} / 200
+            </span>
+          </div>
+          <Textarea
+            id="read-generate-topic"
+            placeholder="a letter from someone leaving their hometown..."
+            value={state.topic}
+            maxLength={READING_GEN_TOPIC_MAX_CHARS}
+            onChange={(e) => onChange('topic', e.target.value)}
+            disabled={isLoading}
+          />
+
+          {/* Ideas */}
+          <div className="mt-[16px]">
+            <div className="t-small text-ink-soft mb-[8px]">
+              <span className="text-accent italic">or</span> start from an idea
+            </div>
+            <IdeaCards
+              variant="chip"
+              ideas={ideas}
+              selectedPrompt={state.topic}
+              onPick={onPickIdea}
+              disabled={isLoading}
+            />
+          </div>
+        </>
+      )}
 
       {/* Length */}
       <div className="mt-[22px]">
@@ -154,19 +249,13 @@ export function GenerateView({
       </div>
 
       {/* Level */}
-      <div className="mt-[22px]">
-        <LevelLadder
-          value={state.cefr}
-          yourLevel={yourLevel}
-          onChange={(c) => onChange('cefr', c)}
-          disabled={isLoading}
-        />
-      </div>
+      {!fromTopic && levelLadder}
 
       {/* "you'll get" summary */}
       <p className="t-small text-ink-soft mt-[18px]">
-        you&apos;ll get a {lengthName} (~{approx} word) {categoryLabel} at{' '}
-        {state.cefr} in {languageLabel}.
+        you&apos;ll get a {lengthName} (~{approx} word){' '}
+        {fromTopic ? 'text' : categoryLabel} at {state.cefr} in {languageLabel}
+        {fromTopic && topicItems !== null && ` using about ${topicItems}`}.
       </p>
 
       {/* Actions */}

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { and, asc, count, desc, eq, gte, sql } from 'drizzle-orm';
 import {
@@ -14,18 +14,26 @@ import {
   READ_TITLE_MAX_CHARS,
   READING_GEN_TOPIC_MAX_CHARS,
   READING_TOO_HARD_THRESHOLD,
+  READING_TOPIC_ITEM_COUNTS,
   ReadingCategory,
   ReadingTextLength,
+  ReadingTopicSchema,
+  readingTopicFitsText,
 } from '@language-drill/shared';
-import type { DeepCard, LearningLanguage } from '@language-drill/shared';
+import type { DeepCard, LearningLanguage, ReadingTopic } from '@language-drill/shared';
 import {
   generatedReadingTexts,
+  getGrammarPoint,
   readEntries,
   usageEvents,
   userVocabulary,
   vocabularyReviewState,
 } from '@language-drill/db';
-import { createClaudeClient, generateReadingText } from '@language-drill/ai';
+import {
+  createClaudeClient,
+  generateReadingText,
+  generateTopicReadingText,
+} from '@language-drill/ai';
 import { db } from '../db';
 import { limitFor } from '../usage/limits';
 import { getEffectivePlan, isAdmin } from '../usage/plan';
@@ -35,6 +43,7 @@ import type { Bindings, Variables } from '../middleware/auth';
 import { resolveReadAudio, type ReadAudioDeps } from '../lib/read-audio-service';
 import { headObjectExists, synthesizeReadingAudio } from '../lib/reading-audio-synth';
 import { presignAudioUrl } from '../lib/audio-url';
+import { loadTopicCandidates, rankTopicCandidates, recordTopicReads } from '../lib/topic-reading';
 
 // Mirrors the answer-eval submit route: read the key once at module scope and
 // fall back to '' so a missing key surfaces as a 502 at call time rather than
@@ -79,6 +88,7 @@ const SaveEntryBodySchema = z.object({
   cefr: z.nativeEnum(CefrLevel).nullable().optional(),
   length: z.nativeEnum(ReadingTextLength).nullable().optional(),
   prompt: z.string().nullable().optional(),
+  topic: ReadingTopicSchema.nullable().optional(),
 });
 
 // Save a deep card to the personal vocabulary bank (Req 8). The resolved
@@ -103,6 +113,14 @@ const GenerateBodySchema = z.object({
   length: z.nativeEnum(ReadingTextLength),
   topic: z.string().min(1).max(READING_GEN_TOPIC_MAX_CHARS),
   noCache: z.boolean().optional(),
+});
+
+// The other POST /read/generate body: a text built around a curated vocabulary
+// or phrase topic. The level is the topic's own.
+const GenerateTopicBodySchema = z.object({
+  language: LearningLanguageEnum,
+  length: z.nativeEnum(ReadingTextLength),
+  umbrellaKey: z.string().min(1),
 });
 
 // Normalize topics so superficially-different prompts share a cache entry:
@@ -156,7 +174,7 @@ read.post('/read/entries', async (c) => {
       400,
     );
   }
-  const { language, title, source, text, flagged, bank, kind, category, cefr: entryCefr, length, prompt } = bodyResult.data;
+  const { language, title, source, text, flagged, bank, kind, category, cefr: entryCefr, length, prompt, topic } = bodyResult.data;
 
   // Cross-field invariant: every bank entry must be a key of `flagged`.
   // Zod cannot express this naturally, so it lives here.
@@ -171,6 +189,13 @@ read.post('/read/entries', async (c) => {
         400,
       );
     }
+  }
+
+  if (topic && !readingTopicFitsText(topic, text)) {
+    return c.json(
+      { error: 'Topic marks lie outside the text', code: 'VALIDATION_ERROR' },
+      400,
+    );
   }
 
   const userId = c.get('userId');
@@ -191,6 +216,7 @@ read.post('/read/entries', async (c) => {
         cefr: entryCefr ?? null,
         length: length ?? null,
         prompt: prompt ?? null,
+        topic: topic ?? null,
       })
       .returning({ id: readEntries.id, pastedAt: readEntries.pastedAt });
 
@@ -349,6 +375,7 @@ read.get('/read/entries/:id', async (c) => {
       cefr: readEntries.cefr,
       length: readEntries.length,
       prompt: readEntries.prompt,
+      topic: readEntries.topic,
     })
     .from(readEntries)
     .where(
@@ -419,6 +446,7 @@ read.get('/read/entries/:id', async (c) => {
     cefr: row.cefr ?? null,
     length: row.length ?? null,
     prompt: row.prompt ?? null,
+    topic: row.topic ?? null,
   });
 });
 
@@ -850,6 +878,185 @@ read.delete('/read/vocabulary/:id', async (c) => {
 });
 
 // ---------------------------------------------------------------------------
+// Limits shared by both kinds of text generation
+// ---------------------------------------------------------------------------
+// Returns the response to send when this user may not generate a text now, or
+// null when they may. The global brake mirrors the answer-eval submit route and
+// is evaluated before the per-user cap (CLAUDE.md: "checked before the per-user
+// cap"). Admins/boosted are encoded in the helpers.
+// ---------------------------------------------------------------------------
+async function refuseTextGeneration(
+  c: Context<{ Bindings: Bindings; Variables: Variables }>,
+): Promise<Response | null> {
+  const userId = c.get('userId');
+  const plan = await getEffectivePlan(userId);
+
+  const capacity = await checkGlobalCapacity({ plan, admin: isAdmin(userId) });
+  if (capacity !== 'ok') {
+    return c.json(
+      {
+        error: 'AI temporarily at capacity',
+        code: 'GLOBAL_CAPACITY',
+      },
+      503,
+    );
+  }
+
+  // Check-then-insert daily cap — same accepted boundary-overshoot race as
+  // documented at length in `routes/exercises.ts` (POST submit). The cap is a
+  // cost guardrail, not a billing-grade meter; revisit with an atomic counter
+  // if multi-user load makes the overshoot material.
+  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const [{ count: todayCount }] = await db
+    .select({ count: count() })
+    .from(usageEvents)
+    .where(
+      and(
+        eq(usageEvents.userId, userId),
+        eq(usageEvents.eventType, 'text_generation'),
+        gte(usageEvents.createdAt, oneDayAgo),
+      ),
+    );
+
+  if (Number(todayCount) >= limitFor('text_generation', plan)) {
+    return c.json(
+      {
+        error: 'Daily text-generation limit exceeded',
+        code: 'RATE_LIMIT_EXCEEDED',
+      },
+      429,
+    );
+  }
+
+  // Require the Anthropic key — mirrors the submit route's 502 posture.
+  if (!ANTHROPIC_API_KEY) {
+    return c.json(
+      { error: 'Text generation temporarily unavailable', code: 'AI_UNAVAILABLE' },
+      502,
+    );
+  }
+
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// POST /read/generate with `umbrellaKey` — a text around a curated topic
+// ---------------------------------------------------------------------------
+// Written for this learner: the items are picked by what they still need, so
+// the cross-user cache is neither read nor written. The response's `topic` says
+// which items the text really contains and where, for the reader's marks.
+// ---------------------------------------------------------------------------
+async function generateFromTopic(
+  c: Context<{ Bindings: Bindings; Variables: Variables }>,
+  rawBody: unknown,
+): Promise<Response> {
+  const startedAt = Date.now();
+  const bodyResult = GenerateTopicBodySchema.safeParse(rawBody);
+  if (!bodyResult.success) {
+    return c.json(
+      {
+        error: 'Invalid request body',
+        code: 'VALIDATION_ERROR',
+        details: bodyResult.error.flatten(),
+      },
+      400,
+    );
+  }
+  const { language, length, umbrellaKey } = bodyResult.data;
+  const userId = c.get('userId');
+
+  const point = getGrammarPoint(umbrellaKey);
+  if (
+    !point ||
+    (point.kind !== 'vocab' && point.kind !== 'phrases') ||
+    point.language !== language
+  ) {
+    return c.json(
+      { error: 'Not a vocabulary or phrase topic of this language', code: 'VALIDATION_ERROR' },
+      400,
+    );
+  }
+
+  const candidates = await loadTopicCandidates(userId, point);
+  if (candidates.length === 0) {
+    return c.json({ error: 'This topic has no words or phrases yet', code: 'NOT_FOUND' }, 404);
+  }
+
+  const refusal = await refuseTextGeneration(c);
+  if (refusal) return refusal;
+
+  const { aim, offered } = READING_TOPIC_ITEM_COUNTS[length];
+  const cefr = point.cefrLevel as CefrLevel;
+
+  let generated;
+  try {
+    generated = await generateTopicReadingText(createClaudeClient(ANTHROPIC_API_KEY), {
+      language,
+      cefr,
+      length,
+      topicName: point.name,
+      topicDescription: point.description,
+      items: rankTopicCandidates(candidates)
+        .slice(0, offered)
+        .map(({ id, displayForm, gloss, variants, avoid }) => ({
+          id,
+          displayForm,
+          gloss,
+          variants,
+          avoid,
+        })),
+      aim,
+    }, { elapsedMs: Date.now() - startedAt });
+  } catch (err) {
+    console.error('[POST /read/generate] Topic reading generation failed:', err);
+    return c.json(
+      { error: 'Text generation temporarily unavailable', code: 'AI_UNAVAILABLE' },
+      502,
+    );
+  }
+
+  await db.insert(usageEvents).values({
+    userId,
+    eventType: 'text_generation',
+    metadata: { language, cefr, length, umbrellaKey },
+  });
+
+  // Only rotates the next text's items — never worth losing a paid-for text.
+  try {
+    await recordTopicReads(
+      userId,
+      generated.located.map((l) => l.id),
+    );
+  } catch (err) {
+    console.error('[POST /read/generate] Recording topic readings failed:', err);
+  }
+
+  const byId = new Map(candidates.map((item) => [item.id, item]));
+  const topic: ReadingTopic = {
+    umbrellaKey,
+    name: point.name,
+    kind: point.kind,
+    items: generated.located.flatMap(({ id, ranges }) => {
+      const item = byId.get(id);
+      if (!item) return [];
+      const { displayForm, gloss, variants, exampleSentence } = item;
+      return [{ targetId: id, displayForm, gloss, variants, exampleSentence, ranges }];
+    }),
+  };
+
+  return c.json({
+    title: generated.title,
+    text: generated.text,
+    cefr,
+    category: generated.category,
+    difficultyScore: generated.difficultyScore,
+    fromCache: false,
+    runsHard: generated.runsHard,
+    topic,
+  });
+}
+
+// ---------------------------------------------------------------------------
 // POST /read/generate — generate (or cache-serve) a reading passage
 // ---------------------------------------------------------------------------
 // A durable, cross-user cache fronts the Claude generator. A cache HIT serves
@@ -860,9 +1067,12 @@ read.delete('/read/vocabulary/:id', async (c) => {
 // still sits above the too-hard threshold so the client can warn the learner.
 // ---------------------------------------------------------------------------
 read.post('/read/generate', async (c) => {
-  const bodyResult = GenerateBodySchema.safeParse(
-    await c.req.json().catch(() => ({})),
-  );
+  const rawBody: unknown = await c.req.json().catch(() => ({}));
+  if (typeof rawBody === 'object' && rawBody !== null && 'umbrellaKey' in rawBody) {
+    return generateFromTopic(c, rawBody);
+  }
+
+  const bodyResult = GenerateBodySchema.safeParse(rawBody);
   if (!bodyResult.success) {
     return c.json(
       {
@@ -910,59 +1120,12 @@ read.post('/read/generate', async (c) => {
     }
   }
 
-  // 2. MISS — resolve tier, run the global brake, then the per-user daily cap.
-  // The global brake mirrors the answer-eval submit route: a cache HIT is free
-  // and must never be blocked, so this check lives on the miss path only and is
-  // evaluated before the per-user cap (CLAUDE.md: "checked before the per-user
-  // cap"). Admins/boosted are encoded in the helper.
-  const plan = await getEffectivePlan(userId);
+  // 2. MISS — a cache HIT is free and must never be blocked, so the limits are
+  // checked on the miss path only.
+  const refusal = await refuseTextGeneration(c);
+  if (refusal) return refusal;
 
-  const capacity = await checkGlobalCapacity({ plan, admin: isAdmin(userId) });
-  if (capacity !== 'ok') {
-    return c.json(
-      {
-        error: 'AI temporarily at capacity',
-        code: 'GLOBAL_CAPACITY',
-      },
-      503,
-    );
-  }
-
-  // Check-then-insert daily cap — same accepted boundary-overshoot race as
-  // documented at length in `routes/exercises.ts` (POST submit). The cap is a
-  // cost guardrail, not a billing-grade meter; revisit with an atomic counter
-  // if multi-user load makes the overshoot material.
-  const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const [{ count: todayCount }] = await db
-    .select({ count: count() })
-    .from(usageEvents)
-    .where(
-      and(
-        eq(usageEvents.userId, userId),
-        eq(usageEvents.eventType, 'text_generation'),
-        gte(usageEvents.createdAt, oneDayAgo),
-      ),
-    );
-
-  if (Number(todayCount) >= limitFor('text_generation', plan)) {
-    return c.json(
-      {
-        error: 'Daily text-generation limit exceeded',
-        code: 'RATE_LIMIT_EXCEEDED',
-      },
-      429,
-    );
-  }
-
-  // 3. Require the Anthropic key — mirrors the submit route's 502 posture.
-  if (!ANTHROPIC_API_KEY) {
-    return c.json(
-      { error: 'Text generation temporarily unavailable', code: 'AI_UNAVAILABLE' },
-      502,
-    );
-  }
-
-  // 4. Generate.
+  // 3. Generate.
   let generated;
   try {
     generated = await generateReadingText(createClaudeClient(ANTHROPIC_API_KEY), {
@@ -979,7 +1142,7 @@ read.post('/read/generate', async (c) => {
     );
   }
 
-  // 5. Persist the passage and meter the event. `onConflictDoUpdate` so a
+  // 4. Persist the passage and meter the event. `onConflictDoUpdate` so a
   // forced rewrite (noCache) overwrites the stored variation; a normal miss
   // also upserts (identical behaviour to the old onConflictDoNothing for new
   // rows, but now the title/text/difficultyScore are refreshed on a rewrite).

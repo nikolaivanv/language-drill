@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { CefrLevel, Language } from '@language-drill/shared';
+import { CefrLevel, Language, ReadingCategory, ReadingTextLength } from '@language-drill/shared';
 import {
   useSaveReadEntry,
   useUpdateReadBank,
@@ -444,5 +444,39 @@ describe('useUpdateReadBank — list invalidation', () => {
         && ((opts as { queryKey: unknown[] }).queryKey[0] === 'readEntries'),
     );
     expect(readEntriesInvalidations).toHaveLength(0);
+  });
+});
+
+describe('useSaveReadEntry — cached entry', () => {
+  it('keeps how the text was generated, so the open reader does not lose it on save', async () => {
+    const queryClient = buildQueryClient();
+    const fetchFn = vi.fn<AuthenticatedFetch>().mockResolvedValue(jsonResponse(SAVE_RESPONSE));
+    const { result } = renderHook(() => useSaveReadEntry({ fetchFn }), {
+      wrapper: buildWrapper(queryClient),
+    });
+    const generated = {
+      kind: 'generated' as const,
+      category: ReadingCategory.STORY,
+      cefr: CefrLevel.B1,
+      length: ReadingTextLength.SHORT,
+      prompt: 'At a restaurant',
+      topic: {
+        umbrellaKey: 'es-b1-phrases-restaurant',
+        name: 'At a restaurant',
+        kind: 'phrases' as const,
+        items: [
+          {
+            targetId: '00000000-0000-4000-8000-000000000001',
+            displayForm: 'con indiferencia',
+            gloss: 'with indifference',
+            variants: [],
+            exampleSentence: '',
+            ranges: [{ start: 3, end: 8 }],
+          },
+        ],
+      },
+    };
+    await act(() => result.current.mutateAsync({ ...SAVE_INPUT, ...generated }));
+    expect(queryClient.getQueryData(['readEntry', VALID_UUID])).toMatchObject(generated);
   });
 });

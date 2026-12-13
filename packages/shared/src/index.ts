@@ -622,6 +622,7 @@ export * from "./onboarding";
 // ---------------------------------------------------------------------------
 
 export * from "./read";
+export * from "./reading-topic";
 
 // ---------------------------------------------------------------------------
 // Vocabulary Review (Part 2) domain schemas

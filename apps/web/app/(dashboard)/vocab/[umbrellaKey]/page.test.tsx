@@ -155,6 +155,18 @@ describe('VocabDetailPage', () => {
     expect(screen.queryByRole('link', { name: /drill this topic/i })).not.toBeInTheDocument();
   });
 
+  it('offers a reading text even when no word is drillable', async () => {
+    mockUseVocabTopicDetail.mockReturnValue(
+      loaded(detail({ words: [{ ...WORD, state: 'not-yet' }] })),
+    );
+    await renderPage(params());
+
+    expect(screen.getByRole('link', { name: 'Read a text with these' })).toHaveAttribute(
+      'href',
+      '/read?topic=es-a1-vocab-food-drink',
+    );
+  });
+
   it('shows loading and error states', async () => {
     mockUseVocabTopicDetail.mockReturnValue({
       data: undefined,

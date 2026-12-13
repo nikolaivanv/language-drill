@@ -146,6 +146,21 @@ describe('PhraseDetailPage', () => {
     expect(screen.queryByRole('link', { name: /drill this topic/i })).not.toBeInTheDocument();
   });
 
+  it('offers a reading text even when nothing can be drilled', async () => {
+    loaded(detail({ phrases: [{ ...PHRASE, state: 'not-yet' }] }));
+    await renderPage();
+    expect(screen.getByRole('link', { name: 'Read a text with these' })).toHaveAttribute(
+      'href',
+      '/read?topic=es-b1-phrases-restaurant',
+    );
+  });
+
+  it('does not offer a reading text for a topic without phrases', async () => {
+    loaded(detail({ phrases: [] }));
+    await renderPage();
+    expect(screen.queryByRole('link', { name: 'Read a text with these' })).not.toBeInTheDocument();
+  });
+
   it('links "Drill this topic" to a targeted translation drill once any phrase is drillable', async () => {
     loaded(
       detail({

@@ -9,6 +9,7 @@ import {
   READING_GEN_TOPIC_MAX_CHARS,
   ReadingCategory,
   ReadingTextLength,
+  ReadingTopicSchema,
   SpanAnnotationsSchema,
   WordFlagSchema,
 } from '@language-drill/shared';
@@ -99,6 +100,8 @@ const ReadEntryMetaSchema = {
   cefr: z.nativeEnum(CefrLevel).nullable().optional(),
   length: z.nativeEnum(ReadingTextLength).nullable().optional(),
   prompt: z.string().nullable().optional(),
+  // Marked vocabulary/phrase items of a topic text; absent on list summaries.
+  topic: ReadingTopicSchema.nullable().optional(),
 };
 
 // ---------------------------------------------------------------------------
@@ -320,9 +323,21 @@ export const GenerateReadingTextRequestSchema = z.object({
   noCache: z.boolean().optional(),
 });
 
-export type GenerateReadingTextRequest = z.infer<
-  typeof GenerateReadingTextRequestSchema
+// A text built around a curated vocabulary or phrase topic. The level is the
+// topic's own, so it is not sent.
+export const GenerateTopicReadingTextRequestSchema = z.object({
+  language: LearningLanguageEnum,
+  length: z.nativeEnum(ReadingTextLength),
+  umbrellaKey: z.string().min(1),
+});
+
+export type GenerateTopicReadingTextRequest = z.infer<
+  typeof GenerateTopicReadingTextRequestSchema
 >;
+
+export type GenerateReadingTextRequest =
+  | z.infer<typeof GenerateReadingTextRequestSchema>
+  | GenerateTopicReadingTextRequest;
 
 export const GenerateReadingTextResponseSchema = z.object({
   title: z.string(),
@@ -331,6 +346,9 @@ export const GenerateReadingTextResponseSchema = z.object({
   difficultyScore: z.number().min(0).max(1),
   fromCache: z.boolean(),
   runsHard: z.boolean(),
+  // Topic texts only.
+  category: z.nativeEnum(ReadingCategory).optional(),
+  topic: ReadingTopicSchema.optional(),
 });
 
 export type GenerateReadingTextResponse = z.infer<

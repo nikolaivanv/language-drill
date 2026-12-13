@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import type { FlaggedMap } from '@language-drill/shared';
+import type { FlaggedMap, ReadingTopicItem } from '@language-drill/shared';
 import { CefrLevel } from '@language-drill/shared';
 import { AnnotatedText } from '../annotated-text';
 import styles from '../word-flag-styles.module.css';
@@ -471,3 +471,95 @@ describe('AnnotatedText — under-review highlight', () => {
 // which jsdom doesn't provide, so it's covered end-to-end by the touch E2E
 // (read-mobile-touch.spec.ts). A plain touch tap reaches this component via the
 // synthetic click, already covered by the tap tests above.
+
+const topicItem = (
+  displayForm: string,
+  gloss: string,
+  ranges: Array<[number, number]>,
+): ReadingTopicItem => ({
+  targetId: '00000000-0000-4000-8000-000000000001',
+  displayForm,
+  gloss,
+  variants: [],
+  exampleSentence: '',
+  ranges: ranges.map(([start, end]) => ({ start, end })),
+});
+
+describe('AnnotatedText — topic items', () => {
+  // ¿En qué consiste? O sea, la aldea grande.
+  const TEXT = '¿En qué consiste? O sea, la aldea grande.';
+  const ITEMS = [
+    topicItem('¿en qué consiste?', 'what is in it?', [[0, 17]]),
+    topicItem('o sea', 'I mean', [[18, 23]]),
+    topicItem('la … grande', 'the big', [[25, 27], [34, 40]]),
+  ];
+  const setup = (over: Partial<React.ComponentProps<typeof AnnotatedText>> = {}) => {
+    const handlers = { onWordClick: vi.fn(), onSpanSelect: vi.fn(), onTopicItemTap: vi.fn() };
+    const { container } = render(
+      <AnnotatedText
+        text={TEXT}
+        flaggedMap={{ ...FLAGGED, grande: flag() }}
+        intensity="subtle"
+        bankSet={new Set()}
+        activeWord={null}
+        topicItems={ITEMS}
+        {...handlers}
+        {...over}
+      />,
+    );
+    const marked = (i: number) =>
+      [...container.querySelectorAll(`[data-topic-item="${i}"]`)].map((e) => e.textContent).join('');
+    return { ...handlers, container, marked };
+  };
+
+  it('marks whole items, with their spaces, punctuation and one-letter words', () => {
+    const { container, marked } = setup();
+    expect(container.textContent).toBe(TEXT);
+    expect(marked(0)).toBe('¿En qué consiste?');
+    expect(marked(1)).toBe('O sea');
+    expect(marked(2)).toBe('lagrande');
+    for (const el of container.querySelectorAll('[data-topic-item]')) {
+      expect(el.className).toContain(styles.topic);
+    }
+  });
+
+  it.each(['subtle', 'assertive'] as const)('shows the topic mark over a %s flag', (intensity) => {
+    setup({ intensity });
+    const marked = screen.getByRole('button', { name: 'grande' });
+    expect(marked.className).toContain(styles.topic);
+    expect(marked.className).not.toContain(styles[intensity]);
+    expect(screen.getByRole('button', { name: 'aldea' }).className).toContain(styles[intensity]);
+  });
+
+  it('highlights every piece of the active item only', () => {
+    const { container } = setup({ activeTopicItem: 2 });
+    const active = [...container.querySelectorAll(`.${styles.topicActive}`)];
+    expect(active.map((e) => e.textContent)).toEqual(['la', 'grande']);
+  });
+
+  it('reports a tap on a marked word to the topic handler alone', () => {
+    const { onWordClick, onSpanSelect, onTopicItemTap } = setup();
+    fireEvent.click(screen.getByRole('button', { name: 'grande' }));
+    expect(onTopicItemTap).toHaveBeenCalledWith(
+      2,
+      expect.objectContaining({ start: 34, end: 40, type: 'word' }),
+    );
+    expect(onWordClick).not.toHaveBeenCalled();
+    expect(onSpanSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'aldea' }));
+    expect(onTopicItemTap).toHaveBeenCalledTimes(1);
+    expect(onWordClick).toHaveBeenCalled();
+    expect(onSpanSelect).toHaveBeenCalled();
+  });
+
+  it('still selects a phrase when dragging across marked words', () => {
+    const { onSpanSelect, onTopicItemTap } = setup();
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'la' }));
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'grande' }));
+    fireEvent.mouseUp(screen.getByRole('button', { name: 'grande' }));
+    expect(onSpanSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ start: 25, end: 40, type: 'phrase' }),
+    );
+    expect(onTopicItemTap).not.toHaveBeenCalled();
+  });
+});

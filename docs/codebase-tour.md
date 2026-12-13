@@ -99,6 +99,13 @@ This is the one architectural exception: it bypasses API Gateway entirely.
 3. **Vocabulary**: words the user flags get saved (`routes/read.ts`, tables in
    `packages/db/src/schema/read.ts`) and enter the FSRS review queue — which is what
    the **review** feature (`routes/review.ts` + `lib/review/`) drills later.
+4. **Generated texts**: `POST /read/generate` (`routes/read.ts`) writes the text to
+   read, either from the learner's own prompt or around a vocabulary/phrase topic
+   (`umbrellaKey`). For a topic, `lib/topic-reading.ts` offers the items the learner
+   needs most, `topic-reading-generate.ts` writes the text, and
+   `topic-reading-ranges.ts` keeps only items whose words are really there. The
+   reader marks those ranges from the snapshot in `read_entries.topic`;
+   `user_vocab_target_reads` counts meetings, only to rotate items, never as mastery.
 
 ### Flow C — background exercise generation (no user involved)
 
@@ -169,7 +176,7 @@ JSON parser. Seven surfaces:
 | Exercise generation | `generate.ts` | `generation-prompts.ts` | generation worker (Flow C) |
 | Exercise validation | `validate.ts` | `validation-prompts.ts` | generation worker |
 | Theory generation/validation | `theory-*.ts` | `theory-*-prompts.ts` | theory worker |
-| Reading-text generation | `reading-generate.ts` | `reading-generation-prompts.ts` | read feature |
+| Reading-text generation | `reading-generate.ts`, `topic-reading-generate.ts` | `reading-generation-prompts.ts` | read feature |
 
 Cross-cutting pieces:
 

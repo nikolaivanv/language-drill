@@ -23,7 +23,7 @@ vi.mock('@language-drill/db', () => {
     // module graph to be present, even though .userId is never read at module load.
     users: t(), userLanguageProfiles: t(), userPreferences: t(), userExerciseHistory: t(),
     spacedRepetitionCards: t(), fluencyAttempts: t(), userGrammarMastery: t(), errorObservations: t(),
-    practiceSessions: t(), readEntries: t(), userVocabulary: t(), vocabularyReviewState: t(),
+    practiceSessions: t(), readEntries: t(), userVocabulary: t(), userVocabTargetReads: t(), vocabularyReviewState: t(),
     vocabularyReviewSessions: t(), vocabularyReviewLog: t(), playlists: t(), playlistItems: t(),
     exerciseFlags: t(), conversationSessions: t(), conversationTurns: t(),
   };

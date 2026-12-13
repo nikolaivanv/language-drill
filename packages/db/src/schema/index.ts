@@ -45,6 +45,7 @@ export {
   vocabularyReviewSessions,
   vocabularyReviewLog,
   generatedReadingTexts,
+  userVocabTargetReads,
 } from './read';
 export { playlists, playlistItems } from './playlists';
 export { invitations, usageEvents } from './access';

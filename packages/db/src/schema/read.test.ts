@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 
-import { readEntries, userVocabulary } from './index';
+import { readEntries, userVocabTargetReads, userVocabulary } from './index';
 
 describe('read schema', () => {
+  it('stores the topic snapshot of a generated text as a nullable jsonb', () => {
+    const topic = getTableConfig(readEntries).columns.find((c) => c.name === 'topic');
+    expect(topic?.getSQLType()).toBe('jsonb');
+    expect(topic?.notNull).toBe(false);
+  });
+
+  it('keys topic-item readings by (user, target) and cascades on both', () => {
+    const cfg = getTableConfig(userVocabTargetReads);
+    expect(cfg.name).toBe('user_vocab_target_reads');
+    expect(cfg.primaryKeys[0].columns.map((c) => c.name)).toEqual(['user_id', 'target_id']);
+    expect(cfg.foreignKeys.map((f) => f.onDelete)).toEqual(['cascade', 'cascade']);
+  });
+
   it('exposes the wide column set on readEntries', () => {
     expect(readEntries.flaggedWords).toBeDefined();
     expect(readEntries.bank).toBeDefined();

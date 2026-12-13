@@ -17,12 +17,14 @@
 // ---------------------------------------------------------------------------
 
 import * as React from 'react';
-import type {
-  CefrLevel,
-  DeepCard,
-  FlaggedMap,
-  ReadingCategory,
-  ReadingTextLength,
+import {
+  tokenize,
+  type CefrLevel,
+  type DeepCard,
+  type FlaggedMap,
+  type ReadingCategory,
+  type ReadingTextLength,
+  type ReadingTopic,
 } from '@language-drill/shared';
 import type { AuthenticatedFetch, SavedVocabItem } from '@language-drill/api-client';
 import { AdjustBar } from './adjust-bar';
@@ -32,11 +34,15 @@ import { CalibrationStrip } from './calibration-strip';
 import { CollectBar } from './collect-bar';
 import { IntensityToggle } from './intensity-toggle';
 import { PassageAudio } from './passage-audio';
+import { PopoverFrame } from './popover-frame';
 import { ProvenanceHeader } from './provenance-header';
+import { TopicItemCard } from './topic-item-card';
+import { TopicItemsPanel } from './topic-items-panel';
 import { WordBankRail } from './word-bank-rail';
 import { WordBankSheet } from './word-bank-sheet';
 import { WordPopover } from './word-popover';
 import { WordSheet } from './word-sheet';
+import { BottomSheet } from '../../../../components/ui/bottom-sheet';
 import { track } from '../../../../lib/analytics/track';
 import { useIsMobile } from '../../../../lib/responsive';
 import { useActiveLanguage } from '../../../../components/shell/active-language-provider';
@@ -67,8 +73,18 @@ type ProvenanceInfo = {
   language: 'ES' | 'DE' | 'TR';
 };
 
+/** The topic item highlighted in the text, with its card when it was tapped. */
+type PickedItem = {
+  /** The text it belongs to, so a new text starts with nothing picked. */
+  text: string;
+  index: number;
+  card: { span: SpanSelection; x: number; y: number } | null;
+};
+
 type Props = {
   entry: AnnotatedEntry;
+  /** The vocabulary/phrase topic this text was written around, if any. */
+  topic?: ReadingTopic | null;
   bank: string[];
   intensity: Intensity;
   /** Persisted entry id, for the "Listen" audio control (Task 9). `null`/absent ⇒ no persisted entry yet, control is hidden. */
@@ -160,6 +176,7 @@ type Props = {
 
 export function AnnotatedView({
   entry,
+  topic = null,
   bank,
   intensity,
   entryId,
@@ -230,12 +247,14 @@ export function AnnotatedView({
           languageLabel={languageLabel}
           onRewrite={() => onAdjust?.('rewrite')}
           rewriting={adjustBusy}
+          topicName={topic?.name}
         />
         <AdjustBar
           cefr={provenance.cefr}
           length={provenance.length}
           onAdjust={(kind) => onAdjust?.(kind)}
           busy={adjustBusy}
+          variant={topic ? 'topic' : 'prompt'}
         />
         <div className="t-micro text-ink-mute">
           generated · {languageLabel} · {provenance.cefr} · ~{readingMinutes} min
@@ -278,6 +297,21 @@ export function AnnotatedView({
 
   const deepActive = deepCard.status !== 'idle';
 
+  // ---- Topic items ---------------------------------------------------------
+  const [pickedItem, setPickedItem] = React.useState<PickedItem | null>(null);
+  const picked = pickedItem?.text === entry.text ? pickedItem : null;
+  const openItem = picked?.card ? topic?.items[picked.index] : undefined;
+  const clearItem = React.useCallback(() => setPickedItem(null), []);
+
+  React.useEffect(() => {
+    if (picked === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') clearItem();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [picked, clearItem]);
+
   const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
     if (!target) return;
@@ -285,6 +319,7 @@ export function AnnotatedView({
     if (target.closest('[data-word]')) return;
     // Popover stops propagation already, but defensive against future edits.
     if (target.closest('[data-testid="word-popover"]')) return;
+    clearItem();
     if (activeWord !== null || deepActive) onPopoverClose();
   };
 
@@ -303,11 +338,12 @@ export function AnnotatedView({
     };
   };
 
-  const handleWordClick = (word: string, rect: DOMRect) => {
-    const { x, y } = containerXY(rect);
+  const openWord = (word: string, { x, y }: { x: number; y: number }) => {
+    clearItem();
     track('reading_annotation_used', { language: activeLanguage, mode: 'skim' as const });
     onPopoverOpen(word, x, y);
   };
+  const handleWordClick = (word: string, rect: DOMRect) => openWord(word, containerXY(rect));
 
   // Every selection flows here — a tap (single word) or a drag (phrase /
   // sentence), on desktop (mouse) or mobile (touch-drag). The span is already
@@ -315,13 +351,51 @@ export function AnnotatedView({
   // container's coordinate space and forwards it; the card opens at the
   // selection (Req 3.2, 4.1, 5.1). Select-first means one model call per span
   // and no card covering the passage during selection.
-  const handleSpanSelect = (sel: SpanSelection) => {
-    const { x, y } = containerXY(sel.rect);
-    // handleSpanSelect is only wired to the deep-lookup path (onSpanSelect fires
+  const openSpan = (sel: SpanSelection, { x, y }: { x: number; y: number }) => {
+    clearItem();
+    // openSpan is only wired to the deep-lookup path (onSpanSelect fires
     // the deep annotation endpoint); skim popover opens via handleWordClick.
     track('reading_annotation_used', { language: activeLanguage, mode: 'deep' as const });
     onSpanSelect({ start: sel.start, end: sel.end, type: sel.type, x, y });
   };
+  const handleSpanSelect = (sel: SpanSelection) => openSpan(sel, containerXY(sel.rect));
+
+  const handleTopicItemTap = (index: number, span: SpanSelection) => {
+    if (activeWord !== null || deepActive) onPopoverClose();
+    setPickedItem({ text: entry.text, index, card: { span, ...containerXY(span.rect) } });
+  };
+
+  // From the meaning card to the AI card: exactly what a tap on the word does in
+  // any other text, anchored where the learner tapped.
+  const handleLookCloser = () => {
+    if (!picked?.card) return;
+    const { span, x, y } = picked.card;
+    const word = tokenize(entry.text.slice(span.start, span.end))[0]?.key;
+    if (word !== undefined && entry.flaggedWords[word]) openWord(word, { x, y });
+    openSpan(span, { x, y });
+  };
+
+  const handlePickItem = (index: number) => {
+    if (activeWord !== null || deepActive) onPopoverClose();
+    setPickedItem({ text: entry.text, index, card: null });
+    containerRef.current
+      ?.querySelector(`[data-topic-item="${index}"]`)
+      ?.scrollIntoView({ block: 'center' });
+  };
+
+  const topicPanel = topic ? (
+    <TopicItemsPanel topic={topic} activeItem={picked?.index ?? null} onPick={handlePickItem} />
+  ) : null;
+  const topicCard =
+    topic && openItem ? (
+      <TopicItemCard
+        item={openItem}
+        topicName={topic.name}
+        onLookCloser={handleLookCloser}
+        onClose={clearItem}
+      />
+    ) : null;
+  const topicCardLabel = `meaning of ${openItem?.displayForm ?? ''}`;
 
   // ---- Card chrome wiring (shared desktop popover / mobile sheet) ----------
   // The deep slice is forwarded as-is; the chrome decides what to render by
@@ -344,7 +418,7 @@ export function AnnotatedView({
           entryId={entryId}
           fetchFn={fetchFn}
           floating
-          floatingSuppressed={cardOpen || bankSheetOpen}
+          floatingSuppressed={cardOpen || bankSheetOpen || topicCard !== null}
         />
       </div>
     ) : null;
@@ -447,6 +521,9 @@ export function AnnotatedView({
             activeWord={activeWord?.word ?? null}
             onWordClick={handleWordClick}
             onSpanSelect={handleSpanSelect}
+            topicItems={topic?.items}
+            activeTopicItem={picked?.index ?? null}
+            onTopicItemTap={handleTopicItemTap}
           />
         </div>
 
@@ -460,7 +537,12 @@ export function AnnotatedView({
         {/* Collect bar — flagged/saved counts + save-to-library / add-to-vocab */}
         {collectBar}
 
+        {topicPanel && <div className="mt-[22px]">{topicPanel}</div>}
+
         {/* Bottom sheets (portaled) */}
+        <BottomSheet open={topicCard !== null} onClose={clearItem} ariaLabel={topicCardLabel}>
+          {topicCard}
+        </BottomSheet>
         <WordSheet
           open={cardOpen}
           entry={activeFlag}
@@ -491,7 +573,7 @@ export function AnnotatedView({
     <div
       className="grid items-start gap-s-6"
       style={{
-        gridTemplateColumns: showRail
+        gridTemplateColumns: showRail || topicPanel
           ? 'minmax(0, 1fr) 280px'
           : 'minmax(0, 1fr)',
       }}
@@ -549,7 +631,22 @@ export function AnnotatedView({
             activeWord={activeWord?.word ?? null}
             onWordClick={handleWordClick}
             onSpanSelect={handleSpanSelect}
+            topicItems={topic?.items}
+            activeTopicItem={picked?.index ?? null}
+            onTopicItemTap={handleTopicItemTap}
           />
+          {topicCard && picked?.card && (
+            <PopoverFrame
+              key={picked.card.span.start}
+              label={topicCardLabel}
+              x={picked.card.x}
+              y={picked.card.y}
+              containerWidth={containerWidth}
+              onClose={clearItem}
+            >
+              {topicCard}
+            </PopoverFrame>
+          )}
           {cardOpen && anchor && (
             <WordPopover
               entry={activeFlag}
@@ -578,8 +675,16 @@ export function AnnotatedView({
         {collectBar}
       </div>
 
-      {showRail && (
-        <WordBankRail saved={savedVocab} onUnsave={onUnsaveVocab} />
+      {topicPanel ? (
+        <div
+          className="sticky top-[24px] flex flex-col gap-[16px] overflow-y-auto"
+          style={{ maxHeight: 'calc(100vh - 48px)' }}
+        >
+          {topicPanel}
+          {showRail && <WordBankRail saved={savedVocab} onUnsave={onUnsaveVocab} />}
+        </div>
+      ) : (
+        showRail && <WordBankRail saved={savedVocab} onUnsave={onUnsaveVocab} />
       )}
     </div>
   );

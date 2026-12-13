@@ -20,6 +20,8 @@ type Props = {
   languageLabel: string;
   onRewrite: () => void;
   rewriting?: boolean;
+  /** Set for a text built around a vocabulary or phrase topic. */
+  topicName?: string;
 };
 
 export function ProvenanceHeader({
@@ -30,6 +32,7 @@ export function ProvenanceHeader({
   languageLabel,
   onRewrite,
   rewriting = false,
+  topicName,
 }: Props) {
   return (
     <div className="bg-paper-2 rounded-md p-s-4 flex items-start gap-[12px]">
@@ -44,8 +47,12 @@ export function ProvenanceHeader({
 
       {/* Main content */}
       <div className="flex-1 min-w-0">
-        {/* Prompt in italic quotes */}
-        <p className="t-body italic text-ink">&ldquo;{prompt}&rdquo;</p>
+        {/* The topic, or the prompt in italic quotes */}
+        {topicName !== undefined ? (
+          <p className="t-body text-ink">{`from “${topicName}”`}</p>
+        ) : (
+          <p className="t-body italic text-ink">&ldquo;{prompt}&rdquo;</p>
+        )}
 
         {/* Tag row */}
         <div className="flex flex-wrap gap-[6px] mt-[8px]">
@@ -62,7 +69,7 @@ export function ProvenanceHeader({
       <Button
         variant="ghost"
         size="sm"
-        aria-label="rewrite"
+        aria-label={topicName !== undefined ? 'another text' : 'rewrite'}
         onClick={onRewrite}
         disabled={rewriting}
         className="shrink-0 rounded-full"

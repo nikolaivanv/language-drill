@@ -18,6 +18,7 @@ import type {
   DeepCard,
   FlaggedMap,
   ReadingCategory,
+  ReadingTopic,
   SpanAnnotations,
   WordFlag,
 } from '@language-drill/shared';
@@ -115,6 +116,23 @@ export type AnnotateStreamSlice =
       error: AnnotateError;
     };
 
+/** A vocabulary or phrase topic a text can be built around. */
+export type ReadingTopicChoice = {
+  umbrellaKey: string;
+  name: string;
+  kind: ReadingTopic['kind'];
+  cefr: CefrLevel;
+  itemCount: number;
+};
+
+/** Levels that have curated topics. */
+export const READING_TOPIC_LEVELS: readonly CefrLevel[] = [
+  CefrLevel.A1,
+  CefrLevel.A2,
+  CefrLevel.B1,
+  CefrLevel.B2,
+];
+
 export type ReadPageState = {
   view: View;
   paste: { title: string; source: string; text: string };
@@ -126,6 +144,12 @@ export type ReadPageState = {
     language: 'ES' | 'DE' | 'TR';
     /** Category from a picked idea; `null` for free-text topics. */
     category: ReadingCategory | null;
+    /** What the text is built from: the learner's own idea, or a curated topic. */
+    source: 'prompt' | 'topic';
+    /** Always at level `cefr` and in `language`; changing either drops it. */
+    topicChoice: ReadingTopicChoice | null;
+    /** The C1/C2 level topic mode replaced with B2, to give back on leaving it. */
+    cefrBeforeTopic?: CefrLevel;
   };
   /** `null` while the most-recent entry is still being resolved from the entries query. */
   activeEntryId: string | null;
@@ -149,6 +173,8 @@ export type ReadPageState = {
     length: ReadingTextLength;
     prompt: string;
     language: 'ES' | 'DE' | 'TR';
+    /** The items marked in a topic text; null for every other text. */
+    topic: ReadingTopic | null;
   } | null;
   /** On-demand deep-annotation card state machine (Req 9.3, 9.4). */
   deepCard: DeepCardSlice;
@@ -163,15 +189,20 @@ export type ReadPageState = {
 /** Generate-launchpad form slice — consumed by the composer (`GenerateView`). */
 export type GenerateState = ReadPageState['generate'];
 
+/** The fields set through `GENERATE_FIELD`. */
+export type GenerateField = 'topic' | 'length' | 'cefr' | 'language' | 'category';
+
 export type Action =
   | { type: 'SET_VIEW'; view: View }
   | { type: 'PASTE_FIELD'; field: 'title' | 'source' | 'text'; value: string }
   | { type: 'PASTE_RESET' }
   | {
       type: 'GENERATE_FIELD';
-      field: 'topic' | 'length' | 'cefr' | 'language' | 'category';
+      field: GenerateField;
       value: string;
     }
+  | { type: 'GENERATE_SOURCE'; source: GenerateState['source'] }
+  | { type: 'GENERATE_TOPIC_CHOICE'; choice: ReadingTopicChoice | null }
   | { type: 'GENERATE_RESET' }
   | { type: 'SET_PROVENANCE'; provenance: ReadPageState['provenance'] }
   | { type: 'OPEN_POPOVER'; word: string; x: number; y: number }
@@ -208,6 +239,8 @@ export const initialState: ReadPageState = {
     cefr: CefrLevel.A2,
     language: 'TR',
     category: null,
+    source: 'prompt',
+    topicChoice: null,
   },
   activeEntryId: null,
   bank: [],
@@ -230,6 +263,27 @@ const STREAMING_PLACEHOLDER: Extract<AnnotateStreamSlice, { phase: 'streaming' }
   flaggedCount: 0,
   calibration: { cefr: 'B1', top: 0 },
 };
+
+/**
+ * Keep the composer consistent in topic mode: only levels that have topics, and
+ * no topic that belongs to another level or language than the one shown.
+ */
+function settleGenerate(prev: GenerateState, next: GenerateState): GenerateState {
+  let { cefr, cefrBeforeTopic } = next;
+  if (next.source === 'topic' && !READING_TOPIC_LEVELS.includes(cefr)) {
+    cefrBeforeTopic = cefr;
+    cefr = CefrLevel.B2;
+  } else if (cefr !== prev.cefr) {
+    cefrBeforeTopic = undefined; // they picked another level themselves
+  } else if (next.source === 'prompt' && cefrBeforeTopic !== undefined) {
+    cefr = cefrBeforeTopic;
+    cefrBeforeTopic = undefined;
+  }
+  const stale =
+    next.topicChoice !== null &&
+    (next.topicChoice.cefr !== cefr || next.language !== prev.language);
+  return { ...next, cefr, cefrBeforeTopic, topicChoice: stale ? null : next.topicChoice };
+}
 
 export function readPageReducer(state: ReadPageState, action: Action): ReadPageState {
   switch (action.type) {
@@ -259,9 +313,31 @@ export function readPageReducer(state: ReadPageState, action: Action): ReadPageS
           : action.value;
       return {
         ...state,
-        generate: { ...state.generate, [action.field]: value },
+        generate: settleGenerate(state.generate, {
+          ...state.generate,
+          [action.field]: value,
+        }),
       };
     }
+
+    case 'GENERATE_SOURCE':
+      return {
+        ...state,
+        generate: settleGenerate(state.generate, {
+          ...state.generate,
+          source: action.source,
+        }),
+      };
+
+    case 'GENERATE_TOPIC_CHOICE':
+      return {
+        ...state,
+        generate: {
+          ...state.generate,
+          topicChoice: action.choice,
+          cefr: action.choice?.cefr ?? state.generate.cefr,
+        },
+      };
 
     case 'GENERATE_RESET':
       return { ...state, generate: initialState.generate };

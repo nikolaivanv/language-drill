@@ -360,6 +360,18 @@ export type {
   GenerateReadingTextResult,
 } from "./reading-generate.js";
 
+export {
+  NoTopicItemsUsedError,
+  buildTopicReadingUserPrompt,
+  generateTopicReadingText,
+} from "./topic-reading-generate.js";
+export type {
+  GenerateTopicReadingInput,
+  GenerateTopicReadingResult,
+  TopicReadingItem,
+} from "./topic-reading-generate.js";
+export type { LocatedItem, TextRange } from "./topic-reading-ranges.js";
+
 /**
  * Creates an Anthropic client instance configured with the provided API key.
  */
