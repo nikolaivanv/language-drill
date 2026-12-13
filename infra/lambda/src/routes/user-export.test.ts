@@ -83,7 +83,7 @@ describe('GET /me/export', () => {
     ]) {
       expect(body).toHaveProperty(key);
     }
-    expect(selectCalls).toBe(20);
+    expect(selectCalls).toBe(21);
   });
 
   it('exports conversation turns through a join on the user\'s sessions', async () => {
