@@ -203,6 +203,18 @@ Same states as free-prompt generation. If the topic list fails to load, the
 topic tab shows "couldn't load topics" with "try again"; "my own idea" keeps
 working.
 
+### Details settled during review *(Claude's calls)*
+
+- The Lambda times out at 29s: give the model call an explicit deadline, and
+  send short item ids in the prompt rather than UUIDs.
+- Topics with fewer approved items than the aim cap the aim, and the "fewer than
+  half" test, at what is available.
+- A `max_tokens` stop uses up the single retry.
+- Pasting a text after reading a generated one must clear the generation
+  details. Today `PASTE_RESET` leaves `provenance` in place, which would save
+  the old topic's marks onto the pasted text.
+- `user_vocab_target_reads` joins `USER_EXPORT_TABLES` (personal data export).
+
 ## Testing
 
 - Item selection: pure function with fixtures per group, tie and rotation.
