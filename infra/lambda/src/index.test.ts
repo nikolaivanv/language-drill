@@ -28,6 +28,7 @@ vi.mock('@language-drill/db', () => ({
   practiceSessions: {},
   readEntries: {},
   userVocabulary: {},
+  userVocabTargetReads: {},
   vocabularyReviewState: {},
   vocabularyReviewSessions: {},
   vocabularyReviewLog: {},
