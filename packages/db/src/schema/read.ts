@@ -9,7 +9,7 @@
 // word is saved across multiple passages.
 // ---------------------------------------------------------------------------
 
-import { index, integer, jsonb, pgTable, real, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { desc } from 'drizzle-orm';
 import type {
   CefrLevel,
@@ -17,6 +17,7 @@ import type {
   LearningLanguage,
   ReadingCategory,
   ReadingTextLength,
+  ReadingTopic,
   ReviewItemType,
   ReviewOutcome,
   SpanAnnotations,
@@ -24,6 +25,7 @@ import type {
   WordFlag,
 } from '@language-drill/shared';
 import { users } from './users';
+import { vocabTarget } from './vocab';
 
 export const readEntries = pgTable(
   'read_entries',
@@ -50,6 +52,9 @@ export const readEntries = pgTable(
     cefr: text('cefr').$type<CefrLevel>(),
     length: text('length').$type<ReadingTextLength>(),
     prompt: text('prompt'),
+    // Snapshot of the vocabulary/phrase items marked in a topic text (null for
+    // every other entry). See ReadingTopic in @language-drill/shared.
+    topic: jsonb('topic').$type<ReadingTopic>(),
     audioS3Key: text('audio_s3_key'),
     pastedAt: timestamp('pasted_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -248,5 +253,27 @@ export const generatedReadingTexts = pgTable(
   },
   (t) => ({
     cacheKeyUq: unique('generated_reading_texts_cache_key_uq').on(t.cacheKey),
+  }),
+);
+
+/**
+ * How often a learner has met a curated vocabulary/phrase item in a generated
+ * topic text. Only rotates which items the next text uses: reading is exposure,
+ * so this never feeds mastery or the topic pages' coverage states.
+ */
+export const userVocabTargetReads = pgTable(
+  'user_vocab_target_reads',
+  {
+    userId: text('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    targetId: uuid('target_id')
+      .references(() => vocabTarget.id, { onDelete: 'cascade' })
+      .notNull(),
+    timesRead: integer('times_read').notNull().default(0),
+    lastReadAt: timestamp('last_read_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.userId, t.targetId] }),
   }),
 );

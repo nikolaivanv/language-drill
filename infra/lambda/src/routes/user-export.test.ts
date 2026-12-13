@@ -43,7 +43,7 @@ vi.mock('@language-drill/db', () => {
   return {
     users: t(), userLanguageProfiles: t(), userPreferences: t(), userExerciseHistory: t(),
     spacedRepetitionCards: t(), fluencyAttempts: t(), userGrammarMastery: t(), errorObservations: t(),
-    practiceSessions: t(), readEntries: t(), userVocabulary: t(), vocabularyReviewState: t(),
+    practiceSessions: t(), readEntries: t(), userVocabulary: t(), userVocabTargetReads: t(), vocabularyReviewState: t(),
     vocabularyReviewSessions: t(), vocabularyReviewLog: t(), playlists: t(), playlistItems: t(),
     usageEvents: t(), exerciseFlags: t(), conversationSessions: t(),
     conversationTurns: { ...t(), sessionId: col('session_id') },
@@ -77,7 +77,7 @@ describe('GET /me/export', () => {
     for (const key of [
       'exportedAt', 'user', 'userLanguageProfiles', 'userPreferences', 'userExerciseHistory',
       'spacedRepetitionCards', 'fluencyAttempts', 'userGrammarMastery', 'errorObservations',
-      'practiceSessions', 'readEntries', 'userVocabulary', 'vocabularyReviewState',
+      'practiceSessions', 'readEntries', 'userVocabulary', 'userVocabTargetReads', 'vocabularyReviewState',
       'vocabularyReviewSessions', 'vocabularyReviewLog', 'playlists', 'playlistItems',
       'usageEvents', 'exerciseFlags', 'conversationSessions', 'conversationTurns',
     ]) {
