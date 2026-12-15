@@ -387,7 +387,7 @@ describe("buildGenerationSystemPrompt", () => {
     // 14 polarity-slot rows in the live es-b1-superlatives-comparisons pool were
     // undetermined this way. Cure is an in-stem evaluative anchor, never
     // enumeration (más/menos are antonyms, not alternants).
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-13");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-15");
     // Polarity-determinacy rule pinned in the cached template prefix.
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain(
       "Polarity determinacy on comparative/superlative blanks",
@@ -561,7 +561,7 @@ describe("buildGenerationSystemPrompt", () => {
   it("bumps the generation prompt version to 2026-10-20", () => {
     // 2026-10-07: cell-history ("Already in this cell") prompt section for
     // cloze / translation / sentence_construction. Prompt edit → Langfuse push per env.
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-13");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-15");
   });
 
   it("pins the substitute-back rule in the cached template prefix", () => {
@@ -1948,7 +1948,7 @@ describe("historyStem", () => {
 
 describe("vocab_recall citation forms (2026-10-17)", () => {
   it("teaches vocab_recall citation forms for non-nouns", () => {
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-13");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-15");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain("vocab_recall citation forms");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain("acordarse de");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toMatch(/feminine.*acceptableAnswers/);
@@ -2007,7 +2007,7 @@ describe("phrase-mode translation prompts", () => {
   };
 
   it("bumps GENERATION_PROMPT_VERSION", () => {
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-13");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-15");
   });
 
   it("user prompt carries the phrase, display form, gloss, variants and the natural-rendering instruction", () => {
@@ -2017,6 +2017,9 @@ describe("phrase-mode translation prompts", () => {
     expect(prompt).toContain(seed.gloss);
     expect(prompt).toContain("hacer una reserva a nombre de");
     expect(prompt).toMatch(/most natural rendering of one span/);
+    // Fixed formulas stay direct speech: reported speech broke "disculpe las molestias".
+    expect(prompt).toMatch(/keep it in direct speech/);
+    expect(prompt).toMatch(/never turn it into reported speech/);
     expect(prompt).toContain("targetPhraseSpan");
     // The seed id is a join key, never prompt content; the generic word-seed
     // directive must not fire for a phrase id.

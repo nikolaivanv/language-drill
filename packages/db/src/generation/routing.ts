@@ -82,14 +82,22 @@ export type RoutingDecision = {
  * 'manual-approved' is NEVER returned here — it is set only by the review
  * CLI's UPDATE path (`tryApprove`).
  */
+/** A `target-phrase-unnatural` verdict: the tag leads its flaggedReasons entry. */
+const TARGET_PHRASE_TAG_LEADING = /^[\s`'"*]*target-phrase-unnatural(?![\w-])/i;
+
 export function routeValidationResult(
   result: ValidationResult,
 ): RoutingDecision {
   // Phrases practice: the validator tags an unnatural target phrase in
   // flaggedReasons (see buildValidationUserPrompt). Deterministic reject —
-  // never depends on the model also lowering qualityScore. Case-insensitive
-  // substring match so minor tag formatting drift still hits.
-  const unnatural = result.flaggedReasons.filter((r) =>
+  // never depends on the model also lowering qualityScore. Only an entry that
+  // STARTS with the tag (case-insensitive; leading quotes, backticks or `*`
+  // tolerated) is a verdict. A substring match also rejected the validator's
+  // hedges ("Possible target-phrase-unnatural: ...", "The
+  // target-phrase-unnatural tag was not applied: ..."); a mere mention now
+  // blocks auto-approval and sends the draft to review instead.
+  const unnatural = result.flaggedReasons.filter((r) => TARGET_PHRASE_TAG_LEADING.test(r));
+  const mentionsTag = result.flaggedReasons.some((r) =>
     r.toLowerCase().includes('target-phrase-unnatural'),
   );
   if (unnatural.length > 0) {
@@ -132,7 +140,8 @@ export function routeValidationResult(
     !result.contextSpoilsAnswer &&
     result.levelMatch &&
     result.grammarPointMatch &&
-    result.culturalIssues.length === 0;
+    result.culturalIssues.length === 0 &&
+    !mentionsTag;
 
   if (approves) {
     return { reviewStatus: 'auto-approved', flaggedReasons: [] };

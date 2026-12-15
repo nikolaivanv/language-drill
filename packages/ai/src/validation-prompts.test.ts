@@ -190,7 +190,7 @@ describe("buildValidationSystemPrompt", () => {
     // grew a sub-bullet clarifying that ANY construction described in the
     // point's description is on-target (see the dedicated describe block
     // below for the exact prose assertions).
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-11");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-15");
 
     // R3.A — the three contextSpoilsAnswer triples added in task 8.
     expect(prompt).toContain("çocuk");
@@ -428,7 +428,7 @@ describe("buildValidationSystemPrompt", () => {
   });
 
   it("pins the bumped validation prompt version", () => {
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-11");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-15");
   });
 });
 
@@ -690,6 +690,10 @@ describe("buildValidationUserPrompt", () => {
     expect(withTp).toContain("tirar el trapo");
     expect(withTp).toContain("gave up");
     expect(withTp).toContain("target-phrase-unnatural");
+    // The router rejects only on a LEADING tag, so the prompt asks for one and
+    // forbids hedged mentions.
+    expect(withTp).toContain("starts with the tag");
+    expect(withTp).toContain("never mention it in any other entry");
     expect(withTp).toContain("native translator");
     expect(without).toBe(
       `## Validate this Translation exercise
@@ -834,7 +838,7 @@ describe("self-revealing / vocab_recall scoring notes", () => {
   });
 
   it("accepts word-class groups and citation-form variants for vocab_recall (2026-10-17)", () => {
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-11");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-15");
     const vocabSpec: GenerationSpec = {
       ...baseSpec,
       grammarPoint: { ...baseSpec.grammarPoint, kind: "vocab" as const },
@@ -1179,7 +1183,7 @@ describe("multi-construction grammarPointMatch guidance", () => {
   });
 
   it("bumps the prompt version to today", () => {
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-11");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-15");
   });
 });
 

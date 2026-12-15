@@ -250,7 +250,13 @@ function renderBulletList(items: readonly string[]): string {
 // that tag into a deterministic rejection (routing.ts), whatever the scores.
 // Drafts without `targetPhrase` render byte-identically; the system template
 // is unchanged, so no Langfuse push is needed for validation.
-export const VALIDATION_PROMPT_VERSION = "validate@2026-12-11";
+// 2026-12-15 (validate@2026-12-15): the router rejected any flaggedReasons
+// entry that merely MENTIONED the tag ("Possible target-phrase-unnatural: ...",
+// "The target-phrase-unnatural tag was not applied: ..."). The target phrase
+// check now asks for the tag at the start of its own entry and forbids
+// mentioning it otherwise; routing.ts rejects only on a leading tag and sends a
+// mere mention to review. User prompt only; no Langfuse push is needed.
+export const VALIDATION_PROMPT_VERSION = "validate@2026-12-15";
 
 export const VALIDATION_SYSTEM_PROMPT_TEMPLATE = `You are a strict reviewer of language exercises for {{language}} learners at CEFR {{cefrLevel}}. Your job is to validate one already-generated exercise that targets the grammar point: {{grammarPointName}}.
 
@@ -555,7 +561,7 @@ function renderTargetPhraseCheck(content: TranslationContent): string {
 **Accepted Variants:** ${variants}
 **Avoid (literal / mis-collocated renderings):** ${avoid}
 **English Span:** ${tp.englishSpan}
-Check that a reasonable native translator would naturally render the English span with the target phrase or one of its variants. If not, add the tag \`target-phrase-unnatural\` to \`flaggedReasons\` (the draft is then rejected automatically; no score adjustment is needed). The same flag applies when the Reference Translation uses neither the target phrase nor a variant, or when Acceptable Answers contains an Avoid entry.`;
+Check that a reasonable native translator would naturally render the English span with the target phrase or one of its variants. If not, add a \`flaggedReasons\` entry that starts with the tag \`target-phrase-unnatural\`, followed by the reason (e.g. \`target-phrase-unnatural: <why>\`); the draft is then rejected automatically, and no score adjustment is needed. The same flag applies when the Reference Translation uses neither the target phrase nor a variant, or when Acceptable Answers contains an Avoid entry. Write the tag only when you apply it: never mention it in any other entry, and when you are unsure, leave the tag out and describe the concern in a plain note instead.`;
 }
 
 function buildTranslationValidationUserPrompt(

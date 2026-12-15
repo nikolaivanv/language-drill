@@ -156,9 +156,34 @@ describe("routeValidationResult — target-phrase-unnatural", () => {
     ]);
   });
 
-  it("matches the tag anywhere in the reason", () => {
+  it("matches a leading tag wrapped in backticks or quotes", () => {
+    for (const reason of [
+      "`target-phrase-unnatural`: avoid entry in acceptableAnswers",
+      '"target-phrase-unnatural" - reference uses neither form',
+      "  **target-phrase-unnatural** literal calque",
+    ]) {
+      expect(routeValidationResult(withResult({ flaggedReasons: [reason] })).reviewStatus).toBe(
+        "rejected",
+      );
+    }
+  });
+
+  it("sends a hedged mention of the tag to review instead of rejecting it", () => {
+    for (const reason of [
+      "Possible target-phrase-unnatural: reference contains neither the phrase nor a variant",
+      "The target-phrase-unnatural tag was not applied: the phrase is a defensible rendering",
+    ]) {
+      const d = routeValidationResult(withResult({ qualityScore: 0.95, flaggedReasons: [reason] }));
+      expect(d.reviewStatus).toBe("flagged");
+      expect(d.flaggedReasons).toEqual([
+        { code: GenerationReasonCode.ValidatorNote, detail: reason },
+      ]);
+    }
+  });
+
+  it("still rejects on another veto when the tag is only mentioned", () => {
     const d = routeValidationResult(
-      withResult({ flaggedReasons: ["note: target-phrase-unnatural (avoid entry)"] }),
+      withResult({ qualityScore: 0.2, flaggedReasons: ["Possible target-phrase-unnatural: x"] }),
     );
     expect(d.reviewStatus).toBe("rejected");
   });
