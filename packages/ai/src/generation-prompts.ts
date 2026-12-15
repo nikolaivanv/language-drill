@@ -378,7 +378,13 @@ function renderRecentStems(recentStems: readonly string[]): string {
 // first two and half a topic was "Did you…?" questions (dev smoke 2026-12-13).
 // Each phrase now starts at its own offset (`phraseContextDirective`). User
 // prompt only; no Langfuse push needed.
-export const GENERATION_PROMPT_VERSION = "generate@2026-12-13";
+// Bumped 2026-12-15 — keep fixed formulas in direct speech. An apology or
+// greeting formula ("disculpe las molestias") drafted under the recounting or
+// complication directive came back as reported speech ("dijo que disculpe las
+// molestias"), which is ungrammatical, and was rejected every night. The phrase
+// user prompt now says to quote such a formula directly. User prompt only; no
+// Langfuse push needed.
+export const GENERATION_PROMPT_VERSION = "generate@2026-12-15";
 
 /**
  * True for a translation cell of a `kind: 'phrases'` umbrella: the one shape
@@ -1161,7 +1167,7 @@ function buildPhraseUserPrompt(
 This exercise tests the ${inputs.language} phrase "${seed.phrase}"${shownAs}, meaning: ${seed.gloss}.
 ${variantsLine}${avoidLine}
 ${contextLine}${existingLine}
-Write an English sentence in which "${seed.phrase}" is the most natural rendering of one span — the expression a native ${inputs.language} translator would choose for it — at CEFR ${inputs.cefrLevel} and inside the topic's situation. The English must be natural, not a word-for-word gloss of the phrase. \`referenceTranslation\` must use the phrase or one of its variants; \`acceptableAnswers\` must list the renderings with each variant. Set \`targetPhraseSpan\` to that span, copied verbatim from \`sourceText\`.
+Write an English sentence in which "${seed.phrase}" is the most natural rendering of one span — the expression a native ${inputs.language} translator would choose for it — at CEFR ${inputs.cefrLevel} and inside the topic's situation. The English must be natural, not a word-for-word gloss of the phrase. If the phrase is a fixed formula said directly to someone (an apology, a greeting, a thanks, a question), keep it in direct speech — when the context is a recount, quote what was said — never turn it into reported speech. \`referenceTranslation\` must use the phrase or one of its variants; \`acceptableAnswers\` must list the renderings with each variant. Set \`targetPhraseSpan\` to that span, copied verbatim from \`sourceText\`.
 
 Use the ${toolName} tool.`;
 }
