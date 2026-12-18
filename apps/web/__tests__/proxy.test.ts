@@ -97,7 +97,25 @@ describe('isPublicRoute', () => {
   });
 
   it('still runs Clerk on pages and on a sibling of /ingest', () => {
-    for (const url of ['/home', '/spanish/grammar', '/ingestion']) {
+    for (const url of ['/', '/home', '/ingestion']) {
+      expect(unstable_doesMiddlewareMatch({ config, url }), url).toBe(true);
+    }
+  });
+
+  it('does not run Clerk on public content pages', () => {
+    for (const url of [
+      '/spanish', '/german/grammar', '/turkish/grammar/a2-aorist', '/turkish/verbs/gitmek',
+      '/try/forms?lang=TR', '/why-not-chatgpt', '/academic-rigour', '/privacy', '/terms',
+      '/cookies', '/sitemap.xml', '/robots.txt', '/opengraph-image',
+    ]) {
+      expect(unstable_doesMiddlewareMatch({ config, url }), url).toBe(false);
+      // Still listed as public, so removing a matcher entry fails safe.
+      expect(isPublicRoute(req(url)), url).toBe(true);
+    }
+  });
+
+  it('still runs Clerk on siblings of the skipped public paths', () => {
+    for (const url of ['/spanishx', '/germany', '/tryadmin', '/terms-admin', '/sitemapxxml']) {
       expect(unstable_doesMiddlewareMatch({ config, url }), url).toBe(true);
     }
   });
@@ -194,6 +212,18 @@ describe('isPublicRoute', () => {
 
     const missing = candidates.filter((url) => !isPublicRoute(req(url)));
     expect(missing).toEqual([]);
+  });
+
+  // The matcher decides whether Clerk runs at all, so an over-broad skip would
+  // leave a private page unprotected with no other symptom.
+  it('runs Clerk on every app page that is not public', () => {
+    const metaUrl = import.meta.url;
+    const urls = new Set<string>();
+    collectPageUrls(fileURLToPath(new URL('../app', metaUrl)), [], urls);
+    const privateUrls = [...urls].filter((url) => !isPublicRoute(req(url)));
+    expect(privateUrls.length).toBeGreaterThan(0);
+    const skipped = privateUrls.filter((url) => !unstable_doesMiddlewareMatch({ config, url }));
+    expect(skipped).toEqual([]);
   });
 
   // F10 sibling guard: `collectPageUrls` above walks `page.tsx` files, so it

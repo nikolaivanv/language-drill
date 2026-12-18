@@ -57,7 +57,14 @@ export const config = {
     // business running on analytics traffic at all. `monitoring` (the Sentry
     // tunnel, `tunnelRoute` in next.config.ts) is skipped for the same reason
     // and failed the same way: a signed-out visitor's error envelopes 404'd.
-    '/((?!_next|ingest/|monitoring(?:/|$|\\?)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
+    //
+    // The public content pages are skipped for cost: middleware runs before
+    // the CDN cache, so Clerk was spending CPU on every crawler hit to a page
+    // that has no signed-in variant (half of all Vercel CPU, Dec 2026). Server
+    // code under these paths must not call `auth()` — it throws without
+    // middleware. They stay in `isPublicRoute` too, so dropping one here fails
+    // safe. `/` is not skipped: it redirects signed-in visitors to /home.
+    '/((?!_next|ingest/|(?:monitoring|spanish|german|turkish|try|why-not-chatgpt|academic-rigour|privacy|terms|cookies|opengraph-image|sitemap[.]xml|robots[.]txt)(?:/|$|\\?)|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
     // Always run for API routes
     '/(api|trpc)(.*)',
   ],
