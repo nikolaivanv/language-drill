@@ -4,7 +4,7 @@
 
 A serverless, AI-powered language learning app focused on **active production practice** for intermediate+ learners. The primary user is the author (learning EN/ES/TR/DE at varying levels); designed to be portfolio-quality and shareable.
 
-Full docs: `docs/architecture.md`, `docs/progress-tracking.md`. Deeper context: `docs/product.md` (positioning, competitive landscape, scope), `docs/tech.md` (full tech-stack rationale).
+Full docs: `docs/tech.md` (architecture and full tech-stack rationale), `docs/progress-tracking.md`. Deeper context: `docs/product.md` (positioning, competitive landscape, scope).
 
 ---
 
@@ -35,7 +35,7 @@ Out of scope: accent reduction, gamification, social features, delta learning (l
 | Cache / rate limiting | Upstash Redis                                                  |
 | Auth                  | Clerk (passwordless + Google OAuth, invite codes)              |
 | Storage               | S3 + CloudFront                                                |
-| LLM                   | Anthropic Claude API (`claude-sonnet-4-6`) with prompt caching |
+| LLM                   | Anthropic Claude API with prompt caching; the model is set per surface (`*_MODEL` constants in `packages/ai/src/`) |
 | TTS                   | AWS Polly (neural voices — EN/ES/DE/TR all supported)          |
 | STT                   | AWS Transcribe (speaking exercises)                            |
 | Background jobs       | EventBridge Scheduler + SQS + Lambda                           |
@@ -104,7 +104,7 @@ Both servers are started from the repo root. They read `DATABASE_URL`, `ANTHROPI
 | `pnpm phrases:author` | Claude-backed authoring of curated **phrases** (curriculum kind `phrases`, stored as `vocab_target` rows with `pos='phrase'`, `variants`, `avoid`). Per umbrella: one generation call, dedupe against every phrase the language already holds, one validation call, then inserts survivors as `flagged` for human review. `--language` is required; narrow with `--level` / `--umbrella <phrases-key>` (a non-phrases key is an error); `--count` (default 25). Exactly one of `--dry-run` (prints phrases, **still makes the two Claude calls**, writes nothing) or `--apply`. A failed Claude call aborts that umbrella only, with no partial insert. |
 | `pnpm eval:phrase-use` | Pre-rollout gate for phrase grading: runs the fixtures in `packages/ai/scripts/fixtures/eval-phrase-use.json` (one per `phraseUse` value: used / inflected variant / avoided / calque) through the real evaluator. Real API calls (needs `ANTHROPIC_API_KEY`); must pass (15/15 on 2026-12-11) before rollout and after any evaluation-prompt edit. |
 | `pnpm backfill:mastery` | Rebuild `user_grammar_mastery` by replaying every learner's evidence — host history **and** incidental error observations. Dry-run by default; `--apply` writes; `--include-demoted` restores the pre-#629 evidence selection (the rollback path). Can **delete** rows whose every attempt was on a defect-demoted exercise. A nightly Lambda runs the same core at 03:00 UTC with a 5-row delete circuit breaker, so manual runs are only for immediate corrections. |
-| `pnpm bootstrap-prompts` | Idempotently register the nine system prompts in Langfuse from the in-repo fallback strings. Supports `--dry-run` and `--check` (drift detection vs. live `production` label). **Create-only** — does not update prompts that already exist. |
+| `pnpm bootstrap-prompts` | Idempotently register every prompt in its `PROMPTS` manifest in Langfuse from the in-repo fallback strings. Supports `--dry-run` and `--check` (drift detection vs. live `production` label). **Create-only** — does not update prompts that already exist. |
 | `pnpm push-prompts` | Push a new `production`-labeled version of every prompt that has **drifted** from the in-repo source (the update `bootstrap-prompts` can't do). Detects drift the same way `--check` does, logs each prompt's prior version as the revert target, then writes; in-sync prompts are skipped. Selects the env via `LANGFUSE_*` keys — run once per environment. Supports `--dry-run`. |
 | `pnpm eval:export` | Sample evaluation traces from Langfuse over a date window and write them as items into a Langfuse dataset (joined back to `user_exercise_history` for the user answer + exercise). |
 | `pnpm eval` | Run a candidate prompt against a Langfuse dataset, link each per-item trace to the dataset run, and write a quality/cost/latency summary to `./eval-runs/<runName>.json`. `--model <id>` runs the arm on a different Anthropic model than the production evaluator constant, enabling model A/Bs (cost is priced at the evaluated model). `--effort <low|medium|high|xhigh|max>` sets the arm's effort. Prints and records a `requestMode`. |
@@ -121,7 +121,7 @@ Both servers are started from the repo root. They read `DATABASE_URL`, `ANTHROPI
 | `pnpm audit:collapse` | Read-only audit of the approved pool for **distributional collapse** — the failure neither the generator (one draft at a time) nor the validator (one draft against the spec) can see. Three signals: spec-agnostic answer-surface concentration (the metric that found PR #631's 49 collapsed points), deterministic declared-but-unrealized checks against `coverageSpec` floors and `constructionVariants` quotas, and a calibration-phase stem-monotony hint. Flagged cells get one Claude triage call returning a verdict **and the mechanism that fixes it** (`coverage-spec` / `construction-variants` / `seed-pool`); cells whose declared mechanism is simply unrealized skip triage, and known-legitimate concentrations are suppressed by the committed dismissals ledger (`packages/db/src/curriculum/collapse-dismissals.ts`). Writes JSON + markdown to `./audit-runs/`. Supports `--language`, `--cefr`, `--type`, `--grammar-point`, `--limit`, `--min-rows`, `--threshold`, `--monotony-threshold`, `--max-cost-usd`, `--dry-run`. A spotlight, not a gate. |
 | `pnpm audit:gloss` | **Read-only, never writes to the pool.** Sweeps approved cloze rows carrying a learner-visible `glossEn` for spoilage — a gloss that states a rule's TRIGGER or OUTCOME (e.g. "(a current condition)" handing over `está`) instead of only conveying meaning the learner must still convert into a form. Two signals keep the ~1,568-row sweep affordable: a per-point triage call (does English even mark the distinction this point's blanks test — "The coffee is on the table" cannot leak ser/estar) that excludes a whole point when it doesn't, and a per-row judge over every row of a surviving point **plus every row carrying a parenthetical regardless of its point's verdict**, since a parenthetical can leak inside an otherwise-safe point. A failed triage call never excludes a point's rows — a missing verdict is treated as "judge them." Writes JSON + markdown to `./audit-runs/`, with a `loadBearing` row section called out separately (the offending span is the only thing forcing the reading, so trimming it would make the blank ambiguous — authoring work, not a data edit). Remedy (editing or dropping a gloss) is a separate reviewed step. Supports `--language`, `--cefr`, `--grammar-point`, `--limit`, `--max-cost-usd`, `--dry-run` (no API calls; prints a rough would-judge estimate, writes no report). A spotlight, not a gate. |
 | `pnpm audit:constructions` | **Read-only, never writes to the pool.** Sweeps the approved cloze/translation pool for points whose description claims several constructions but whose pool realizes one — the PR #664 defect class, invisible to `audit:collapse` (two of its three signals read declared mechanisms a spec-less point lacks by definition; the other two are lexical, so 45 rows of one construction over 45 different nouns look diverse). Four stages: enumerate the constructions a point claims and label each must-represent vs. illustrative; classify a deterministic, seeded per-cell sample against them; flag any must-represent construction at 0 or ≤5% of classified rows; and, for confirmed findings, print a paste-ready `constructionVariants` / `coverageSpec` snippet for human review. A cell whose sampled rows are >33% unresolved reports as `enumeration-suspect` and raises **no** finding — a high unresolved rate means the construction list was wrong, not that the pool collapsed. **`--dry-run` makes no API calls and costs nothing** (unlike `revalidate:cloze` / `backfill:coverage-tags`, where a dry-run costs the same as an apply) and prints a rough dollar estimate; `--max-cost-usd` **defaults to $2**, well under a full sweep's ~$19, so an unflagged run truncates — check the `--dry-run` estimate first. `--concurrency` parallelizes classification batches **within** one cell; cells and points are still processed serially. `--max-points` caps points selected from the curriculum **before** filtering to those with an approved cell, so fewer than N may actually be examined. `--out <name>` names the run (`audit-runs/<name>.json`/`.md`), not a literal path. `--enumeration-model` overrides only the enumeration-stage model — the cost cap and every reported cost figure stay Sonnet-priced regardless, so an Opus enumeration run can silently overspend the cap; the CLI prints a warning when the flag is set. Writes JSON + markdown to `./audit-runs/`. Supports `--language`, `--cefr`, `--grammar-point`, `--type`, `--max-points` (**not** `--limit`), `--min-rows`, `--sample-per-cell`, `--seed`, `--max-cost-usd`, `--concurrency`, `--enumeration-model`, `--out`, `--check-fixture`. A spotlight, not a gate. |
-| `pnpm propose:coverage-spec` | LLM-assisted coverage-spec authoring (Pool Coverage Controller, Phase 2). Reads a grammar point (`--grammar-point <key>`), asks Claude to propose the 1–2 coverage axes + absolute per-value floors a diverse pool should vary along, validates the proposal, and prints a paste-ready `coverageSpec` snippet for human review + commit into the curriculum. `--with-pool-stats` grounds the proposal in the current approved distribution (read-only). In-repo prompt (not Langfuse). |
+| `pnpm --filter @language-drill/ai propose:coverage-spec` | LLM-assisted coverage-spec authoring (Pool Coverage Controller, Phase 2). Reads a grammar point (`--grammar-point <key>`), asks Claude to propose the 1–2 coverage axes + absolute per-value floors a diverse pool should vary along, validates the proposal, and prints a paste-ready `coverageSpec` snippet for human review + commit into the curriculum. `--with-pool-stats` grounds the proposal in the current approved distribution (read-only). In-repo prompt (not Langfuse). |
 | `pnpm --filter @language-drill/ai propose:book-coverage` | LLM-assisted book-coverage ledger authoring (see `docs/superpowers/specs/2026-07-15-book-coverage-ledger-design.md`). `--book-dir <mirror> --language es\|de\|tr --emit-toc` generates the vendored TOC snapshot from the reference-grammar mirror's `index.json`; `--chapter <n>` proposes one claim/exclude/GAP decision per section of that chapter, grounded in the chapter text + the language's grammar points, and prints a paste-ready ledger fragment for human review + commit into `packages/db/src/curriculum/book-coverage/`. Ledgers registered there are enforced by `book-coverage.test.ts` (every book section accounted for; no dangling point keys). Ledger edits do **not** bump `CURRICULUM_VERSION_*`. In-repo prompt (not Langfuse). |
 | `pnpm --filter @language-drill/db crosscheck:tr-conjugation` | **Report-only** cross-check of the Turkish conjugation engine (`conjugate`, behind `/turkish/verbs`) against Wiktionary, for every published cell of every `TR_VERBS` verb: `--kaikki <abs path to the kaikki.org Turkish wiktextract JSONL> --out <abs path>`. Always exits 0 once the report is written — a disagreement is a lead to check in Göksel & Kerslake (the authority), not a verdict. The kaikki data and the reports are CC BY-SA: keep both **out of the repo** (`crosscheck-runs/` is gitignored). Wiktionary has no question forms, so question cells always report as missing. The mapper is **positional**, not tag-based — wiktextract's person tags on the `tr-conj` tables are shifted — and anchors every table on its infinitive row before trusting it. |
 
@@ -183,6 +183,14 @@ each prompt and are re-exported from `packages/ai/src/index.ts`:
 | `conversation-interlocutor-prompts.ts` | `CONVERSATION_INTERLOCUTOR_PROMPT_VERSION` |
 | `conversation-hints-prompts.ts` | `CONVERSATION_HINTS_PROMPT_VERSION` |
 | `conversation-debrief-prompts.ts` | `CONVERSATION_DEBRIEF_PROMPT_VERSION` |
+| `reading-generation-prompts.ts` | `READING_GENERATION_PROMPT_VERSION` |
+| `dictation-prompts.ts` | `DICTATION_EVAL_PROMPT_VERSION` |
+| `dictation-generation-prompts.ts` | `DICTATION_GENERATION_PROMPT_VERSION` |
+| `dictation-validation-prompts.ts` | `DICTATION_VALIDATION_PROMPT_VERSION` |
+| `vocab-target-prompts.ts` | `VOCAB_TARGET_GENERATION_PROMPT_VERSION` |
+| `phrase-target-prompts.ts` | `PHRASE_TARGET_GENERATION_PROMPT_VERSION` |
+| `phrase-target-prompts.ts` | `PHRASE_TARGET_VALIDATION_PROMPT_VERSION` |
+| `word-hint-prompts.ts` | `WORD_HINT_PROMPT_VERSION` |
 
 **Switching a surface's model.** The eleven A/B surfaces (generation, validation, answer and free-writing evaluation, dedup judge, theory generation/validation, qa-sample, conversation interlocutor/hints/debrief) build their tool, thinking and sampling fields through `shapeToolRequest` (`packages/ai/src/model-request.ts`). A model switch is a one-constant change, but run `pnpm verify:model-requests` and that surface's A/B first. Opus 5.5 / Sonnet 5.5 use `tool_choice: auto` + strict tools + a one-line instruction, so a reply without a tool call is possible; it surfaces as `NoToolCallError`.
 
@@ -239,7 +247,7 @@ acted on wrongly.
 Before pushing to GitHub, **always** run the full suite from the repo root and confirm zero failures:
 
 ```bash
-pnpm lint        # ESLint across all packages (including `next lint` for web)
+pnpm lint        # ESLint across all packages
 pnpm typecheck   # tsc --noEmit across all packages
 pnpm test        # Vitest across all packages
 ```
@@ -250,14 +258,11 @@ Do not push if any of these fail. Fix issues locally first.
 
 ## Testing
 
-- After completing each spec task, write and run tests before marking
-  the task complete
-- Tests must pass before moving to the next task
+- Each spec task includes its tests, and they pass before the task is marked
+  complete or the next one starts
 - Add tests to the existing test file for that module, don't create
   orphaned test files
-- After running tests, report: X passed, Y failed, and any failures
-  with proposed fixes
-- Do not proceed to the next task if tests are failing
+- Report any failing test by name, with a proposed fix
 
 ### End-to-end (Playwright)
 
@@ -341,6 +346,12 @@ maps to the same boosted limits.
   | `ai_evaluation` | `POST /exercises/:id/submit` | 50/day | 500/day |
   | `read_annotation` (skim) | `POST /read/annotate` | 50/day | 500/day |
   | `read_span_annotation` (deep) | `POST /read/annotate-span` | 150/day | 1500/day |
+  | `read_tts` | `POST /read/:entryId/audio` | 50/day | 500/day |
+  | `text_generation` | `POST /read/generate` | 20/day | 200/day |
+  | `writing_helper` | `POST /exercises/:id/brainstorm`, `/vocab-boost`, `/start-my-paragraph` | 50/day | 500/day |
+  | `translation_word_hint` | `POST /exercises/:id/word-hints` | 50/day | 500/day |
+  | `phrase_tts` | `POST /exercises/:id/submissions/:submissionId/audio` | 100/day | 1000/day |
+  | `conversation` | `POST /conversations` (one per session started) | 5/day | 50/day |
 
 - **Global AI cost brakes** (`infra/lambda/src/usage/global-capacity.ts`, env-driven,
   checked before the per-user cap; both default off):
@@ -455,7 +466,7 @@ DNS is managed in **Cloudflare** (registrar + DNS). All records are **DNS-only**
 
 ### Required secrets
 
-**AWS Secrets Manager** (8 secrets — runtime values for Lambda):
+**AWS Secrets Manager** (runtime values for Lambda):
 
 | Secret name | Source |
 |---|---|
@@ -469,7 +480,7 @@ DNS is managed in **Cloudflare** (registrar + DNS). All records are **DNS-only**
 | `language-drill/LANGFUSE_SECRET_KEY` | Langfuse console → Project Settings → API Keys |
 | `language-drill/RESEND_API_KEY` | Resend console → API Keys |
 
-**GitHub Actions secrets** (10 secrets — deploy-time credentials):
+**GitHub Actions secrets** (production deploy-time credentials; `.github/workflows/` also uses `*_DEV`, E2E and Neon secrets):
 
 | Secret | Purpose |
 |---|---|
@@ -483,6 +494,7 @@ DNS is managed in **Cloudflare** (registrar + DNS). All records are **DNS-only**
 | `VERCEL_ORG_ID` | From Vercel dashboard |
 | `VERCEL_PROJECT_ID` | From Vercel dashboard |
 | `DATABASE_URL` | Production Neon connection string — used by `deploy.yml` to apply Drizzle migrations before CDK + Vercel deploy |
+| `ADMIN_USER_IDS` | Admin user ids passed to the production deploy |
 
 **Vercel environment variables:**
 
@@ -504,41 +516,31 @@ Sentry covers browser, React render, and Next.js server-side / edge errors in `a
 
 > **Where the API Lambda actually logs.** The Hono API handler (`LambdaConstruct`) writes to an **explicit** CloudWatch log group, **not** the default `/aws/lambda/<function-name>` one. Look in `LanguageDrillStack-LambdaLogGroup*` (prod) / `LanguageDrillStack-dev-LambdaLogGroup*` (dev), e.g. via `aws logs tail "$(aws logs describe-log-groups --query "logGroups[?contains(logGroupName,'LanguageDrillStack-LambdaLogGroup')].logGroupName" --output text)" --since 30m`. The legacy `/aws/lambda/LanguageDrillStack-LambdaHandler*` group is **orphaned** — it stopped receiving events when the explicit group was introduced, so an empty/stale view there does **not** mean logging is broken (it misled a prod incident triage once). Caught handler throws return a 500 via Hono but leave the Lambda `Errors` metric at 0 — confirm an incident from API-Gateway `5xx` + Lambda `Invocations` metrics, then read the explicit log group.
 
-> **Requests that never reach the Lambda.** The JWT authorizer rejects
-> unauthenticated requests *before* the handler runs, so they emit no Lambda
-> metric and write nothing to the log group above — they exist only as
-> `AWS/ApiGateway 4xx`. Measured 2026-09-23/24, *every* prod request that day
-> was a 4xx with zero Lambda invocations. The **access log group**
-> (`LanguageDrillStack-ApiGatewayAccessLogs*`) is the only record of these; it
-> carries one JSON object per request. **Triage by `path` + `ip`, not by
-> `errorResponseType`:** every method routes through `/{proxy+}`, so any path
-> matches a route and fails at the authorizer — a scan for `/.env` reports
-> `UNAUTHORIZED` exactly like an expired session, and `NOT_FOUND` essentially
-> never appears. One ip spraying secret paths (`/.env`, `/gcp-key.json`,
-> `/actuator/*`) behind a rotating set of spoofed crawler user agents is a
-> credential sweep; it reaches nothing. Per-hour, comparing API-Gateway `Count` against
-> Lambda `Invocations` isolates the two populations: real usage has
-> `Count ≈ Invocations` with `4xx ≈ 0`, while rejected traffic has
-> `Count == 4xx` with `Invocations == 0` (and therefore no CORS preflight,
-> which is how you know it is not a browser). Alarms on the shared SNS topic:
-> any `5xx` on **both** stacks, and `4xx >= 200/hour` on **prod only** — dev
-> has no real users, so a dev 4xx spike can only ever mean background
-> scanning (`enableApiClientErrorAlarm` in `infra/bin/app.ts`).
+> **Requests that never reach the Lambda.** On routes that have the JWT authorizer,
+> unauthenticated requests are rejected *before* the handler runs.
+> They emit no Lambda metric and write nothing to the log group above; they exist
+> only as `AWS/ApiGateway 4xx` and in the **access log group**
+> (`LanguageDrillStack-ApiGatewayAccessLogs*`, one JSON object per request).
+> **Triage by `path` + `ip`, not by `errorResponseType`:** every method routes
+> through `/{proxy+}`, so a scan for `/.env` reports `UNAUTHORIZED` exactly like an
+> expired session, and `NOT_FOUND` essentially never appears. One ip spraying
+> secret paths (`/.env`, `/gcp-key.json`, `/actuator/*`) behind a rotating set of
+> spoofed crawler user agents is a credential sweep; it reaches nothing.
 >
-> **Changed by the public drill surface.** `GET /public/*` (the unauthenticated
-> conjugation drill) has no JWT authorizer, so anonymous traffic now reaches the
-> Lambda and logs normally. `Invocations > 0` therefore no longer implies
-> authenticated usage, and the "real usage has `Count ≈ Invocations` with
-> `4xx ≈ 0`" heuristic above now describes authenticated *plus* public traffic.
-> To separate them, filter the access log group by `path` — `/public/*` is the
-> anonymous population. The prod `4xx >= 200/hour` alarm is unaffected:
-> rejected scans still fail at the authorizer. One thing this inverts: a scanner
-> probe under `/public/...` (e.g. a bogus sub-path the credential-sweep bots
-> above like to try) no longer gets the free, zero-cost authorizer rejection
-> described above — `/public/{proxy+}` has no authorizer, so the request
-> reaches the Lambda, Hono returns a 404 for the unmatched route, and it costs
-> a real Lambda invocation. That path now shows up as `Invocations > 0` with a
-> `4xx`, which the old heuristic would have misread as "not a scanner."
+> `/public/*` has no authorizer, so anonymous traffic there, scanner probes
+> included, reaches the Lambda and logs normally; an unmatched sub-path gets
+> Hono's 404 and costs a real invocation. Filter the access log by `path` first,
+> then compare per-hour API-Gateway `Count` with Lambda `Invocations`:
+>
+> - Authenticated or public use: `Count ≈ Invocations`, `4xx ≈ 0`.
+> - Rejected at the authorizer: `Count == 4xx`, `Invocations == 0` (and no CORS
+>   preflight, so it is not a browser).
+> - Probes under `/public/*`: `Invocations > 0` together with `4xx`.
+>
+> Alarms on the shared SNS topic: any `5xx` on **both** stacks, and
+> `4xx >= 200/hour` on **prod only** — dev has no real users, so a dev 4xx spike
+> can only mean background scanning (`enableApiClientErrorAlarm` in
+> `infra/bin/app.ts`).
 
 ### Clerk JWT setup
 
@@ -559,7 +561,7 @@ A **webhook** must be configured in Clerk pointing to `https://api.langdrill.app
 
 ## Phase Plan
 
-- **Phase 0** (current): monorepo scaffold, CDK skeleton, Neon schema v1, Clerk auth, CI/CD, invite gate
+- **Phase 0**: monorepo scaffold, CDK skeleton, Neon schema v1, Clerk auth, CI/CD, invite codes
 - **Phase 1**: core exercises (cloze, translation, vocab recall), Claude eval pipeline, pre-generation Lambda, SM-2 spaced repetition, progress dashboard
 - **Phase 2**: audio — listening exercises (Polly), speaking (MediaRecorder → Transcribe → Claude)
 - **Phase 3**: personalization (interests/profession), "app decides" playlist mode, level assessment

@@ -21,18 +21,9 @@ revalidate the existing exercise pool. For a generation/validation fix that also
 needs a re-pass over stored exercises, follow
 `docs/runbooks/prompt-update-and-revalidate.md` (§4) after this.
 
-The eight prompts and their version constants:
-
-| Prompt file (`packages/ai/src/`) | Version constant |
-|---|---|
-| `prompts.ts` | `EVALUATION_SYSTEM_PROMPT_VERSION` |
-| `annotate.ts` | `ANNOTATE_SYSTEM_PROMPT_VERSION` |
-| `generation-prompts.ts` | `GENERATION_PROMPT_VERSION` |
-| `validation-prompts.ts` | `VALIDATION_PROMPT_VERSION` |
-| `theory-prompts.ts` | `THEORY_GENERATION_PROMPT_VERSION` |
-| `theory-validation-prompts.ts` | `THEORY_VALIDATION_PROMPT_VERSION` |
-| `read-span.ts` | `READ_SPAN_PROMPT_VERSION` |
-| `reading-generation-prompts.ts` | `READING_GENERATION_PROMPT_VERSION` |
+The prompts this covers are the entries of the `PROMPTS` manifest in
+`packages/ai/scripts/bootstrap-prompts.ts`; `CLAUDE.md` (§Prompt Editing) maps
+each prompt file to its version constant.
 
 ## Instructions
 
@@ -64,7 +55,7 @@ Before touching Langfuse, confirm:
    missing bump collapses old and new populations. Do not push until this is
    fixed.
 
-Report which of the eight prompts the user changed (or note that the sync will
+Report which of the prompts the user changed (or note that the sync will
 simply push whatever has drifted).
 
 ### 2. Fetch Langfuse credentials for the target env

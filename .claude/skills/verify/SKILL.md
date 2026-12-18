@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Runtime-verification recipe for language-drill — how to drive the local stack and capture evidence for API + web UI changes
+description: Runtime-verification recipe for language-drill — how to drive the local stack and capture evidence. Use when confirming that an API or web UI change works in the running app, or when taking a screenshot of a local page.
 ---
 
 # Verifying language-drill changes at runtime
