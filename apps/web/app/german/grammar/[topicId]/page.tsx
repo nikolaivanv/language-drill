@@ -9,6 +9,13 @@ import { topicSearchTitle } from '../../../../lib/public-topic-titles';
 // `TOPIC_REVALIDATE_SECONDS` in `lib/public-theory.ts` (see why there).
 export const revalidate = 604800;
 
+// Required for `revalidate` to cache the PAGE: without it a dynamic segment is
+// rendered on every request and only the fetches inside are cached. Empty, so
+// `next build` never calls the live API; each topic is built on first visit.
+export function generateStaticParams(): { topicId: string }[] {
+  return [];
+}
+
 export async function generateMetadata({
   params,
 }: {

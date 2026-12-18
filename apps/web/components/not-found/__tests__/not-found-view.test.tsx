@@ -1,11 +1,39 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { AppNotFound, PublicNotFound } from '../not-found-view';
+import { NotFoundSwitch } from '../not-found-switch';
 
 vi.mock('../../../lib/analytics/track', () => ({ track: vi.fn() }));
 vi.mock('../../theme/theme-provider', () => ({
   useTheme: () => ({ theme: 'system', setTheme: vi.fn() }),
 }));
+
+const authState = vi.hoisted(() => ({ isSignedIn: undefined as boolean | undefined }));
+vi.mock('@clerk/nextjs', () => ({ useAuth: () => authState }));
+vi.mock('../../shell/dashboard-frame', () => ({
+  DashboardFrame: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="frame">{children}</div>
+  ),
+}));
+
+describe('NotFoundSwitch', () => {
+  it.each([
+    ['while Clerk is loading', undefined],
+    ['for a signed-out visitor', false],
+  ])('shows the public page %s', (_, isSignedIn) => {
+    authState.isSignedIn = isSignedIn;
+    render(<NotFoundSwitch app="app" public="public" />);
+    expect(screen.getByText('public')).toBeInTheDocument();
+    expect(screen.queryByTestId('frame')).not.toBeInTheDocument();
+  });
+
+  it('shows the app page in the nav shell when signed in', () => {
+    authState.isSignedIn = true;
+    render(<NotFoundSwitch app="app" public="public" />);
+    expect(screen.getByTestId('frame')).toHaveTextContent('app');
+    expect(screen.queryByText('public')).not.toBeInTheDocument();
+  });
+});
 
 describe('AppNotFound', () => {
   it('says what happened and offers a way back into the app', () => {
