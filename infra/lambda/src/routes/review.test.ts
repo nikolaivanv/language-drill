@@ -30,7 +30,7 @@ const H = vi.hoisted(() => {
     inserts: [] as string[],
   };
   let idc = 0;
-  // UUID-shaped so `z.string().uuid()` body validators accept generated ids.
+  // UUID-shaped so `z.guid()` body validators accept generated ids.
   const genId = () => `00000000-0000-4000-8000-${String((idc += 1)).padStart(12, '0')}`;
 
   const resolve = (ctx: any): any[] => {

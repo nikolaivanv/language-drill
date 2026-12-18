@@ -124,7 +124,7 @@ export const SaveReadEntryRequestSchema = z.object({
 export type SaveReadEntryRequest = z.infer<typeof SaveReadEntryRequestSchema>;
 
 export const SaveReadEntryResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   pastedAt: z.string().datetime(),
 });
 
@@ -141,7 +141,7 @@ export const UpdateBankRequestSchema = z.object({
 export type UpdateBankRequest = z.infer<typeof UpdateBankRequestSchema>;
 
 export const UpdateBankResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   bank: z.array(z.string()),
 });
 
@@ -152,7 +152,7 @@ export type UpdateBankResponse = z.infer<typeof UpdateBankResponseSchema>;
 // ---------------------------------------------------------------------------
 
 export const ReadEntrySummarySchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   title: z.string(),
   source: z.string(),
   preview: z.string(),
@@ -179,7 +179,7 @@ export type ReadEntriesResponse = z.infer<typeof ReadEntriesResponseSchema>;
 // saves; `cefr` is null for phrases (and older rows). `id` is the vocab record
 // id, the delete target for unsaving (Req 8.5).
 export const SavedVocabItemSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   word: z.string(),
   lemma: z.string(),
   gloss: z.string(),
@@ -190,7 +190,7 @@ export const SavedVocabItemSchema = z.object({
 export type SavedVocabItem = z.infer<typeof SavedVocabItemSchema>;
 
 export const ReadEntryResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   language: LearningLanguageEnum,
   title: z.string(),
   source: z.string(),
@@ -227,7 +227,7 @@ export const AnnotateSpanRequestSchema = z.object({
   text: z.string().min(1).max(READ_TEXT_MAX_CHARS),
   start: z.number().int().nonnegative(),
   end: z.number().int().nonnegative(),
-  entryId: z.string().uuid().optional(),
+  entryId: z.guid().optional(),
 });
 
 export type AnnotateSpanRequest = z.infer<typeof AnnotateSpanRequestSchema>;
@@ -279,7 +279,7 @@ export type AnnotateSpanDoneEvent = z.infer<typeof AnnotateSpanDoneEventSchema>;
 export const SaveVocabularyCardRequestSchema = z.object({
   language: LearningLanguageEnum,
   card: DeepCardSchema,
-  sourceReadEntryId: z.string().uuid().optional(),
+  sourceReadEntryId: z.guid().optional(),
 });
 
 export type SaveVocabularyCardRequest = z.infer<
@@ -287,7 +287,7 @@ export type SaveVocabularyCardRequest = z.infer<
 >;
 
 export const SaveVocabularyCardResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
 });
 
 export type SaveVocabularyCardResponse = z.infer<
@@ -299,7 +299,7 @@ export type SaveVocabularyCardResponse = z.infer<
 // ---------------------------------------------------------------------------
 
 export const DeleteVocabularyCardResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
 });
 
 export type DeleteVocabularyCardResponse = z.infer<

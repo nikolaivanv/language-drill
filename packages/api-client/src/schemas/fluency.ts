@@ -26,7 +26,7 @@ export type FluencySessionResponse = z.infer<typeof FluencySessionResponseSchema
 
 // Request body for POST /fluency/attempts
 export const FluencyAttemptRequestSchema = z.object({
-  exerciseId: z.string().uuid(),
+  exerciseId: z.guid(),
   answer: z.string().min(1),
   latencyMs: z.number().int().positive(),
 });

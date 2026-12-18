@@ -36,7 +36,7 @@ const SessionBodySchema = z.object({
 });
 
 const AttemptBodySchema = z.object({
-  exerciseId: z.string().uuid(),
+  exerciseId: z.guid(),
   answer: z.string().min(1),
   latencyMs: z.number().int().positive(),
 });

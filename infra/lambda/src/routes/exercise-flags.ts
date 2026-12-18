@@ -21,7 +21,7 @@ const FlagCategory = z.enum([
 ]);
 
 const FlagBodySchema = z.object({
-  submissionId: z.string().uuid(),
+  submissionId: z.guid(),
   category: FlagCategory,
   note: z.string().trim().max(1000).optional(),
 });
@@ -39,7 +39,7 @@ function isUniqueViolation(err: unknown): boolean {
 app.post('/exercises/:exerciseId/flag', async (c) => {
   const userId = c.get('userId');
   const exerciseId = c.req.param('exerciseId');
-  if (!z.string().uuid().safeParse(exerciseId).success) {
+  if (!z.guid().safeParse(exerciseId).success) {
     return c.json({ error: 'Invalid exercise id', code: 'VALIDATION_ERROR' }, 400);
   }
   let body: unknown;

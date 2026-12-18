@@ -72,7 +72,7 @@ export const EvaluationResultSchema = z.object({
   errors: z.array(EvaluationErrorSchema),
   estimatedCefrEvidence: z.string(),
   evaluationSource: z.enum(['deterministic', 'llm']).optional(),
-  submissionId: z.string().uuid().optional(),
+  submissionId: z.guid().optional(),
   // Hear the corrected sentence (2026-11-08). `spokenText` is the sentence the
   // result card can voice; null = no audio for this answer. Both absent on
   // responses from before the feature.
@@ -128,7 +128,7 @@ export const DictationResultSchema = z.object({
   diff: z.array(DictationDiffSegmentSchema),
   differences: z.array(DictationDifferenceSchema),
   criteria: z.array(DictationCriterionSchema),
-  submissionId: z.string().uuid().optional(),
+  submissionId: z.guid().optional(),
 });
 
 export type DictationResultResponse = z.infer<typeof DictationResultSchema>;
@@ -182,7 +182,7 @@ export const FreeWritingEvaluationSchema = z.object({
   improved: z.object({ text: z.string(), upgrades: z.array(z.string()).optional() }),
   wordCount: z.number(),
   improvedWordCount: z.number(),
-  submissionId: z.string().uuid().optional(),
+  submissionId: z.guid().optional(),
 });
 
 export type FreeWritingEvaluationResponse = z.infer<typeof FreeWritingEvaluationSchema>;

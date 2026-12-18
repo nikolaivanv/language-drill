@@ -799,7 +799,7 @@ async function transitionContentTheory(id: string, toStatus: 'flagged' | 'reject
   return existing.length > 0 ? 'already_resolved' : 'not_found';
 }
 
-const ContentIdSchema = z.string().uuid();
+const ContentIdSchema = z.guid();
 
 const EFFECTIVE_CONTENT = new Set<ContentOutcome>(['demoted', 'rejected']);
 
@@ -1007,7 +1007,7 @@ async function resolveTheoryFlagged(
   return existing.length > 0 ? 'already_resolved' : 'not_found';
 }
 
-const FlaggedIdSchema = z.string().uuid();
+const FlaggedIdSchema = z.guid();
 
 const EFFECTIVE_FLAGGED = new Set<ResolveOutcome>(['approved', 'rejected', 'demoted']);
 
@@ -1892,7 +1892,7 @@ admin.get('/admin/activity/sessions', async (c) => {
 // GET /admin/activity/sessions/:id — session drill-down detail
 // ---------------------------------------------------------------------------
 
-const SessionIdSchema = z.string().uuid();
+const SessionIdSchema = z.guid();
 
 admin.get('/admin/activity/sessions/:id', async (c) => {
   const idParsed = SessionIdSchema.safeParse(c.req.param('id'));

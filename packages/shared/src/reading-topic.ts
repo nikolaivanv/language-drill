@@ -19,7 +19,7 @@ export const ReadingTopicRangeSchema = z
 
 export const ReadingTopicItemSchema = z.object({
   /** `vocab_target.id`. */
-  targetId: z.string().uuid(),
+  targetId: z.guid(),
   displayForm: z.string().min(1),
   gloss: z.string().min(1),
   variants: z.array(z.string()),

@@ -115,7 +115,7 @@ export class SessionClosedError extends Error {
 
 /** The caller's session, or null for a non-uuid, unknown or foreign id. */
 export async function loadOwnedSession(userId: string, id: string): Promise<ConversationSession | null> {
-  if (!z.string().uuid().safeParse(id).success) return null;
+  if (!z.guid().safeParse(id).success) return null;
   const rows = await db
     .select()
     .from(conversationSessions)

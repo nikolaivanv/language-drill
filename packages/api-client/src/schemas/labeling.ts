@@ -15,7 +15,7 @@ export const LabelQueueItemSchema = z.object({
   exerciseType: z.string().nullable(),
   grammarPointKey: z.string().nullable(),
   learnerView: z.string(),
-  referenceAnswers: z.record(z.unknown()),
+  referenceAnswers: z.record(z.string(), z.unknown()),
   userAnswer: z.unknown(),
   evaluation: z.unknown(),
   score: z.number().nullable(),

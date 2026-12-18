@@ -88,7 +88,7 @@ export type FsrsStateView = z.infer<typeof FsrsStateViewSchema>;
 // ---------------------------------------------------------------------------
 
 export const ReviewCardSchema = z.object({
-  stateId: z.string().uuid(),
+  stateId: z.guid(),
   lemma: z.string().min(1),
   language: LearningLanguageEnum,
   gloss: z.string().min(1),

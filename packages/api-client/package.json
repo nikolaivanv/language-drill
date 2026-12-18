@@ -14,7 +14,7 @@
   "dependencies": {
     "@language-drill/shared": "workspace:*",
     "@tanstack/react-query": "^5.101.4",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.2",

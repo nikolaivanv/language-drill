@@ -58,7 +58,7 @@ export type StartReviewSessionRequest = z.infer<typeof StartReviewSessionRequest
 // One queued item: card identity + the selected item type and (for cloze) the
 // occurrence to test. The answer is graded server-side from `stateId`.
 export const ReviewItemSchema = z.object({
-  stateId: z.string().uuid(),
+  stateId: z.guid(),
   lemma: z.string().min(1),
   language: LearningLanguageEnum,
   itemType: ReviewItemTypeSchema,
@@ -71,7 +71,7 @@ export const ReviewItemSchema = z.object({
 export type ReviewItem = z.infer<typeof ReviewItemSchema>;
 
 export const StartReviewSessionResponseSchema = z.object({
-  sessionId: z.string().uuid(),
+  sessionId: z.guid(),
   items: z.array(ReviewItemSchema),
 });
 export type StartReviewSessionResponse = z.infer<typeof StartReviewSessionResponseSchema>;
@@ -85,7 +85,7 @@ export const SubmitReviewItemRequestSchema = z.object({
   answer: z.string(),
   surface: z.string().min(1).optional(),
   hintsUsed: z.number().int().nonnegative().optional(),
-  sessionId: z.string().uuid().optional(),
+  sessionId: z.guid().optional(),
 });
 export type SubmitReviewItemRequest = z.infer<typeof SubmitReviewItemRequestSchema>;
 
@@ -129,7 +129,7 @@ export type ReviewSummary = z.infer<typeof ReviewSummarySchema>;
 // ---------------------------------------------------------------------------
 
 export const BankRowSchema = z.object({
-  stateId: z.string().uuid(),
+  stateId: z.guid(),
   lemma: z.string().min(1),
   gloss: z.string().min(1),
   pos: z.string().min(1),
@@ -159,7 +159,7 @@ export const WordHistoryEntrySchema = z.object({
 export type WordHistoryEntry = z.infer<typeof WordHistoryEntrySchema>;
 
 export const WordDetailSchema = z.object({
-  stateId: z.string().uuid(),
+  stateId: z.guid(),
   lemma: z.string().min(1),
   language: LearningLanguageEnum,
   gloss: z.string().min(1),
@@ -185,7 +185,7 @@ export const UpdateWordRequestSchema = z.object({
 export type UpdateWordRequest = z.infer<typeof UpdateWordRequestSchema>;
 
 export const UpdateWordResponseSchema = z.object({
-  stateId: z.string().uuid(),
+  stateId: z.guid(),
   status: VocabReviewStatusSchema,
   dueAt: z.string().min(1),
 });
