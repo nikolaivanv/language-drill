@@ -19,7 +19,7 @@ export type CreateSessionRequest = z.infer<typeof CreateSessionRequestSchema>;
 
 // Response body for POST /sessions
 export const CreateSessionResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   // The difficulty the session was ACTUALLY created at. For a targeted drill
   // the server derives it from the grammar-point key (es-a2-… → A2), which can
   // differ from the requested (profile) difficulty. Optional: a Vercel PREVIEW
@@ -35,7 +35,7 @@ export type CreateSessionResponse = z.infer<typeof CreateSessionResponseSchema>;
 
 // Response body for POST /sessions/:id/complete
 export const CompleteSessionResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   exerciseCount: z.number().int().nonnegative(),
   correctCount: z.number().int().nonnegative(),
   attemptedCount: z.number().int().nonnegative(),
@@ -47,7 +47,7 @@ export type CompleteSessionResponse = z.infer<typeof CompleteSessionResponseSche
 
 // Response body for GET /sessions/:id — used to resume an in-progress session.
 export const ResumeSessionResponseSchema = z.object({
-  id: z.string().uuid(),
+  id: z.guid(),
   exercises: z.array(ExerciseResponseSchema),
   attemptedExerciseIds: z.array(z.string()),
   completedAt: z.string().datetime().nullable(),

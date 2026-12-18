@@ -251,7 +251,7 @@ const SaveLabelSchema = z
 
 adminLabeling.post('/admin/labeling/:submissionId', async (c) => {
   const submissionId = c.req.param('submissionId');
-  if (!z.string().uuid().safeParse(submissionId).success) {
+  if (!z.guid().safeParse(submissionId).success) {
     return c.json({ error: 'Invalid submission id', code: 'VALIDATION_ERROR' }, 400);
   }
   let raw: unknown;

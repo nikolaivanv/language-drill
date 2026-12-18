@@ -103,7 +103,7 @@ const SubmitItemSchema = z.object({
   // `partial` (Req 6.3).
   hintsUsed: z.number().int().nonnegative().optional(),
   // Optional link to the owning session for the summary aggregation.
-  sessionId: z.string().uuid().optional(),
+  sessionId: z.guid().optional(),
 });
 
 const review = new Hono<{ Bindings: Bindings; Variables: Variables }>();

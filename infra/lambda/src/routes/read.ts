@@ -100,7 +100,7 @@ const SaveEntryBodySchema = z.object({
 const SaveVocabularyBodySchema = z.object({
   language: LearningLanguageEnum,
   card: DeepCardSchema,
-  sourceReadEntryId: z.string().uuid().optional(),
+  sourceReadEntryId: z.guid().optional(),
 });
 
 // POST /read/generate body. `topic` is a free-form prompt capped at the shared
@@ -351,7 +351,7 @@ read.get('/read/entries/:id', async (c) => {
   const id = c.req.param('id');
   const userId = c.get('userId');
 
-  const idResult = z.string().uuid().safeParse(id);
+  const idResult = z.guid().safeParse(id);
   if (!idResult.success) {
     c.header('Cache-Control', 'no-store');
     return c.json(
@@ -465,7 +465,7 @@ read.post('/read/:entryId/audio', async (c) => {
   const entryId = c.req.param('entryId');
   const userId = c.get('userId');
 
-  const idResult = z.string().uuid().safeParse(entryId);
+  const idResult = z.guid().safeParse(entryId);
   if (!idResult.success) {
     c.header('Cache-Control', 'no-store');
     return c.json(
@@ -568,7 +568,7 @@ read.put('/read/entries/:id/bank', async (c) => {
   const id = c.req.param('id');
   const userId = c.get('userId');
 
-  const idResult = z.string().uuid().safeParse(id);
+  const idResult = z.guid().safeParse(id);
   if (!idResult.success) {
     c.header('Cache-Control', 'no-store');
     return c.json(
@@ -808,7 +808,7 @@ read.delete('/read/vocabulary/:id', async (c) => {
   const id = c.req.param('id');
   const userId = c.get('userId');
 
-  const idResult = z.string().uuid().safeParse(id);
+  const idResult = z.guid().safeParse(id);
   if (!idResult.success) {
     c.header('Cache-Control', 'no-store');
     return c.json(

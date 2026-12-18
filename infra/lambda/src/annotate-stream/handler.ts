@@ -88,7 +88,7 @@ export const AnnotateSpanStreamRequest = z.object({
   language: z.nativeEnum(Language),
   start: z.number().int().nonnegative(),
   end: z.number().int().nonnegative(),
-  entryId: z.string().uuid().optional(),
+  entryId: z.guid().optional(),
 });
 
 export type AnnotateSpanStreamRequest = z.infer<typeof AnnotateSpanStreamRequest>;

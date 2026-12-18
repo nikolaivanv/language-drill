@@ -9,7 +9,7 @@ export const FlagCategoryEnum = z.enum([
 export type FlagCategory = z.infer<typeof FlagCategoryEnum>;
 
 export const FlagExerciseRequestSchema = z.object({
-  submissionId: z.string().uuid(),
+  submissionId: z.guid(),
   category: FlagCategoryEnum,
   note: z.string().trim().max(1000).optional(),
 });

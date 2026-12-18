@@ -99,7 +99,7 @@ export const SubmitAnswerSchema = z.object({
   // push against the eval timeout). See EXERCISE_ANSWER_MAX_CHARS for the
   // rationale.
   answer: z.string().max(EXERCISE_ANSWER_MAX_CHARS),
-  sessionId: z.string().uuid().optional(),
+  sessionId: z.guid().optional(),
   // VOCAB_RECALL only: the learner used every hint and asked to see the answer
   // instead of guessing. Recorded as a deterministic score-0 attempt (so mastery
   // sees the miss) with no Claude call; `answer` may then be empty.
@@ -861,7 +861,7 @@ exercises.post('/exercises/:id/submissions/:submissionId/audio', async (c) => {
     return c.json({ error: 'No audio for this submission', code: 'AUDIO_NOT_AVAILABLE' }, 404);
   };
 
-  const uuid = z.string().uuid();
+  const uuid = z.guid();
   if (!uuid.safeParse(id).success || !uuid.safeParse(submissionId).success) return notAvailable();
 
   const plan = await getEffectivePlan(userId);

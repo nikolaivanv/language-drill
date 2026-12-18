@@ -111,7 +111,7 @@ app.get('/free-writing/history', async (c) => {
 app.get('/free-writing/history/:submissionId', async (c) => {
   const userId = c.get('userId');
   const submissionId = c.req.param('submissionId');
-  if (!z.string().uuid().safeParse(submissionId).success) {
+  if (!z.guid().safeParse(submissionId).success) {
     return c.json({ error: 'Attempt not found', code: 'NOT_FOUND' }, 404);
   }
 

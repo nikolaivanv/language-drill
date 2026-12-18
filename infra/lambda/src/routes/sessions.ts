@@ -786,7 +786,7 @@ sessions.get('/sessions/:id', async (c) => {
   const id = c.req.param('id');
   const userId = c.get('userId');
 
-  const idResult = z.string().uuid().safeParse(id);
+  const idResult = z.guid().safeParse(id);
   if (!idResult.success) {
     c.header('Cache-Control', 'no-store');
     return c.json(
@@ -1031,7 +1031,7 @@ sessions.get('/sessions/:id/debrief', async (c) => {
   const userId = c.get('userId');
 
   // 0. Validate UUID up front. Malformed UUIDs short-circuit before any DB call.
-  const idResult = z.string().uuid().safeParse(id);
+  const idResult = z.guid().safeParse(id);
   if (!idResult.success) {
     c.header('Cache-Control', 'no-store');
     return c.json(
