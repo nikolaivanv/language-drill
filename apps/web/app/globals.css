@@ -81,6 +81,12 @@
   --width-max-content: 1100px;
 }
 
+/* Height of the fixed phone tab bar, safe area included (its 44px targets plus
+   the 1px border set the floor). Anything docked above it offsets by this. */
+:root {
+  --mobile-tab-bar-h: max(64px, calc(45px + env(safe-area-inset-bottom)));
+}
+
 /* Keyboard focus-ring colour. A faint ink tint on light; a faint cream tint on
    dark (the ink ring would be invisible on the dark canvas). Referenced via
    `shadow-[0_0_0_3px_var(--ring-app)]` across the shell + form controls. */
@@ -1267,15 +1273,15 @@ button:hover .lk-arr {
 
 /* ─── Theory library: mobile reflow (≤760px, mirrors MOBILE_MAX_WIDTH) ─── */
 @media (max-width: 760px) {
-  /* Mobile shell chrome: 52px top bar + 18px main top pad + 64px tab bar +
-     18px main bottom pad + safe-area inset. The detail fills what's left so
+  /* Mobile shell chrome: 52px top bar + 18px main top pad + tab bar
+     (--mobile-tab-bar-h) + 18px main bottom pad. The detail fills what's left so
      .theory-scroll stays the scroller (scroll-spy depends on it). */
   .theory-detail {
-    height: calc(100dvh - 152px - env(safe-area-inset-bottom));
+    height: calc(100dvh - 88px - var(--mobile-tab-bar-h));
   }
   .theory-detail--flow {
     height: auto;
-    min-height: calc(100dvh - 152px - env(safe-area-inset-bottom));
+    min-height: calc(100dvh - 88px - var(--mobile-tab-bar-h));
   }
   .theory-detail-body {
     margin-top: var(--spacing-s-4);

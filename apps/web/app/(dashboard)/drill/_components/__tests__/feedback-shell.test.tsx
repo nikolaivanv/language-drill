@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { FeedbackShell } from '../feedback-shell';
 import {
@@ -164,6 +164,25 @@ describe('FeedbackShell', () => {
       expect(
         screen.queryByText(/lately — steady reps/i),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('reveal on mount', () => {
+    afterEach(() => {
+      // jsdom has no scrollIntoView; remove the stub installed below.
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
+
+    it('scrolls the card into view once, moving the page as little as possible', () => {
+      const scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      const { container, rerender, props } = renderShell();
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.contexts[0]).toBe(container.firstElementChild);
+      expect(scrollIntoView.mock.calls[0][0]).toMatchObject({ block: 'nearest' });
+
+      rerender(<FeedbackShell {...props} label="changed" />);
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
     });
   });
 

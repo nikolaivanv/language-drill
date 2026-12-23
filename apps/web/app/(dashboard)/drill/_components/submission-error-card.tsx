@@ -1,4 +1,9 @@
 import { Button, Card } from '../../../../components/ui';
+import { cn } from '../../../../lib/cn';
+import {
+  REVEAL_SCROLL_MARGIN,
+  useRevealOnMount,
+} from '../../../../lib/drill/use-reveal-on-mount';
 
 interface SubmissionErrorCardProps {
   error: Error;
@@ -13,6 +18,7 @@ export function SubmissionErrorCard({
   onSkip,
   onEndSession,
 }: SubmissionErrorCardProps) {
+  const cardRef = useRevealOnMount<HTMLDivElement>();
   const isRateLimit = error.message.includes('429') || /rate limit/i.test(error.message);
   const message = isRateLimit
     ? "You've reached your daily practice limit. Come back tomorrow!"
@@ -20,8 +26,12 @@ export function SubmissionErrorCard({
 
   return (
     <Card
+      ref={cardRef}
       padding="lg"
-      className={isRateLimit ? 'bg-[var(--color-hilite-soft)]' : 'bg-[var(--color-accent-soft)]'}
+      className={cn(
+        isRateLimit ? 'bg-[var(--color-hilite-soft)]' : 'bg-[var(--color-accent-soft)]',
+        REVEAL_SCROLL_MARGIN,
+      )}
     >
       <p className="t-body">{message}</p>
       <div className="mt-s-3 flex gap-s-3">

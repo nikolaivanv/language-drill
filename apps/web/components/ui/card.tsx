@@ -7,6 +7,7 @@ export interface CardProps {
   padding?: CardPadding;
   children: React.ReactNode;
   className?: string;
+  ref?: React.Ref<HTMLDivElement>;
 }
 
 const base = 'bg-card border border-rule rounded-lg shadow-1';
@@ -18,9 +19,9 @@ const paddingClasses: Record<CardPadding, string> = {
   lg: 'p-s-6',
 };
 
-export function Card({ padding = 'md', children, className }: CardProps) {
+export function Card({ padding = 'md', children, className, ref }: CardProps) {
   return (
-    <div className={cn(base, paddingClasses[padding], className)}>
+    <div ref={ref} className={cn(base, paddingClasses[padding], className)}>
       {children}
     </div>
   );
