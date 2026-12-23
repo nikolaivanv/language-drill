@@ -392,6 +392,18 @@ function PracticePageContent() {
       | CefrLevel
       | undefined) ?? null;
 
+  // Revealing a result scrolls the page down, so bring the prompt back to the top
+  // when the next item replaces it. The first item needs no scroll.
+  const itemRef = useRef<HTMLDivElement | null>(null);
+  const currentItemId = currentItem?.id ?? null;
+  const prevItemIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = prevItemIdRef.current;
+    prevItemIdRef.current = currentItemId;
+    if (prev === null || currentItemId === null || prev === currentItemId) return;
+    itemRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [currentItemId]);
+
   // Zero-profiles placeholder (unchanged from prior page)
   if (profiles.length === 0) {
     return (
@@ -476,7 +488,10 @@ function PracticePageContent() {
         // A real break before the prompt — the meta row is context, the prompt
         // is the focal point. (DRILL-UI-GUIDELINES §3: tighten the meta, open
         // up before the title.)
-        <div className="mt-s-8 mobile:mt-s-5">
+        <div
+          ref={itemRef}
+          className="mt-s-8 mobile:mt-s-5 scroll-mt-s-6 mobile:scroll-mt-[60px]"
+        >
           {/* Session-position dots above the prompt — rendered inline for both
               desktop and mobile now that the coach rail column is removed. */}
           {sessionPosition && (

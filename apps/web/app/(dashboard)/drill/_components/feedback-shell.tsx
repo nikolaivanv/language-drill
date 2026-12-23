@@ -5,6 +5,10 @@ import { Button, Card, Chip } from '../../../../components/ui';
 import { cn } from '../../../../lib/cn';
 import type { VerdictTier } from '../../../../lib/drill/verdict-tier';
 import { useAdvanceOnEnter } from '../../../../lib/drill/keyboard';
+import {
+  REVEAL_SCROLL_MARGIN,
+  useRevealOnMount,
+} from '../../../../lib/drill/use-reveal-on-mount';
 import { useDrillAction } from './drill-action-context';
 
 export interface CoachNudge {
@@ -62,8 +66,15 @@ export function FeedbackShell({
   // advances to the next item — keyboard-only drilling on every viewport.
   useAdvanceOnEnter(onNext);
 
+  // The result lands below the answer field, often past the fold on a phone.
+  const cardRef = useRevealOnMount<HTMLDivElement>();
+
   return (
-    <Card padding="lg" className={cn(TIER_BG[tier])}>
+    <Card
+      ref={cardRef}
+      padding="lg"
+      className={cn(TIER_BG[tier], REVEAL_SCROLL_MARGIN)}
+    >
       <div className="flex flex-wrap items-center gap-s-3">
         <h3 className="t-display-s">{label}</h3>
         <Chip variant="solid">{scoreChipText}</Chip>

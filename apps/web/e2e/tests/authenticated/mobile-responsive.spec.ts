@@ -1,4 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import {
+  EvaluationResultSchema,
+  ResumeSessionResponseSchema,
+} from '@language-drill/api-client';
+import { reply, validatedReply } from '../../helpers/mock-reply';
 import { seedShell } from '../../helpers/seed-mocks';
 
 // ---------------------------------------------------------------------------
@@ -142,6 +147,147 @@ test.describe('mobile chrome (≤760px)', () => {
     await chip.click();
     await expect(page.getByRole('dialog', { name: 'word bank' })).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(OVERFLOW_SLOP);
+  });
+});
+
+const SESSION_ID = '22222222-2222-4222-8222-222222222222';
+
+// A two-item translation session, entered through `?resume=` (a GET), plus a
+// long evaluation, so the drill's scroll behavior runs without a backend.
+async function mockTranslationSession(page: Page, submitStatus = 200): Promise<void> {
+  const item = (id: string, sourceText: string) => ({
+    id,
+    type: 'translation',
+    language: 'ES',
+    difficulty: 'B1',
+    grammarPointKey: null,
+    contentJson: {
+      type: 'translation',
+      instructions: 'Translate.',
+      sourceText,
+      sourceLanguage: 'EN',
+      targetLanguage: 'ES',
+      referenceTranslation: '¿Vi un pájaro en el jardín esta mañana?',
+      topicHint: 'nature',
+    },
+  });
+  await page.route(`**/sessions/${SESSION_ID}`, (route) =>
+    route.fulfill(
+      validatedReply(ResumeSessionResponseSchema, {
+        id: SESSION_ID,
+        exercises: [
+          item('e2e-item-1', 'Did I see a bird in the garden this morning?'),
+          item('e2e-item-2', 'The trees behind the house are very old.'),
+        ],
+        attemptedExerciseIds: [],
+        completedAt: null,
+      }),
+    ),
+  );
+  await page.route('**/exercises/*/submit', (route) =>
+    route.fulfill(
+      submitStatus === 200
+        ? validatedReply(EvaluationResultSchema, {
+            score: 0.6,
+            grammarAccuracy: 0.6,
+            vocabularyRange: 'B1',
+            taskAchievement: 0.6,
+            feedback: 'The meaning comes through, but the verb form is off. '.repeat(4),
+            errors: [
+              {
+                type: 'grammar',
+                severity: 'major',
+                text: 'veo',
+                correction: 'vi',
+                explanation: 'The sentence is about a finished moment this morning. '.repeat(3),
+              },
+            ],
+            estimatedCefrEvidence: 'A2',
+          })
+        : reply({ error: 'boom' }, submitStatus),
+    ),
+  );
+}
+
+test.describe('mobile drill scrolling (≤760px)', () => {
+  // The space a phone browser leaves the page once its own toolbars are shown.
+  test.use({ viewport: { width: 400, height: 661 } });
+
+  const box = async (target: ReturnType<Page['locator']>) => {
+    const b = await target.boundingBox();
+    if (!b) throw new Error('element has no box');
+    return { top: b.y, bottom: b.y + b.height };
+  };
+
+  async function expectSubmitAboveTabBar(page: Page, name: string | RegExp) {
+    const button = await box(page.getByRole('button', { name }));
+    const tabBar = await box(page.getByTestId('mobile-tab-bar'));
+    expect(button.top).toBeGreaterThan(0);
+    expect(button.bottom).toBeLessThanOrEqual(tabBar.top);
+  }
+
+  test('the submit button never slides under the tab bar', async ({ page }) => {
+    await mockTranslationSession(page);
+    await page.goto(`/drill?resume=${SESSION_ID}`);
+    await expect(page.getByText('item 1 of 2')).toBeVisible();
+
+    const hint = await box(page.getByRole('button', { name: 'need a hint' }));
+    const reveal = await box(
+      page.getByRole('button', { name: 'reveal full answer' }),
+    );
+    expect(reveal.top).toBe(hint.top);
+
+    const max = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    );
+    for (const y of [0, max / 2, max]) {
+      await page.evaluate((top) => window.scrollTo(0, top), y);
+      await expectSubmitAboveTabBar(page, 'submit');
+    }
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(OVERFLOW_SLOP);
+  });
+
+  test('the evaluation scrolls into view, and the next prompt is visible again', async ({
+    page,
+  }) => {
+    await mockTranslationSession(page);
+    await page.goto(`/drill?resume=${SESSION_ID}`);
+    await page.getByRole('textbox').fill('¿Veo un pájaro en el jardín?');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole('button', { name: 'submit' }).click();
+
+    const score = page.getByText('60%');
+    await expect(score).toBeVisible();
+    await expect
+      .poll(async () => {
+        const next = await box(page.getByRole('button', { name: /next/ }));
+        const s = await box(score);
+        return s.top > 52 && s.bottom < next.top;
+      })
+      .toBe(true);
+    await expectSubmitAboveTabBar(page, /next/);
+
+    await page.getByRole('button', { name: /next/ }).click();
+    const prompt = page.getByText('The trees behind the house are very old.');
+    await expect(prompt).toBeVisible();
+    await expect.poll(async () => (await box(prompt)).top).toBeGreaterThan(52);
+    await expectSubmitAboveTabBar(page, 'submit');
+  });
+
+  test('a failed submit scrolls its error card into view', async ({ page }) => {
+    await mockTranslationSession(page, 500);
+    await page.goto(`/drill?resume=${SESSION_ID}`);
+    await page.getByRole('textbox').fill('¿Veo un pájaro?');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole('button', { name: 'submit' }).click();
+    const retry = page.getByRole('button', { name: 'try again' });
+    await expect(retry).toBeVisible();
+    await expect
+      .poll(async () => {
+        const bar = await box(page.getByText('item 1 of 2'));
+        return (await box(retry)).bottom < bar.top;
+      })
+      .toBe(true);
   });
 });
 

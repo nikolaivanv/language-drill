@@ -19,7 +19,10 @@ const base =
    would be resolved by stylesheet order, not by which one was passed last. */
 const VARIANT: Record<TextareaVariant, string> = {
   default: 'p-[14px] text-[14px] leading-[1.6]',
-  answer: 'px-[16px] py-[14px] t-answer',
+  // On a phone the box starts at two lines and grows with the text, so the
+  // controls below stay on screen. Browsers without `field-sizing` use `rows`.
+  answer:
+    'px-[16px] py-[14px] t-answer mobile:field-sizing-content mobile:min-h-[102px]',
 };
 
 /* The answer variant defaults to one row fewer: its lines are ~1.7x taller, so

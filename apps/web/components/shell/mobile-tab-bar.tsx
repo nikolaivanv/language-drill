@@ -18,7 +18,7 @@ export function MobileTabBar() {
     <nav
       aria-label="primary"
       data-testid="mobile-tab-bar"
-      className="fixed inset-x-0 bottom-0 z-40 flex min-h-[64px] items-stretch border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-[var(--mobile-tab-bar-h)] items-stretch border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)]"
     >
       {NAV_DESTINATIONS.map((d) => {
         const active = isActive(pathname, d.href);

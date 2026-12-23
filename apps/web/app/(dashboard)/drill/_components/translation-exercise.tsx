@@ -168,7 +168,7 @@ export function TranslationExercise({
   ]);
 
   return (
-    <div className="flex flex-col gap-s-4">
+    <div className="flex flex-col gap-s-4 mobile:gap-s-3">
       {/* level 1 — direction + topic as a quiet eyebrow tag */}
       <span className="inline-flex items-center gap-s-2">
         <span
@@ -212,16 +212,31 @@ export function TranslationExercise({
         )}
       </div>
 
-      {!hintsOpen && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start"
-          onClick={openHints}
-          disabled={isLocked}
-        >
-          need a hint
-        </Button>
+      {/* help controls share one row; what they reveal renders below. The
+          full-answer exit is always available, independent of word hints. */}
+      {(!hintsOpen || !fullAnswerShown) && (
+        <div className="flex flex-wrap gap-s-2">
+          {!hintsOpen && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={openHints}
+              disabled={isLocked}
+            >
+              need a hint
+            </Button>
+          )}
+          {!fullAnswerShown && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setFullAnswerShown(true)}
+              disabled={isLocked}
+            >
+              reveal full answer
+            </Button>
+          )}
+        </div>
       )}
 
       {hintsOpen && (
@@ -298,18 +313,7 @@ export function TranslationExercise({
         </div>
       )}
 
-      {/* full-answer give-up exit — always available, independent of word-hint mode */}
-      {!fullAnswerShown ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start"
-          onClick={() => setFullAnswerShown(true)}
-          disabled={isLocked}
-        >
-          reveal full answer
-        </Button>
-      ) : (
+      {fullAnswerShown && (
         <p className="t-small text-ink-mute">{content.referenceTranslation}</p>
       )}
 
