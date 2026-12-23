@@ -14,6 +14,10 @@
  *   approved in prod, several with the defect inside the graded answer.
  * - `checkTurkishCloze` (Turkish cloze only): a provable vowel-harmony error →
  *   `rejected`; a suspected malformed surface form → `flagged`.
+ * - `checkTurkishClitics` (Turkish cloze, translation, free writing): a
+ *   free-standing mI / dA that does not harmonise with the word before it
+ *   ("açık miyiz") → `rejected`; possible loans, names and the verb `de` →
+ *   `flagged`. Added 2026-12-23 after five such rows were found approved.
  * - `checkClozeOverlap` (any-language cloze): the `correctAnswer` restates the
  *   stem word beside the blank, so substituting it duplicates that word →
  *   `rejected` when the answer is multi-word (provable), `flagged` when it is
@@ -39,6 +43,7 @@ import {
   checkClozeOverlap,
   checkLexemeHint,
   checkMixedScript,
+  checkTurkishClitics,
   checkTurkishCloze,
 } from '@language-drill/ai';
 
@@ -89,6 +94,29 @@ export function applyDeterministicChecks(
         ...decision.flaggedReasons,
       ],
     };
+  }
+
+  if (language === Language.TR) {
+    const clitic = checkTurkishClitics(content);
+    if (clitic.kind === 'wrong-clitic') {
+      const detail = `after "${clitic.word}": expected ${clitic.expected}, got ${clitic.actual}`;
+      if (clitic.confidence === 'certain') {
+        return {
+          reviewStatus: 'rejected',
+          flaggedReasons: [
+            { code: GenerationReasonCode.VowelHarmonyAllomorph, detail },
+            ...decision.flaggedReasons,
+          ],
+        };
+      }
+      decision = {
+        reviewStatus: downgradeToFlagged(decision.reviewStatus),
+        flaggedReasons: [
+          ...decision.flaggedReasons,
+          { code: GenerationReasonCode.MalformedSurfaceForm, detail },
+        ],
+      };
+    }
   }
 
   if (!isClozeContent(content)) {
