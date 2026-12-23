@@ -447,7 +447,9 @@ button:hover .lk-arr {
 .theory-panel {
   position: relative; /* anchors the topic-switcher sheet (mobile) */
   width: min(960px, 92vw);
-  height: 100vh;
+  /* % of the fixed overlay, not vh: on mobile, vh ignores the browser toolbars,
+     so a vh panel outgrows the visible area and loses its header/close button. */
+  height: 100%;
   background: var(--color-paper);
   border-left: 1px solid var(--color-rule);
   display: flex;
@@ -684,8 +686,7 @@ button:hover .lk-arr {
   }
   .theory-panel {
     width: 100vw;
-    height: 92vh;
-    max-height: 92vh;
+    height: 92%;
     border-left: 0;
     border-radius: 24px 24px 0 0;
     animation: theory-slide-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;

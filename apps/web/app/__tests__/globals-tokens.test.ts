@@ -24,3 +24,15 @@ describe('design-system foundations', () => {
     );
   });
 });
+
+describe('theory panel sizing', () => {
+  // Mobile browsers measure `vh` with their toolbars hidden, but the fixed
+  // overlay only spans what is visible. A `vh` panel anchored to the overlay's
+  // bottom therefore pushes its header (and close button) off the top.
+  it('sizes the panel from its overlay, never from vh', () => {
+    const rules = [...css.matchAll(/\.theory-panel\s*\{([^}]*)\}/g)].map((m) => m[1]);
+    const heights = rules.flatMap((r) => r.match(/(?<![-\w])height:\s*[^;]+/g) ?? []);
+    expect(heights).toEqual(['height: 100%', 'height: 92%']);
+    for (const rule of rules) expect(rule).not.toMatch(/\dvh/);
+  });
+});
