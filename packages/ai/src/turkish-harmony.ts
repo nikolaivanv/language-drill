@@ -7,8 +7,9 @@
  * evaluation time is what let `domat___ / ler → domatler` (a non-word) ship.
  * This module computes the rule exactly, in-process, with no Claude call.
  *
- * `checkTurkishCloze` is the single entry point. It is pure and total: any
- * internal failure degrades to `{ kind: 'not-applicable' }` rather than
+ * Two entry points: `checkTurkishCloze` (suffixal cloze blanks) and
+ * `checkTurkishClitics` (free-standing mI / dA in any Turkish running text).
+ * Both are pure and total: any internal failure degrades to a pass rather than
  * throwing, so a caller in the per-ordinal generation loop can never be
  * aborted by it (protects the batch-survival invariant).
  *
@@ -17,7 +18,14 @@
  * linguistics only.
  */
 
-import { type ClozeContent, Language } from "@language-drill/shared";
+import {
+  type ClozeContent,
+  type ExerciseContent,
+  isClozeContent,
+  isFreeWritingContent,
+  isTranslationContent,
+  Language,
+} from "@language-drill/shared";
 
 import { loadFrequency } from "./frequency/index.js";
 
@@ -230,5 +238,126 @@ export function checkTurkishCloze(content: ClozeContent): DeterministicVerdict {
     return { kind: "ok" };
   } catch {
     return { kind: "not-applicable" };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Free-standing clitics
+// ---------------------------------------------------------------------------
+
+export type CliticVerdict =
+  | { kind: "ok" }
+  | {
+      kind: "wrong-clitic";
+      /** `certain` → reject; `suspected` → keep for human review. */
+      confidence: "certain" | "suspected";
+      word: string;
+      actual: string;
+      expected: string;
+    };
+
+/**
+ * A word, an optional closing quote, whitespace, then a lowercase question
+ * clitic (with any personal / copular ending) or additive dA. The word must
+ * touch the whitespace, so `… (gitmek) mi` and `saat 5 mi` do not match.
+ */
+const CLITIC_PATTERN =
+  /(\p{L}+)["'’”]?\s+(m[ıiuü](?:y[ıiuü][mz]|s[ıiuü]n(?:[ıiuü]z)?|d[ıiuü]r|yd[ıiuü]\p{L}*|ym[ıiuü]ş\p{L}*)?|d[ae])(?!\p{L})/gu;
+
+/**
+ * Common loans whose suffixes are front despite a back last vowel (saat mi,
+ * rol mü). Their inflected forms (saatler) harmonise normally, so only the
+ * bare form is listed.
+ */
+const FRONT_HARMONY_LOANS: ReadonlySet<string> = new Set([
+  "saat", "dikkat", "kabahat", "sıhhat", "hakikat", "seyahat", "sanat",
+  "kalp", "harf", "hal", "normal", "ideal", "final", "festival", "hayal",
+  "ihtimal", "ihmal", "ihlal", "sosyal", "general", "terminal", "orijinal",
+  "rol", "gol", "alkol", "petrol", "kontrol", "sembol", "meşgul", "kabul", "usul",
+]);
+
+const CIRCUMFLEX: Readonly<Record<string, string>> = { â: "a", î: "i", û: "u" };
+
+/** The clitic respelled to harmonise after a word whose vowel is `after`. */
+function harmonizeClitic(clitic: string, after: TurkishVowel): string {
+  const high = harmonize(after, "4-way");
+  const low = harmonize(after, "2-way");
+  return clitic.replace(/[ıiuüae]/g, (v) => (v === "a" || v === "e" ? low : high));
+}
+
+const FRONT_COUNTERPART: Readonly<Record<string, TurkishVowel>> = {
+  a: "e", ı: "i", o: "ö", u: "ü",
+};
+
+function checkCliticText(text: string): Extract<CliticVerdict, { kind: "wrong-clitic" }>[] {
+  const found: Extract<CliticVerdict, { kind: "wrong-clitic" }>[] = [];
+  for (const [, word, clitic] of text.matchAll(CLITIC_PATTERN)) {
+    // `müdür` is also the noun "manager" ("bunun için müdür geldi").
+    if (clitic === "müdür") continue;
+    // Initialisms are read letter by letter; their spelling says nothing.
+    if (word.length > 1 && word === word.toUpperCase()) continue;
+
+    const plain = word.replace(/[âîû]/g, (c) => CIRCUMFLEX[c]);
+    const vowel = lastVowel(plain);
+    if (vowel === null) continue;
+    const expected = harmonizeClitic(clitic, vowel);
+    if (expected === clitic) continue;
+
+    const front = FRONT_COUNTERPART[vowel];
+    const isFrontVariant = front !== undefined && harmonizeClitic(clitic, front) === clitic;
+    if (isFrontVariant && FRONT_HARMONY_LOANS.has(plain.toLowerCase())) continue;
+
+    const suspected =
+      // Names and foreign words harmonise by pronunciation, not spelling.
+      /^\p{Lu}/u.test(word) ||
+      /[qwx]|[aeıioöuü]{2}/.test(plain) ||
+      // Unlisted loans of the saat / rol kind end in -l or -t.
+      (isFrontVariant && /[lt]$/.test(plain)) ||
+      // `de` is also the imperative of demek ("ona tamam de").
+      clitic === "de";
+    found.push({
+      kind: "wrong-clitic",
+      confidence: suspected ? "suspected" : "certain",
+      word,
+      actual: clitic,
+      expected,
+    });
+  }
+  return found;
+}
+
+/** The Turkish running text of an exercise, with cloze blanks filled in. */
+function turkishTexts(content: ExerciseContent): string[] {
+  if (isClozeContent(content)) {
+    return [content.correctAnswer, ...(content.acceptableAnswers ?? [])].map((a) =>
+      content.sentence.replaceAll(BLANK_MARKER, () => a.trim()),
+    );
+  }
+  if (isTranslationContent(content)) {
+    return [
+      ...(content.sourceLanguage === Language.TR ? [content.sourceText] : []),
+      ...(content.targetLanguage === Language.TR
+        ? [content.referenceTranslation, ...(content.acceptableAnswers ?? [])]
+        : []),
+    ];
+  }
+  if (isFreeWritingContent(content)) return [content.title, content.task];
+  return [];
+}
+
+/**
+ * Checks that every free-standing mI / dA clitic harmonises with the word
+ * before it. `açık miyiz` shipped as an approved cloze key because the clitic
+ * is written separately, which `checkTurkishCloze` treats as a lexical blank.
+ *
+ * Returns the first `certain` error, else the first `suspected` one. Caller
+ * must already know the exercise is Turkish.
+ */
+export function checkTurkishClitics(content: ExerciseContent): CliticVerdict {
+  try {
+    const found = turkishTexts(content).flatMap(checkCliticText);
+    return found.find((v) => v.confidence === "certain") ?? found[0] ?? { kind: "ok" };
+  } catch {
+    return { kind: "ok" };
   }
 }

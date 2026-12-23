@@ -274,6 +274,7 @@ export * from "./frequency/index.js";
 // Deterministic Turkish vowel-harmony + word-formedness checker. Consumed by
 // the generation/revalidation routing combiner in `packages/db`.
 export {
+  checkTurkishClitics,
   checkTurkishCloze,
   lastVowel,
   firstVowel,
@@ -281,7 +282,7 @@ export {
   extractSuffixalStem,
   VOWELS,
 } from "./turkish-harmony.js";
-export type { DeterministicVerdict, TurkishVowel } from "./turkish-harmony.js";
+export type { CliticVerdict, DeterministicVerdict, TurkishVowel } from "./turkish-harmony.js";
 
 export { checkClozeOverlap } from "./cloze-overlap.js";
 export { checkLexemeHint, type LexemeHintVerdict } from "./lexeme-hint.js";

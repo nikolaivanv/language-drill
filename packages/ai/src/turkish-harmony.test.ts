@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { type ClozeContent, ExerciseType } from "@language-drill/shared";
+import { type ClozeContent, ExerciseType, Language } from "@language-drill/shared";
 
 import {
+  checkTurkishClitics,
   checkTurkishCloze,
   extractSuffixalStem,
   firstVowel,
@@ -168,5 +169,111 @@ describe("checkTurkishCloze — not-applicable / defensive", () => {
     expect(checkTurkishCloze(cloze("Hiç boşluk yok.", "ler")).kind).toBe(
       "not-applicable",
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Free-standing clitics (mI, dA) harmonise with the PREVIOUS word across a
+// space, so the suffixal-blank check above never sees them.
+// ---------------------------------------------------------------------------
+
+describe("checkTurkishClitics", () => {
+  // Real prod rows found on 2026-12-23.
+  it.each([
+    ["Biz bugün açık ___ ? (Are we open today?)", "miyiz", "açık", "miyiz", "mıyız"],
+    ["Siz hâlâ kahvaltı ___ mı? (etmek)", "etmediniz", "etmediniz", "mı", "mi"],
+    ["Beni havalimanına kadar ___ misin? (götürmek)", "götürür", "götürür", "misin", "müsün"],
+    ["Fiyatı ___ misiniz? (düşürmek)", "düşürür", "düşürür", "misiniz", "müsünüz"],
+  ])("rejects %s / %s", (sentence, answer, word, actual, expected) => {
+    expect(checkTurkishClitics(cloze(sentence, answer))).toEqual({
+      kind: "wrong-clitic",
+      confidence: "certain",
+      word,
+      actual,
+      expected,
+    });
+  });
+
+  it("rejects a wrong clitic in a free-writing task", () => {
+    const v = checkTurkishClitics({
+      type: ExerciseType.FREE_WRITING,
+      instructions: "Yaz.",
+      title: "Hobiler",
+      task: "Ne sıklıkla — her gün mi, haftada birkaç kez mi?",
+      domain: "hobi",
+      register: "neutral",
+      minWords: 60,
+      maxWords: 100,
+      requiredElements: [],
+    });
+    expect(v).toMatchObject({ kind: "wrong-clitic", confidence: "certain", expected: "mü" });
+  });
+
+  it("checks only the Turkish side of a translation", () => {
+    const base = {
+      type: ExerciseType.TRANSLATION as const,
+      instructions: "Translate using the clitic mı/mi.",
+      sourceText: "Are you tired?",
+      sourceLanguage: Language.EN,
+      targetLanguage: Language.TR,
+      referenceTranslation: "Yorgun musun?",
+    };
+    expect(checkTurkishClitics(base).kind).toBe("ok");
+    expect(checkTurkishClitics({ ...base, acceptableAnswers: ["Sen yorgun misin?"] })).toMatchObject({
+      kind: "wrong-clitic",
+      expected: "musun",
+    });
+  });
+
+  it.each([
+    ["Biz garip ___ ?", "miyiz"],
+    ["O çöpü dışarı ___ ?", "attı mı"],
+    ["Siz her gün annenizi ___ ?", "arıyor musunuz"],
+    ["Otobüse ___ biniyorsun, yoksa trene mi?", "mi"],
+    ["Yarın hâlâ açık ___?", "mıydılar"],
+    ["Rüzgâr ___ esiyor?", "mı"],
+    ["Ben de geldim, o da ___.", "geldi"],
+    ["Bu ya çay ___ kahve.", "ya da"],
+    ["İyi ___?", "misin"],
+  ])("accepts %s / %s", (sentence, answer) => {
+    expect(checkTurkishClitics(cloze(sentence, answer)).kind).toBe("ok");
+  });
+
+  it("accepts loanwords that take front suffixes despite a back vowel", () => {
+    expect(checkTurkishClitics(cloze("Kaç saat ___ sürdü?", "mi")).kind).toBe("ok");
+    expect(checkTurkishClitics(cloze("Bu normal ___?", "mi")).kind).toBe("ok");
+    expect(checkTurkishClitics(cloze("Şu an meşgul ___?", "müsün")).kind).toBe("ok");
+  });
+
+  it("only suspects unlisted -l/-t loans and foreign words", () => {
+    expect(checkTurkishClitics(cloze("Bu bir moral ___?", "mi"))).toMatchObject({
+      confidence: "suspected",
+    });
+    // Correct in prod: "checkout" harmonises by its pronunciation.
+    expect(checkTurkishClitics(cloze("Self-checkout ___, kasiyer mi?", "mı"))).toMatchObject({
+      confidence: "suspected",
+    });
+    expect(checkTurkishClitics(cloze("Bu Google ___?", "mı"))).toMatchObject({
+      confidence: "suspected",
+    });
+  });
+
+  it("does not mistake the noun müdür or the verb de- for a clitic error", () => {
+    expect(checkTurkishClitics(cloze("Bunun için müdür ___.", "geldi")).kind).toBe("ok");
+    // "say yes to him" — `de` is an imperative here, so never a hard reject.
+    expect(checkTurkishClitics(cloze("Ona tamam de ve ___.", "git"))).toMatchObject({
+      confidence: "suspected",
+    });
+  });
+
+  it("does not check an exercise type with no Turkish running text", () => {
+    expect(
+      checkTurkishClitics({
+        type: ExerciseType.VOCAB_RECALL,
+        instructions: "x",
+        prompt: "açık mi",
+        expectedWord: "x",
+      } as never).kind,
+    ).toBe("ok");
   });
 });

@@ -419,3 +419,39 @@ describe('applyDeterministicChecks — mixed script', () => {
     expect(applyDeterministicChecks(approved(), clean, Language.TR)).toEqual(approved());
   });
 });
+
+describe('applyDeterministicChecks — free-standing Turkish clitics', () => {
+  it('rejects a mis-harmonised question clitic keyed across a space', () => {
+    const out = applyDeterministicChecks(
+      approved(),
+      cloze('Biz bugün açık ___ ?', 'miyiz'),
+      Language.TR,
+    );
+    expect(out).toEqual({
+      reviewStatus: 'rejected',
+      flaggedReasons: [
+        {
+          code: GenerationReasonCode.VowelHarmonyAllomorph,
+          detail: 'after "açık": expected mıyız, got miyiz',
+        },
+      ],
+    });
+  });
+
+  it('flags a possible loanword exception instead of rejecting it', () => {
+    const out = applyDeterministicChecks(
+      approved(),
+      cloze('Bu bir moral ___ ?', 'mi'),
+      Language.TR,
+    );
+    expect(out.reviewStatus).toBe('flagged');
+    expect(out.flaggedReasons[0].code).toBe(GenerationReasonCode.MalformedSurfaceForm);
+  });
+
+  it('does not run for other languages', () => {
+    const decision = approved();
+    expect(
+      applyDeterministicChecks(decision, cloze('Soy ___ Vasco de Gama.', 'yo'), Language.ES),
+    ).toEqual(decision);
+  });
+});
