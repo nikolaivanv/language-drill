@@ -1,3 +1,5 @@
+import https from 'node:https';
+
 import { neonConfig, Pool } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-serverless';
 import ws from 'ws';
@@ -10,7 +12,19 @@ import ws from 'ws';
 // Node.js Lambda runtimes don't expose a global WebSocket, so the Neon
 // driver needs an explicit constructor. The browser case (Edge runtime,
 // Vercel preview) ships a global WebSocket and ignores this assignment.
-neonConfig.webSocketConstructor = ws;
+//
+// Cloud dev containers only reach the internet through HTTPS_PROXY. `ws` opens
+// its own socket and ignores it, so when Node's built-in proxy support is
+// switched on (NODE_USE_ENV_PROXY=1) hand it the global agent, which does
+// honour the proxy. The flag is unset in Lambda, CI and normal local dev.
+class ProxiedWebSocket extends ws {
+  constructor(address: string | URL, protocols?: string | string[]) {
+    super(address, protocols, { agent: https.globalAgent });
+  }
+}
+
+neonConfig.webSocketConstructor =
+  process.env['NODE_USE_ENV_PROXY'] === '1' ? ProxiedWebSocket : ws;
 
 export function createDb(connectionString: string) {
   const pool = new Pool({ connectionString });
