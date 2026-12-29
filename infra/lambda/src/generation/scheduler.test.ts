@@ -1429,4 +1429,35 @@ describe('scheduler: phrase-target coverage', () => {
 
     expect(subjectMessage(subject)).toBeUndefined();
   });
+
+  describe('SCHEDULER_SCOPE', () => {
+    afterEach(() => {
+      delete process.env['SCHEDULER_SCOPE'];
+    });
+
+    it("'phrases' enqueues the phrase cell and nothing else from an empty pool", async () => {
+      process.env['SCHEDULER_SCOPE'] = 'phrases';
+      const subject = esRestaurantPhrasesCell();
+      const umbrella = { language: subject.language, umbrellaKey: subject.grammarPoint.key };
+      mockGroupBy.mockResolvedValueOnce([]);
+      mockWhereResult.mockResolvedValueOnce([]);
+      mockWhereResult.mockResolvedValueOnce([]);
+      mockWhereResult.mockResolvedValueOnce([{ id: 't1', ...umbrella }]);
+      mockWhereResult.mockResolvedValueOnce([]);
+
+      await handler();
+
+      const keys = capturedBatches()
+        .flatMap(decodeBatch)
+        .map((m) => parseGenerationJobMessage(m).spec.grammarPointKey);
+      expect(keys).toEqual([subject.grammarPoint.key]);
+    });
+
+    it('an unknown value throws instead of refilling the whole pool', async () => {
+      process.env['SCHEDULER_SCOPE'] = 'phrase';
+
+      await expect(handler()).rejects.toThrow(/SCHEDULER_SCOPE/);
+      expect(capturedBatches()).toEqual([]);
+    });
+  });
 });

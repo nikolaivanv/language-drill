@@ -195,6 +195,20 @@ function resolveSuppressionLapseDays(): number {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : SUPPRESSION_LAPSE_DAYS;
 }
 
+/**
+ * Which cells a tick may refill, from `SCHEDULER_SCOPE`: `all` (the default) or
+ * `phrases` (only `kind: 'phrases'` cells). Unlike the numeric knobs, an
+ * unknown value throws: falling back to `all` would turn a typo into a full
+ * refill, the spend this setting exists to hold back.
+ */
+function resolveScope(): 'all' | 'phrases' {
+  const raw = process.env['SCHEDULER_SCOPE'] ?? 'all';
+  if (raw !== 'all' && raw !== 'phrases') {
+    throw new Error(`SCHEDULER_SCOPE must be 'all' or 'phrases', got '${raw}'`);
+  }
+  return raw;
+}
+
 function resolveFinishingReserveSlots(): number {
   const raw = process.env['SCHEDULER_FINISHING_RESERVE_SLOTS'];
   if (raw === undefined) return DEFAULT_FINISHING_RESERVE_SLOTS;
@@ -331,17 +345,21 @@ export async function handler(): Promise<void> {
   // against the same instant rather than drifting across a long run.
   const tickStartedAt = new Date(startedAt);
   const suppressionLapseDays = resolveSuppressionLapseDays();
+  const scope = resolveScope();
   const queueUrl = requireEnv('GENERATION_QUEUE_URL');
   // UTC ISO-8601 YYYY-MM-DD (Req 4.4) — drives the deterministic jobId so
   // same-day re-fires collapse on the audit-row idempotency check.
   const todayUtc = new Date().toISOString().slice(0, 10);
   const batchSeed = `scheduled-${todayUtc}`;
 
-  log({ level: 'info', batchSeed, message: 'scheduler started' });
+  log({ level: 'info', batchSeed, scope, message: 'scheduler started' });
 
   // 1. Enumerate every curriculum cell (vocab umbrellas × vocab_recall;
   //    grammar points × cloze | translation). Pure, in-memory.
-  const allCells: Cell[] = enumerateCurriculumCells(ALL_CURRICULA);
+  //    Narrowed to phrases cells when the run is scoped to them.
+  const allCells: Cell[] = enumerateCurriculumCells(ALL_CURRICULA).filter(
+    (cell) => scope === 'all' || cell.grammarPoint.kind === 'phrases',
+  );
 
   // 2. Single SQL aggregate over `exercises`. The WHERE predicate matches
   //    `exercises_pool_lookup_idx`'s partial-index predicate (Req 4.6) so the

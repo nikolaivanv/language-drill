@@ -1,5 +1,5 @@
 import { App, Stack } from 'aws-cdk-lib';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import { describe, expect, it } from 'vitest';
 
@@ -15,7 +15,7 @@ import { SchedulerLambdaConstruct } from './scheduler-lambda';
  * sqs:SendMessage on the queue. No ANTHROPIC_API_KEY (the scheduler does not
  * call Claude).
  */
-function buildStack(enableScheduledJobs: boolean): Template {
+function buildStack(enableScheduledJobs: boolean, scope?: 'all' | 'phrases'): Template {
   const app = new App();
   const stack = new Stack(app, 'TestStack');
   const queue = new sqs.Queue(stack, 'StubQueue');
@@ -23,6 +23,7 @@ function buildStack(enableScheduledJobs: boolean): Template {
     queue,
     secretsPrefix: 'language-drill-dev',
     enableScheduledJobs,
+    scope,
   });
   return Template.fromStack(stack);
 }
@@ -60,6 +61,15 @@ describe('SchedulerLambdaConstruct', () => {
       expect(serialized).not.toContain('/CLERK_SECRET_KEY');
       expect(serialized).not.toContain('/UPSTASH_REDIS_REST_URL');
     });
+  });
+
+  it('scope=phrases reaches the Lambda as SCHEDULER_SCOPE; unset leaves it out', () => {
+    buildStack(true, 'phrases').hasResourceProperties('AWS::Lambda::Function', {
+      Environment: { Variables: Match.objectLike({ SCHEDULER_SCOPE: 'phrases' }) },
+    });
+    expect(JSON.stringify(buildStack(true).findResources('AWS::Lambda::Function'))).not.toContain(
+      'SCHEDULER_SCOPE',
+    );
   });
 
   describe('when enableScheduledJobs=false', () => {

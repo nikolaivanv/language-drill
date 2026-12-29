@@ -46,16 +46,14 @@ new LanguageDrillStack(app, "LanguageDrillStack", {
     "https://www.langdrill.app",
   ],
   enableScheduledJobs: true,
-  // TEMPORARY (2026-12-15): pause the nightly exercise pre-generation cron
-  // again. Resumed in #834 to fill the 246 ES B1 phrases (2 exercises each);
-  // after three nights nearly all are at target, and what is left is cheaper
-  // to fix by hand. The rest of the pool returned ~$0.16-0.20 per approved
-  // row (0 of 23 for conjugation), the same low return as #801.
-  // This drops only the exercise-refill EventBridge rule; the weekly
-  // theory-generation cron, the nightly mastery rebuild and the email cron
-  // stay on `enableScheduledJobs`, and POST /admin/generate still works.
-  // Resume by deleting this line.
-  enableScheduledExerciseGeneration: false,
+  // The nightly exercise refill covers phrase topics only (2026-12-29), while
+  // phrases are added for the other levels and languages. The rest of the pool
+  // stays paused, as since #836: it returned ~$0.16-0.20 per approved row
+  // against ~$0.03 for phrases. A phrase topic costs nothing until its phrases
+  // are approved, and its cell stops at two exercises per phrase.
+  // Delete this line to refill the whole pool again; to stop the cron entirely,
+  // set `enableScheduledExerciseGeneration: false`.
+  exerciseGenerationScope: "phrases",
   adminUserIds: process.env.ADMIN_USER_IDS,
   aiKillSwitch: process.env.AI_KILL_SWITCH,
   // Free-tier global brake, with the value COMMITTED rather than env-only.
