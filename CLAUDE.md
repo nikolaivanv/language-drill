@@ -134,6 +134,15 @@ pnpm db:seed:exercises
 pnpm dev
 ```
 
+**In a cloud container** (Claude Code on the web) secrets are environment variables,
+not a `.env` file. To reach Neon, set `NODE_USE_ENV_PROXY=1` (the container's only way
+out is `HTTPS_PROXY`; `packages/db/src/client.ts` then sends the driver's WebSocket
+through it) and allow the database hosts in the environment's network settings. Use
+the **dev** branch URL, never production. Before the first run:
+`pnpm turbo run build --filter='./packages/*'` (not a plain `pnpm build`: it also emits
+`infra/lambda/dist`, whose compiled tests then fail `pnpm test`). CI forks PR databases
+from dev, so try unmerged migrations on a throwaway Neon branch.
+
 Local dev conventions:
 
 - **Auth is bypassed in the local API.** `infra/lambda/src/dev.ts` injects `userId = dev_user_001` (override via `DEV_USER_ID`). The auth middleware skips JWT extraction when a `userId` is already set — production is unaffected. The dev server auto-upserts the user row on startup.
