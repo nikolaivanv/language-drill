@@ -1,0 +1,828 @@
+{
+ "id": "6d35bad2-d9b6-55c8-ab20-e5c491295b9d",
+ "key": "es-a1-gender-agreement",
+ "md5": "0cd78f182e71cbfd04a464c297aa9dd5",
+ "content": {
+  "id": "es-a1-gender-agreement",
+  "cefr": "A1",
+  "title": "Noun-adjective agreement",
+  "sections": [
+   {
+    "id": "what-is-it",
+    "body": [
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "In Spanish, a descriptive adjective must agree with the noun it modifies in both "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "gender"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (masculine or feminine) and "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "number"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (singular or plural). This means the adjective's ending changes to reflect the noun it describes. Adjectives that describe nationality — called "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "gentilicios"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " — follow the same rule, though a small group of them are invariable for gender: they keep the same ending in the feminine and change only in the plural (marroquí → marroquíes, belga → belgas, canadiense → canadienses)."
+       }
+      ]
+     }
+    ],
+    "title": "what is it?"
+   },
+   {
+    "id": "when-to-use-it",
+    "body": [
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "Apply agreement every time an adjective modifies or describes a noun — whether the adjective follows the verb "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "ser"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " or stands directly next to the noun."
+       }
+      ]
+     },
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Attributive position (next to the noun):"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " The adjective normally comes "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "after"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " the noun in Spanish. It must agree with that noun in gender and number."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Predicative position (after ser/estar):"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " When the adjective is separated from the noun by a copula, agreement still applies: "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Mi amiga es española."
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Nationality adjectives (gentilicios):"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " Most add "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "-a"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " in the feminine (e.g. "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "español → española"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "). Those ending in "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "-í"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " (e.g. "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "marroquí"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ") are invariable: the same form is used for masculine and feminine."
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    "title": "when to use it"
+   },
+   {
+    "id": "formation",
+    "body": [
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "Most descriptive adjectives have a masculine singular base form. The other forms are built from it according to the pattern below."
+       }
+      ]
+     },
+     {
+      "head": [
+       "masculine singular",
+       "feminine singular",
+       "masculine plural",
+       "feminine plural"
+      ],
+      "kind": "conjugation-table",
+      "rows": [
+       [
+        "español",
+        "española",
+        "españoles",
+        "españolas"
+       ],
+       [
+        "inglés",
+        "inglesa",
+        "ingleses",
+        "inglesas"
+       ],
+       [
+        "alemán",
+        "alemana",
+        "alemanes",
+        "alemanas"
+       ],
+       [
+        "marroquí",
+        "marroquí",
+        "marroquíes",
+        "marroquíes"
+       ]
+      ]
+     },
+     {
+      "kind": "callout",
+      "variant": "default",
+      "children": [
+       {
+        "kind": "paragraph",
+        "text": [
+         {
+          "kind": "text",
+          "text": "Adjectives ending in "
+         },
+         {
+          "kind": "hilite",
+          "children": [
+           {
+            "kind": "text",
+            "text": "-í"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": " do not add "
+         },
+         {
+          "kind": "hilite",
+          "children": [
+           {
+            "kind": "text",
+            "text": "-a"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": " in the feminine. The only change they undergo is the addition of "
+         },
+         {
+          "kind": "hilite",
+          "children": [
+           {
+            "kind": "text",
+            "text": "-es"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": " in the plural."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "For nationality adjectives that end in a consonant (like "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "español"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " or "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "inglés"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "), and for adjectives in -ón, -án, -ín and most in -or, the feminine is formed by adding "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "-a"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " directly to the masculine form (dropping any written accent on the final syllable if present: "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "inglés → inglesa"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "). Most other adjectives ending in a consonant have one form for both genders: un libro fácil, una pregunta fácil (likewise azul, joven, feliz). The comparatives mayor, menor, mejor and peor (like superior and interior) are also invariable for gender: una hermana mayor."
+       }
+      ]
+     }
+    ],
+    "title": "formation"
+   },
+   {
+    "id": "examples-in-context",
+    "body": [
+     {
+      "en": "I have a Spanish (male) friend and a Spanish (female) friend.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "The adjective changes from "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "español"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (masculine) to "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "española"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (feminine) to match the noun."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Tengo un amigo "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "español"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " y una amiga "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "española"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "en": "The Moroccan boy and the Moroccan girl live here.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "Invariable adjective: "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "marroquí"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " stays the same for both the masculine and feminine noun."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "El chico "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "marroquí"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " y la chica "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "marroquí"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " viven aquí."
+       }
+      ]
+     },
+     {
+      "en": "My (male) teacher is German and my (female) teacher is German.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "Agreement applies in predicative position (after "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "ser"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": ") just as it does next to the noun."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Mi profesor es "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "alemán"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " y mi profesora es "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "alemana"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "en": "The English boys and the English girls are in class.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "Plural agreement: "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "ingleses"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (masculine plural) and "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "inglesas"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (feminine plural)."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Los chicos "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "ingleses"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " y las chicas "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "inglesas"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " están en clase."
+       }
+      ]
+     }
+    ],
+    "title": "examples in context"
+   },
+   {
+    "id": "common-pitfalls",
+    "body": [
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Forgetting to add -a to consonant-ending gentilicios in the feminine."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "text",
+           "text": "Adjectives like "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "español"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ", "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "inglés"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ", and "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "alemán"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " require a feminine form. Writing «una amiga español» is incorrect; the correct form is «una amiga "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "española"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Adding -a to invariable gentilicios ending in -í."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "text",
+           "text": "Adjectives like "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "marroquí"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " do not change in the feminine. «Una amiga marroquía» does not exist; the correct form is «una amiga "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "marroquí"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Placing the adjective before the noun by analogy with English."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "text",
+           "text": "In English, adjectives precede the noun («a Spanish friend»). In Spanish, descriptive adjectives normally follow it. «Una española amiga» sounds unnatural; the standard order is «una amiga "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "española"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "»."
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    "title": "common pitfalls"
+   }
+  ],
+  "subtitle": "How descriptive adjectives match the gender and number of the noun they modify"
+ }
+}

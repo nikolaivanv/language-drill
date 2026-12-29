@@ -1,0 +1,1431 @@
+{
+ "id": "6d35bad2-d9b6-55c8-ab20-e5c491295b9d",
+ "key": "es-a1-gender-agreement",
+ "base_md5": "0cd78f182e71cbfd04a464c297aa9dd5",
+ "after_md5": "86dd1cca09642c6435d6d2df43b26dc4",
+ "content": {
+  "id": "es-a1-gender-agreement",
+  "cefr": "A1",
+  "title": "Noun-adjective agreement",
+  "sections": [
+   {
+    "id": "what-is-it",
+    "body": [
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "In Spanish, a descriptive adjective must agree with the noun it modifies in both "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "gender"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (masculine or feminine) and "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "number"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (singular or plural). This means the adjective's ending changes to reflect the noun it describes. Adjectives that describe nationality — called "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "gentilicios"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " — follow the same rule, though a small group of them are invariable for gender: they keep the same ending in the feminine and change only in the plural (marroquí → marroquíes, belga → belgas, canadiense → canadienses). A few adjectives normally do not change at all, such as gratis («free»), naranja («orange») and verde oscuro («dark green»)."
+       }
+      ]
+     }
+    ],
+    "title": "what is it?"
+   },
+   {
+    "id": "when-to-use-it",
+    "body": [
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "Apply agreement every time an adjective modifies or describes a noun — whether the adjective follows the verb "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "ser"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " or stands directly next to the noun."
+       }
+      ]
+     },
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Next to the noun:"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " The adjective normally comes "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "after"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " the noun in Spanish. It must agree with that noun in gender and number."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "After ser or estar:"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " The adjective still agrees with the noun it describes: "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Mi amiga es española."
+            }
+           ]
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Nationality adjectives (gentilicios):"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " Most add "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "-a"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " in the feminine (e.g. "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "español → española"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "). Those ending in "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "-í"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " (e.g. "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "marroquí"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ") use the same form for masculine and feminine. So do those ending in -a or -e: un amigo belga, una amiga belga; un chico estadounidense, una chica estadounidense."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Colours:"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " Most colours agree like any other adjective: "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "un coche rojo, una casa roja"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ". Two kinds normally keep "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "one form"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ": colours that are also the name of a thing ("
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "naranja, rosa, violeta"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ") and two-word colours ("
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "verde oscuro, azul claro"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "): "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "tres botones naranja, una camisa verde oscuro"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Adjectives with a single form:"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Gratis"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " («free») is the same for every noun: "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "una entrada gratis, dos entradas gratis"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ". "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Estándar"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " («standard»), "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "macho"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " («male») and "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "hembra"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " («female») normally work the same way: "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "el modelo estándar, los coches estándar"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "."
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    "title": "when to use it"
+   },
+   {
+    "id": "formation",
+    "body": [
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "Start from the masculine singular. Adjectives ending in -o change to -a in the feminine. For the plural, add -s after a vowel and -es after a consonant or -í. A final -z becomes -c- before -es: feliz → felices."
+       }
+      ]
+     },
+     {
+      "head": [
+       "masculine singular",
+       "feminine singular",
+       "masculine plural",
+       "feminine plural"
+      ],
+      "kind": "conjugation-table",
+      "rows": [
+       [
+        "rojo",
+        "roja",
+        "rojos",
+        "rojas"
+       ],
+       [
+        "grande",
+        "grande",
+        "grandes",
+        "grandes"
+       ],
+       [
+        "azul",
+        "azul",
+        "azules",
+        "azules"
+       ],
+       [
+        "español",
+        "española",
+        "españoles",
+        "españolas"
+       ],
+       [
+        "inglés",
+        "inglesa",
+        "ingleses",
+        "inglesas"
+       ],
+       [
+        "alemán",
+        "alemana",
+        "alemanes",
+        "alemanas"
+       ],
+       [
+        "marroquí",
+        "marroquí",
+        "marroquíes",
+        "marroquíes"
+       ],
+       [
+        "belga",
+        "belga",
+        "belgas",
+        "belgas"
+       ],
+       [
+        "naranja",
+        "naranja",
+        "naranja",
+        "naranja"
+       ],
+       [
+        "verde oscuro",
+        "verde oscuro",
+        "verde oscuro",
+        "verde oscuro"
+       ],
+       [
+        "gratis",
+        "gratis",
+        "gratis",
+        "gratis"
+       ]
+      ]
+     },
+     {
+      "kind": "callout",
+      "variant": "default",
+      "children": [
+       {
+        "kind": "paragraph",
+        "text": [
+         {
+          "kind": "text",
+          "text": "Adjectives ending in "
+         },
+         {
+          "kind": "hilite",
+          "children": [
+           {
+            "kind": "text",
+            "text": "-í"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": " do not add "
+         },
+         {
+          "kind": "hilite",
+          "children": [
+           {
+            "kind": "text",
+            "text": "-a"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": " in the feminine. The only change they undergo is the addition of "
+         },
+         {
+          "kind": "hilite",
+          "children": [
+           {
+            "kind": "text",
+            "text": "-es"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": " in the plural."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "For nationality adjectives that end in a consonant (like "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "español"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " or "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "inglés"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "), and for adjectives in -ón, -án, -ín and most in -or, the feminine is formed by adding "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "-a"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " directly to the masculine form (dropping any written accent on the final syllable if present: "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "inglés → inglesa"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "). Most other adjectives ending in a consonant have one form for both genders: un libro fácil, una pregunta fácil (likewise azul, joven, feliz). The comparatives mayor, menor, mejor and peor (like superior and interior) are also invariable for gender: una hermana mayor. Marrón («brown») is an exception to the -ón rule: una camisa marrón, unos zapatos marrones."
+       }
+      ]
+     },
+     {
+      "kind": "callout",
+      "variant": "default",
+      "children": [
+       {
+        "kind": "paragraph",
+        "text": [
+         {
+          "kind": "text",
+          "text": "You will also see the plurals "
+         },
+         {
+          "kind": "em",
+          "children": [
+           {
+            "kind": "text",
+            "text": "naranjas"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": ", "
+         },
+         {
+          "kind": "em",
+          "children": [
+           {
+            "kind": "text",
+            "text": "rosas"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": " and "
+         },
+         {
+          "kind": "em",
+          "children": [
+           {
+            "kind": "text",
+            "text": "estándares"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": ". They are in real use, but learn the single form first: "
+         },
+         {
+          "kind": "em",
+          "children": [
+           {
+            "kind": "text",
+            "text": "tres botones naranja"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "title": "formation"
+   },
+   {
+    "id": "examples-in-context",
+    "body": [
+     {
+      "kind": "example",
+      "target": [
+       {
+        "kind": "text",
+        "text": "Tengo un coche "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "rojo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " y dos sillas "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "rojas"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "."
+       }
+      ],
+      "en": "I have a red car and two red chairs.",
+      "note": [
+       {
+        "kind": "text",
+        "text": "An ordinary adjective changes for both gender and number: "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "coche"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " is masculine singular, "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "sillas"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " is feminine plural."
+       }
+      ]
+     },
+     {
+      "en": "I have a Spanish (male) friend and a Spanish (female) friend.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "The adjective changes from "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "español"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (masculine) to "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "española"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (feminine) to match the noun."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Tengo un amigo "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "español"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " y una amiga "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "española"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "en": "The Moroccan boy and the Moroccan girl live here.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "Invariable adjective: "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "marroquí"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " stays the same for both the masculine and feminine noun."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "El chico "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "marroquí"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " y la chica "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "marroquí"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " viven aquí."
+       }
+      ]
+     },
+     {
+      "en": "My (male) teacher is German and my (female) teacher is German.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "Agreement applies in predicative position (after "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "ser"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": ") just as it does next to the noun."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Mi profesor es "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "alemán"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " y mi profesora es "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "alemana"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "en": "The English boys and the English girls are in class.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "Plural agreement: "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "ingleses"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (masculine plural) and "
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "inglesas"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (feminine plural)."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Los chicos "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "ingleses"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " y las chicas "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "inglesas"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " están en clase."
+       }
+      ]
+     },
+     {
+      "kind": "example",
+      "target": [
+       {
+        "kind": "text",
+        "text": "Llevo calcetines "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "rojo claro"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " y una camisa "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "verde oscuro"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "."
+       }
+      ],
+      "en": "I'm wearing light red socks and a dark green shirt.",
+      "note": [
+       {
+        "kind": "text",
+        "text": "Two-word colours keep one form, even with a plural noun ("
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "calcetines"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": ") or a feminine noun ("
+       },
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "camisa"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": ")."
+       }
+      ]
+     },
+     {
+      "kind": "example",
+      "target": [
+       {
+        "kind": "text",
+        "text": "Necesito tres botones "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "naranja"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "."
+       }
+      ],
+      "en": "I need three orange buttons.",
+      "note": [
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "Naranja"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " is also the name of a fruit, so as a colour it stays the same after a plural noun."
+       }
+      ]
+     },
+     {
+      "kind": "example",
+      "target": [
+       {
+        "kind": "text",
+        "text": "Las entradas son "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "gratis"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "."
+       }
+      ],
+      "en": "The tickets are free.",
+      "note": [
+       {
+        "kind": "em",
+        "children": [
+         {
+          "kind": "text",
+          "text": "Gratis"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " has only one form."
+       }
+      ]
+     }
+    ],
+    "title": "examples in context"
+   },
+   {
+    "id": "common-pitfalls",
+    "body": [
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Forgetting to add -a to consonant-ending gentilicios in the feminine."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "text",
+           "text": "Adjectives like "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "español"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ", "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "inglés"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ", and "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "alemán"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " require a feminine form. Writing «una amiga español» is incorrect; the correct form is «una amiga "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "española"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Adding -a to invariable gentilicios ending in -í."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "text",
+           "text": "Adjectives like "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "marroquí"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " do not change in the feminine. «Una amiga marroquía» does not exist; the correct form is «una amiga "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "marroquí"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Placing the adjective before the noun by analogy with English."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "text",
+           "text": "In English, adjectives precede the noun («a Spanish friend»). In Spanish, descriptive adjectives normally follow it. «Una española amiga» sounds unnatural; the standard order is «una amiga "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "española"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Making naranja or a two-word colour agree."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "text",
+           "text": "For «orange buttons», write «tres botones "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "naranja"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "» rather than «tres botones naranjas». For «dark green leaves», write «hojas "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "verde oscuro"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "», not «hojas verdes oscuras»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Using a plural with la gente."
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "La gente"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " means «people», but it is a singular noun in Spanish. The verb and the adjective are singular too: «la gente "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "es amable"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "», not «la gente son amables»."
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    "title": "common pitfalls"
+   }
+  ],
+  "subtitle": "How descriptive adjectives match the gender and number of the noun they modify"
+ }
+}
