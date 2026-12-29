@@ -21,9 +21,9 @@ Ivan approved the write on 2026-12-29.
 
 Rollback: set `content_json` to `content` from `before.json`, guarded on `after_md5`.
 
-## Open curriculum points (`packages/db/src/curriculum/es.ts`)
+## Curriculum follow-ups (`packages/db/src/curriculum/es.ts`)
 
-- `*se le acercó` is listed as an error in all cases. Butt & Benjamin 14.6.1 rejects it
-  for things but quotes it for people (colloquial).
-- `*tres botones naranjas` is listed as an error. Butt & Benjamin 5.2.4 says the plural
-  exists but is generally avoided, especially in Spain.
+- Fixed in the same PR: `*se le acercó` was listed as an error in all cases. Butt &
+  Benjamin 14.6.1 rejects it for things but quotes it for people (colloquial).
+- Open: `*tres botones naranjas` is listed as an error. Butt & Benjamin 5.2.4 says the
+  plural exists but is generally avoided, especially in Spain.

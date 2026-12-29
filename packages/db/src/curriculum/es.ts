@@ -412,8 +412,14 @@ const { A1, A2, B1, B2 } = CefrLevel;
  *
  * `2026-12-11`: +26 `kind: 'phrases'` umbrellas (one per phrase-topic skeleton slug ×
  * level, A2–B2); opens 26 translation cells for curated collocations.
+ *
+ * `2026-12-29`: es-a2-tonic-pronouns-prepositions — the "*se le acercó"
+ * commonError now covers things only. Butt & Benjamin §14.6.1 rejects the clitic
+ * for mere approach to a thing (se acercó a la mesa → se acercó a ella) but
+ * attests it colloquially for people (Él se le acercó por la espalda), and the
+ * answer evaluator reads commonErrors as authoritative.
  */
-export const CURRICULUM_VERSION_ES = '2026-12-11';
+export const CURRICULUM_VERSION_ES = '2026-12-29';
 
 type PhraseTopicSpec = Pick<
   GrammarPoint,
@@ -2747,7 +2753,7 @@ const esCurriculum: readonly GrammarPoint[] = [
       'Failing to fuse con with mí/ti, producing "*con mí" and "*con ti" instead of the mandatory conmigo and contigo.',
       'Dropping the accent on mí, confusing it with the possessive mi ("my"), e.g. writing "de mi" when the prepositional pronoun "de mí" is meant.',
       'Using the tonic forms after the exception prepositions, producing "*entre ti y mí" or "*según ti" instead of "entre tú y yo" and "según tú".',
-      'Using a clitic with verbs of motion instead of preposition + tonic pronoun, producing "*se le acercó" instead of "se acercó a ella".',
+      'Using a clitic for a THING with verbs of motion instead of preposition + tonic pronoun: for la mesa, "*se le acercó" instead of "se acercó a ella". (For a PERSON, "se le acercó" is common colloquial Spanish and not an error; "se acercó a ella" is also correct.)',
     ],
   },
   {
