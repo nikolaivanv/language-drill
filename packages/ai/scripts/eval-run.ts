@@ -1,13 +1,12 @@
 /**
  * packages/ai — eval-run CLI (Phase 2 Tasks 24 + 25).
  *
- * Runs a candidate prompt against a Langfuse dataset, linking each result
- * trace to a dataset run, collecting per-item outcomes, then computing a
+ * Runs a candidate prompt against a Langfuse dataset as a Langfuse
+ * experiment (one trace per item, grouped under a dataset run), collecting per-item outcomes, then computing a
  * quality / cost / latency diff vs. the baseline + writing a JSON summary
  * to `./eval-runs/<runName>.json`.
  *
- *   - Task 24 — candidate resolution, dataset iteration, per-item exec,
- *     `item.link(trace, runName)` plumbing.
+ *   - Task 24 — candidate resolution, dataset iteration, per-item exec.
  *   - Task 25 — `computeDiff` + markdown table to stdout + JSON file.
  *     Baseline cost / latency stay `null` today; the dataset items
  *     produced by `pnpm eval:export` don't carry the original-trace
@@ -31,13 +30,13 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import type Anthropic from "@anthropic-ai/sdk";
-import type { LangfuseTraceClient } from "langfuse";
 
 import type { EvaluationResult } from "@language-drill/shared";
 
 import {
-  createClaudeClient,
+  createObservedClaudeClient,
   evaluateAnswer,
+  flushObservability,
   buildEvaluationTool,
   EVALUATION_MODEL,
   estimateCostUsdFor,
@@ -48,6 +47,7 @@ import {
   type Effort,
   type EvaluateAnswerInput,
   type LlmTraceContext,
+  type LlmTraceRef,
 } from "../src/index.js";
 import { sha8 } from "../src/prompts-registry.js";
 
@@ -241,21 +241,22 @@ export type ResolvedCandidate = {
 
 /**
  * Narrow port for the candidate fetch path so tests can inject a stub
- * `getPrompt`. The CLI passes the real Langfuse client.
+ * `prompt.get`. The CLI passes the real Langfuse client.
  */
 export type LangfusePromptFetcher = {
-  getPrompt: (
-    name: string,
-    version?: number,
-    options?: { label?: string },
-  ) => Promise<{ prompt: string }>;
+  prompt: {
+    get: (
+      name: string,
+      options?: { label?: string },
+    ) => Promise<{ prompt: string }>;
+  };
 };
 
 /**
  * Resolve a `--candidate` argument to its concrete prompt body.
  *
  *   - `file:<path>` → `readFileSync(path, "utf8")`
- *   - `langfuse:<name>@<label>` → `getPrompt(name, undefined, {label})`
+ *   - `langfuse:<name>@<label>` → `prompt.get(name, {label})`
  *   - `langfuse:<name>` → defaults to `label = "candidate"` (operator
  *     convention; production should always use a dated candidate label).
  *
@@ -283,7 +284,7 @@ export async function resolveCandidate(
         `[eval-run] invalid candidate: empty name in '${candidate}'`,
       );
     }
-    const prompt = await langfuse.getPrompt(name, undefined, { label });
+    const prompt = await langfuse.prompt.get(name, { label });
     if (typeof prompt.prompt !== "string") {
       throw new Error(
         `[eval-run] candidate '${candidate}' resolved with no prompt body`,
@@ -313,10 +314,9 @@ export type EvalRunItemExecutorOutput = {
   latencyMs: number;
   /**
    * The trace captured by the Proxy's `onTraceCreated` hook. Undefined
-   * when Langfuse is unset OR when trace creation failed — the orchestrator
-   * skips `item.link` in that case rather than fabricating a fake.
+   * when tracing is off OR when trace creation failed.
    */
-  itemTrace?: LangfuseTraceClient;
+  itemTrace?: LlmTraceRef;
   /**
    * Per-item USD cost computed from the Anthropic response's `usage`
    * breakdown (Sonnet pricing). Undefined when the call errored before
@@ -365,7 +365,7 @@ export function makeRealItemExecutor(
       },
     };
 
-    let captured: LangfuseTraceClient | undefined;
+    let captured: LlmTraceRef | undefined;
     let actual: EvaluationResult | undefined;
     let error: string | undefined;
     const usageSink: { current: ClaudeUsageBreakdown | undefined } = {
@@ -473,15 +473,28 @@ export function wrapForUsageCapture(
 // ---------------------------------------------------------------------------
 
 /**
- * Narrow port for the dataset-iteration surface. Tests inject a stub
- * dataset whose `items[].link` is a `vi.fn()`; the CLI passes the real
- * Langfuse client.
+ * Narrow port for the dataset + experiment surface. Tests inject a stub; the
+ * CLI passes the real Langfuse client.
  */
 export type LangfuseDatasetIterator = LangfusePromptFetcher & {
-  getDataset: (name: string) => Promise<{
-    name: string;
-    items: ReadonlyArray<EvalRunDatasetItem>;
-  }>;
+  dataset: {
+    get: (name: string) => Promise<{
+      items: ReadonlyArray<EvalRunDatasetItem>;
+    }>;
+  };
+  experiment: {
+    run: (params: {
+      name: string;
+      runName: string;
+      metadata: Record<string, string>;
+      maxConcurrency: number;
+      // The SDK types its items `any`-shaped; they are passed back untouched.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      data: any[];
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      task: (item: any) => Promise<unknown>;
+    }) => Promise<{ datasetRunUrl?: string }>;
+  };
 };
 
 /**
@@ -491,14 +504,9 @@ export type LangfuseDatasetIterator = LangfusePromptFetcher & {
  */
 export type EvalRunDatasetItem = {
   id: string;
-  input: unknown;
-  expectedOutput: unknown;
+  input?: unknown;
+  expectedOutput?: unknown;
   metadata?: unknown;
-  link: (
-    obj: unknown,
-    runName: string,
-    runArgs?: { description?: string; metadata?: unknown },
-  ) => Promise<{ id: string }>;
 };
 
 /** Per-item result accumulated during a run. */
@@ -580,13 +588,55 @@ export async function runEvalRun(opts: {
   } = opts;
 
   const startedAt = now().toISOString();
-  const dataset = await langfuse.getDataset(args.dataset);
+  const dataset = await langfuse.dataset.get(args.dataset);
   const items =
     args.limit !== undefined ? dataset.items.slice(0, args.limit) : dataset.items;
 
   log(
     `[eval-run] dataset=${args.dataset} items=${items.length} runName=${runName} promptSha=${promptSha}`,
   );
+
+  const outcomes = new Map<string, EvalRunItemExecutorOutput>();
+  const execute = async (
+    itemId: string,
+    evaluateInput: EvaluateAnswerInput,
+  ): Promise<EvalRunItemExecutorOutput> => {
+    const outcome = await executor({
+      itemId,
+      evaluateInput,
+      candidateText,
+      promptSha,
+    });
+    outcomes.set(itemId, outcome);
+    return outcome;
+  };
+
+  // The SDK opens one trace per item, runs `task` inside it and files it
+  // under the dataset run. One at a time, so latencies stay comparable.
+  try {
+    const run = await langfuse.experiment.run({
+      name: runName,
+      runName,
+      metadata: { promptSha, candidateSource },
+      maxConcurrency: 1,
+      data: items.filter((item) => isEvaluateAnswerInput(item.input)),
+      task: async (item: EvalRunDatasetItem) => {
+        const outcome = await execute(
+          item.id,
+          item.input as EvaluateAnswerInput,
+        );
+        return outcome.actual ?? { error: outcome.error };
+      },
+    });
+    if (run.datasetRunUrl) log(`[eval-run] dataset run: ${run.datasetRunUrl}`);
+  } catch (err) {
+    // Langfuse failures are SOFT (design Scenario 4): the summary keeps every
+    // evaluated item, and the loop below evaluates whatever is left.
+    log(
+      "[eval-run] Langfuse experiment failed; eval data preserved in summary",
+      err,
+    );
+  }
 
   const results: ItemResult[] = [];
 
@@ -609,29 +659,8 @@ export async function runEvalRun(opts: {
       continue;
     }
 
-    const result = await executor({
-      itemId: item.id,
-      evaluateInput: item.input,
-      candidateText,
-      promptSha,
-    });
-
-    if (result.itemTrace) {
-      try {
-        await item.link(result.itemTrace, runName, {
-          metadata: { promptSha, candidateSource },
-        });
-      } catch (linkErr) {
-        // Per design Scenario 4: link failures are SOFT — we keep the
-        // per-item result in the summary so the operator still gets the
-        // eval data; only the Langfuse dataset-run UI loses the link
-        // for this row.
-        log(
-          `[eval-run] item.link failed for ${item.id}; eval data preserved in summary`,
-          linkErr,
-        );
-      }
-    }
+    const result =
+      outcomes.get(item.id) ?? (await execute(item.id, item.input));
 
     results.push({
       itemId: item.id,
@@ -641,7 +670,7 @@ export async function runEvalRun(opts: {
       actual: result.actual,
       error: result.error,
       latencyMs: result.latencyMs,
-      candidateTraceId: pickTraceId(result.itemTrace),
+      candidateTraceId: result.itemTrace?.id,
       candidateCostUsd: result.candidateCostUsd,
       // Baseline cost isn't captured today (the dataset-exporter doesn't
       // copy the source trace's usage). Stamp `null` per row so the diff
@@ -662,17 +691,6 @@ export async function runEvalRun(opts: {
     startedAt,
     items: results,
   };
-}
-
-/**
- * Pull `id` off the captured trace if the SDK exposes one. Some SDK
- * versions expose `id` directly, others nest it; we read defensively
- * to avoid a typed-cast crash on a future shape change.
- */
-function pickTraceId(trace: LangfuseTraceClient | undefined): string | undefined {
-  if (trace === undefined) return undefined;
-  const id = (trace as unknown as { id?: unknown }).id;
-  return typeof id === "string" ? id : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -1157,7 +1175,7 @@ async function main(): Promise<void> {
   const result = await runEvalRun({
     langfuse: lf,
     executor: makeRealItemExecutor(
-      createClaudeClient(apiKey),
+      createObservedClaudeClient(apiKey),
       args.model,
       args.thinking,
       args.effort,
@@ -1168,6 +1186,10 @@ async function main(): Promise<void> {
     promptSha,
     runName,
   });
+
+  // A CLI can afford to wait for the last traces; `process.exit` below would
+  // otherwise drop them.
+  await flushObservability(10_000);
 
   const summary = { ...computeDiff(result), requestMode };
   console.log("");

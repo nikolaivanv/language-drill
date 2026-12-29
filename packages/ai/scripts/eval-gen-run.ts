@@ -433,7 +433,7 @@ export type ResolvedGenerationPromptSource = {
  *
  *   - `repo` → the in-repo `GENERATION_SYSTEM_PROMPT_TEMPLATE` fallback.
  *   - `file:<path>` → `readFileSync(path, "utf8")`.
- *   - `langfuse:<name>@<label>` → `getPrompt(name, undefined, {label})`;
+ *   - `langfuse:<name>@<label>` → `prompt.get(name, {label})`;
  *     `langfuse:<name>` defaults to `label = "candidate"` (operator
  *     convention, mirroring `resolveCandidate`).
  *
@@ -472,7 +472,7 @@ export async function resolveGenerationPromptSource(
         `[eval-gen] invalid prompt source: empty name in '${source}'`,
       );
     }
-    const prompt = await langfuse.getPrompt(name, undefined, { label });
+    const prompt = await langfuse.prompt.get(name, { label });
     if (typeof prompt.prompt !== "string") {
       throw new Error(
         `[eval-gen] prompt source '${source}' resolved with no prompt body`,

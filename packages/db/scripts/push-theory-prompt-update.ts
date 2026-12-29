@@ -13,24 +13,18 @@
  *   ./node_modules/.bin/tsx scripts/push-theory-prompt-update.ts
  */
 
-import { Langfuse } from "langfuse";
 import {
+  getLangfuse,
   THEORY_SYSTEM_PROMPT_TEMPLATE,
   THEORY_GENERATION_PROMPT_VERSION,
 } from "@language-drill/ai";
 
 async function main() {
-  const publicKey = process.env.LANGFUSE_PUBLIC_KEY?.trim();
-  const secretKey = process.env.LANGFUSE_SECRET_KEY?.trim();
-  const baseUrl = (
-    process.env.LANGFUSE_BASE_URL || "https://cloud.langfuse.com"
-  ).trim();
-  if (!publicKey || !secretKey) {
+  const langfuse = getLangfuse();
+  if (!langfuse) {
     console.error("LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY required");
     process.exit(1);
   }
-
-  const langfuse = new Langfuse({ publicKey, secretKey, baseUrl });
 
   // Mirror the config bootstrap-prompts.ts writes so dashboards stay consistent.
   const config = {
@@ -42,7 +36,7 @@ async function main() {
     `Pushing theory-generate-system-prompt (${THEORY_GENERATION_PROMPT_VERSION}, ${THEORY_SYSTEM_PROMPT_TEMPLATE.length} chars)…`,
   );
 
-  const created = await langfuse.createPrompt({
+  const created = await langfuse.prompt.create({
     name: "theory-generate-system-prompt",
     prompt: THEORY_SYSTEM_PROMPT_TEMPLATE,
     labels: ["production"],
@@ -53,7 +47,6 @@ async function main() {
   console.log(
     `OK. version=${created.version} name=${created.name} labels=${JSON.stringify(created.labels)}`,
   );
-  await langfuse.flushAsync();
 }
 
 main().catch((err) => {

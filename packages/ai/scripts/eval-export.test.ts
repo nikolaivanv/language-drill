@@ -29,7 +29,7 @@ import {
   parseEvalExportArgs,
   runEvalExport,
   runEvalExportSampling,
-  TRACE_LIST_PAGE_SIZE,
+  OBSERVATIONS_PAGE_SIZE,
   uniformSample,
   writeSampledTracesToDataset,
   type DbExerciseLookup,
@@ -48,10 +48,10 @@ describe("buildTagFilter", () => {
     expect(buildTagFilter({})).toEqual(["feature:evaluate"]);
   });
 
-  it("uppercases optional language and CEFR to match buildTraceMetadata output", () => {
+  it("matches the casing buildTraceTags emits (lowercase language, uppercase CEFR)", () => {
     expect(buildTagFilter({ language: "es", cefr: "b1" })).toEqual([
       "feature:evaluate",
-      "language:ES",
+      "language:es",
       "cefrLevel:B1",
     ]);
   });
@@ -126,52 +126,78 @@ describe("uniformSample", () => {
 // fetchAllEvaluateTraces — pagination
 // ---------------------------------------------------------------------------
 
+/** Observation rows as the API returns them: output is a raw string. */
+function rowsFor(traces: ReadonlyArray<FetchedTrace>) {
+  return traces.map((t) => ({
+    id: `gen-${t.id}`,
+    traceId: t.id,
+    metadata: t.metadata,
+    output: t.output === undefined ? undefined : JSON.stringify(t.output),
+  }));
+}
+
 describe("fetchAllEvaluateTraces", () => {
-  it("paginates until a short page arrives", async () => {
-    // To exercise pagination we need the mock to return exactly
-    // TRACE_LIST_PAGE_SIZE-row pages so the loop keeps going, then a short
-    // page on the next call so the loop exits.
-    const fullPage = Array.from({ length: TRACE_LIST_PAGE_SIZE }, (_, i) => ({
-      id: `t${i}`,
-    })) as FetchedTrace[];
-    const shortPage: FetchedTrace[] = [{ id: "tail-1" }, { id: "tail-2" }];
-    const traceList = vi
+  const window = {
+    tags: ["feature:evaluate", "language:es"],
+    fromTimestamp: "2026-05-10",
+    toTimestamp: "2026-05-17",
+  };
+
+  it("follows the cursor, including past an empty page", async () => {
+    const getMany = vi
       .fn()
-      .mockResolvedValueOnce({ data: fullPage })
-      .mockResolvedValueOnce({ data: shortPage });
-    const langfuse: LangfuseTraceApi = { api: { traceList } };
+      .mockResolvedValueOnce({
+        data: rowsFor([{ id: "t1" }]),
+        meta: { cursor: "c1" },
+      })
+      .mockResolvedValueOnce({ data: [], meta: { cursor: "c2" } })
+      .mockResolvedValueOnce({ data: rowsFor([{ id: "t2" }]), meta: {} });
 
     const all = await fetchAllEvaluateTraces({
-      langfuse,
-      tags: ["feature:evaluate"],
-      fromTimestamp: "2026-05-10",
-      toTimestamp: "2026-05-17",
+      langfuse: { api: { observations: { getMany } } },
+      ...window,
     });
 
-    expect(all).toHaveLength(TRACE_LIST_PAGE_SIZE + 2);
-    expect(traceList).toHaveBeenCalledTimes(2);
-    expect(traceList).toHaveBeenNthCalledWith(1, {
-      tags: ["feature:evaluate"],
-      fromTimestamp: "2026-05-10",
-      toTimestamp: "2026-05-17",
-      page: 1,
-      limit: TRACE_LIST_PAGE_SIZE,
+    expect(all.map((t) => t.id)).toEqual(["t1", "t2"]);
+    expect(getMany).toHaveBeenCalledTimes(3);
+    const first = getMany.mock.calls[0][0];
+    expect(first).toMatchObject({
+      type: "GENERATION",
+      fromStartTime: "2026-05-10",
+      toStartTime: "2026-05-17",
+      limit: OBSERVATIONS_PAGE_SIZE,
     });
+    expect(first).not.toHaveProperty("cursor");
+    expect(JSON.parse(first.filter)).toEqual([
+      {
+        type: "arrayOptions",
+        column: "traceTags",
+        operator: "all of",
+        value: ["feature:evaluate", "language:es"],
+      },
+    ]);
+    expect(getMany.mock.calls[2][0]).toMatchObject({ cursor: "c2" });
   });
 
-  it("returns an empty array when the first page is empty (no data)", async () => {
-    const traceList = vi.fn().mockResolvedValue({ data: [] });
-    const langfuse: LangfuseTraceApi = { api: { traceList } };
-
-    const all = await fetchAllEvaluateTraces({
-      langfuse,
-      tags: ["feature:evaluate"],
-      fromTimestamp: "2026-05-10",
-      toTimestamp: "2026-05-17",
+  it("decodes JSON output, keeps plain text, and drops rows without a trace", async () => {
+    const getMany = vi.fn().mockResolvedValue({
+      data: [
+        { id: "g1", traceId: "t1", output: '{"score":0.8}' },
+        { id: "g2", traceId: "t2", output: "plain text" },
+        { id: "g3", traceId: null, output: "{}" },
+      ],
+      meta: {},
     });
 
-    expect(all).toEqual([]);
-    expect(traceList).toHaveBeenCalledTimes(1);
+    const all = await fetchAllEvaluateTraces({
+      langfuse: { api: { observations: { getMany } } },
+      ...window,
+    });
+
+    expect(all.map((t) => [t.id, t.output])).toEqual([
+      ["t1", { score: 0.8 }],
+      ["t2", "plain text"],
+    ]);
   });
 });
 
@@ -328,7 +354,9 @@ describe("runEvalExportSampling", () => {
       { length: 8 },
       (_, i) => ({ id: `t${i}` }),
     );
-    const traceList = vi.fn().mockResolvedValue({ data: fetched });
+    const getMany = vi
+      .fn()
+      .mockResolvedValue({ data: rowsFor(fetched), meta: {} });
     const log = vi.fn();
     const args: EvalExportArgs = {
       from: "2026-05-10",
@@ -339,7 +367,7 @@ describe("runEvalExportSampling", () => {
     };
 
     const result = await runEvalExportSampling(
-      { api: { traceList } },
+      { api: { observations: { getMany } } },
       args,
       log,
     );
@@ -407,53 +435,64 @@ describe("buildExistingSubmissionIdSet", () => {
   });
 });
 
+function makeDatasetApi(fns: {
+  getMany?: ReturnType<typeof vi.fn>;
+  createDataset?: ReturnType<typeof vi.fn>;
+  createDatasetItem?: ReturnType<typeof vi.fn>;
+  listItems?: ReturnType<typeof vi.fn>;
+}): LangfuseDatasetApi {
+  return {
+    api: {
+      observations: { getMany: fns.getMany ?? vi.fn() },
+      datasets: { create: fns.createDataset ?? vi.fn() },
+      datasetItems: {
+        create: fns.createDatasetItem ?? vi.fn(),
+        list: fns.listItems ?? vi.fn(),
+      },
+    },
+  };
+}
+
 describe("getOrCreateDataset", () => {
   it("upserts the dataset and returns the items from the paginated list endpoint", async () => {
     // Existing dataset case: createDataset returns the existing row (the
     // Langfuse endpoint is documented as an upsert), datasetItemsList
     // returns the rows.
-    const stub: LangfuseDatasetApi = {
-      api: {
-        traceList: vi.fn(),
-        datasetItemsList: vi.fn().mockResolvedValue({
+    const createDataset = vi.fn().mockResolvedValue({ id: "ds-1" });
+    const stub = makeDatasetApi({
+      createDataset,
+      listItems: vi.fn().mockResolvedValue({
           data: [{ metadata: { submissionId: "x" } }],
           meta: { totalPages: 1, page: 1, limit: 100, totalItems: 1 },
         }),
-      },
-      createDataset: vi.fn().mockResolvedValue({ id: "ds-1" }),
-      createDatasetItem: vi.fn(),
-    };
+    });
     const { existingItems } = await getOrCreateDataset(stub, "eval-smoke");
     expect(existingItems).toEqual([{ metadata: { submissionId: "x" } }]);
     // createDataset is always called now — it upserts.
-    expect(stub.createDataset).toHaveBeenCalledWith({ name: "eval-smoke" });
+    expect(createDataset).toHaveBeenCalledWith({ name: "eval-smoke" });
   });
 
   it("returns an empty item list when the dataset was freshly created", async () => {
-    const stub: LangfuseDatasetApi = {
-      api: {
-        traceList: vi.fn(),
-        datasetItemsList: vi.fn().mockResolvedValue({
+    const createDataset = vi.fn().mockResolvedValue({ id: "ds-1" });
+    const stub = makeDatasetApi({
+      createDataset,
+      listItems: vi.fn().mockResolvedValue({
           data: [],
           meta: { totalPages: 1, page: 1, limit: 100, totalItems: 0 },
         }),
-      },
-      createDataset: vi.fn().mockResolvedValue({ id: "ds-1" }),
-      createDatasetItem: vi.fn(),
-    };
+    });
     const { existingItems } = await getOrCreateDataset(stub, "eval-smoke");
     expect(existingItems).toEqual([]);
-    expect(stub.createDataset).toHaveBeenCalledWith({ name: "eval-smoke" });
+    expect(createDataset).toHaveBeenCalledWith({ name: "eval-smoke" });
   });
 
   it("propagates createDataset failures (unknown SDK state is fatal — Scenario d)", async () => {
     const outage = new Error("ECONNRESET");
     const datasetItemsList = vi.fn();
-    const stub: LangfuseDatasetApi = {
-      api: { traceList: vi.fn(), datasetItemsList },
+    const stub = makeDatasetApi({
       createDataset: vi.fn().mockRejectedValue(outage),
-      createDatasetItem: vi.fn(),
-    };
+      listItems: datasetItemsList,
+    });
     await expect(getOrCreateDataset(stub, "eval-smoke")).rejects.toBe(outage);
     // We refuse to list items against a dataset we couldn't upsert.
     expect(datasetItemsList).not.toHaveBeenCalled();
@@ -470,11 +509,10 @@ describe("getOrCreateDataset", () => {
         data: [{ metadata: { submissionId: "b" } }],
         meta: { totalPages: 2, page: 2, limit: 100, totalItems: 2 },
       });
-    const stub: LangfuseDatasetApi = {
-      api: { traceList: vi.fn(), datasetItemsList },
+    const stub = makeDatasetApi({
       createDataset: vi.fn().mockResolvedValue({ id: "ds-1" }),
-      createDatasetItem: vi.fn(),
-    };
+      listItems: datasetItemsList,
+    });
     const { existingItems } = await getOrCreateDataset(stub, "eval-smoke");
     expect(existingItems).toHaveLength(2);
     expect(datasetItemsList).toHaveBeenCalledTimes(2);
@@ -541,7 +579,9 @@ function makeLangfuseStub(opts: {
   createDatasetItem: ReturnType<typeof vi.fn>;
   createDataset: ReturnType<typeof vi.fn>;
 } {
-  const traceList = vi.fn().mockResolvedValue({ data: opts.fetched ?? [] });
+  const getMany = vi
+    .fn()
+    .mockResolvedValue({ data: rowsFor(opts.fetched ?? []), meta: {} });
   const existingItems = opts.existingItems ?? [];
   // Single-page response — every existing-items test below fits well under
   // 100 items; the pagination path is exercised explicitly in
@@ -564,11 +604,12 @@ function makeLangfuseStub(opts: {
     return { id: "item-1" };
   });
   return {
-    langfuse: {
-      api: { traceList, datasetItemsList },
+    langfuse: makeDatasetApi({
+      getMany,
       createDataset,
       createDatasetItem,
-    },
+      listItems: datasetItemsList,
+    }),
     createDatasetItem,
     createDataset,
   };
@@ -749,12 +790,7 @@ describe("writeSampledTracesToDataset — per-item failure", () => {
       .fn()
       .mockRejectedValueOnce(new Error("transient"))
       .mockResolvedValueOnce({ id: "ok" });
-    const langfuse: LangfuseDatasetApi = {
-      api: { traceList: vi.fn() },
-      getDataset: vi.fn(),
-      createDataset: vi.fn(),
-      createDatasetItem: failOnce,
-    };
+    const langfuse = makeDatasetApi({ createDatasetItem: failOnce });
     const db = makeDbStub(["sub-1", "sub-2"]);
 
     const result = await writeSampledTracesToDataset({
@@ -777,12 +813,8 @@ describe("writeSampledTracesToDataset — per-item failure", () => {
       id: "trace-orphan",
       metadata: { language: "ES" /* submissionId missing */ },
     };
-    const langfuse: LangfuseDatasetApi = {
-      api: { traceList: vi.fn() },
-      getDataset: vi.fn(),
-      createDataset: vi.fn(),
-      createDatasetItem: vi.fn(),
-    };
+    const createDatasetItem = vi.fn();
+    const langfuse = makeDatasetApi({ createDatasetItem });
 
     const result = await writeSampledTracesToDataset({
       langfuse,
@@ -796,6 +828,6 @@ describe("writeSampledTracesToDataset — per-item failure", () => {
 
     expect(result.missingMetadata).toEqual(["trace-orphan"]);
     expect(result.created).toEqual([]);
-    expect(langfuse.createDatasetItem).not.toHaveBeenCalled();
+    expect(createDatasetItem).not.toHaveBeenCalled();
   });
 });

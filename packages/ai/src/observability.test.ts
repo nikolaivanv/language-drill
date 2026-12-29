@@ -16,7 +16,9 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Anthropic from "@anthropic-ai/sdk";
-import { Langfuse } from "langfuse";
+import { LangfuseClient } from "@langfuse/client";
+import { LangfuseSpanProcessor } from "@langfuse/otel";
+import type { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
 import { CefrLevel, ExerciseType, Language } from "@language-drill/shared";
 import { ANNOTATE_TOOL_NAME } from "./annotate.js";
 import { EVALUATION_TOOL_NAME } from "./evaluate.js";
@@ -47,21 +49,81 @@ import {
   type LlmTraceContext,
 } from "./observability.js";
 
-// Replace the real Langfuse constructor with a spy. Default behavior:
-// each `new Langfuse(opts)` assigns a fresh `flushAsync` mock to `this`,
-// producing an instance shaped like the SDK's. Individual tests override
-// per-case via `vi.mocked(Langfuse).mockImplementationOnce(...)`.
-//
-// NB: the constructor pattern uses `this`-assignment rather than
-// `() => ({...})` because vitest 4.1.5's `vi.fn()` does not honor
-// implementations that return a value when invoked with `new` — verified
-// locally before settling on this pattern.
-vi.mock("langfuse", () => {
-  const LangfuseMock = vi.fn(function (this: { flushAsync: () => Promise<void> }) {
-    this.flushAsync = vi.fn().mockResolvedValue(undefined);
-  });
-  return { Langfuse: LangfuseMock };
+// The REST client is only constructed here, never called.
+vi.mock("@langfuse/client", () => ({ LangfuseClient: vi.fn() }));
+
+// The real span processor and OpenTelemetry stack run; only the HTTP exporter
+// is swapped for an in-memory one, so assertions read what Langfuse would be
+// sent. `beforeStart` / `forceFlush` let a test inject SDK failures.
+const otel = vi.hoisted(() => ({
+  exporter: undefined as InMemorySpanExporter | undefined,
+  beforeStart: undefined as (() => void) | undefined,
+  forceFlush: undefined as (() => Promise<void>) | undefined,
+}));
+vi.mock("@langfuse/otel", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@langfuse/otel")>();
+  const sdk = await import("@opentelemetry/sdk-trace-base");
+  otel.exporter = new sdk.InMemorySpanExporter();
+  class InMemoryProcessor extends actual.LangfuseSpanProcessor {
+    constructor(params: ConstructorParameters<typeof actual.LangfuseSpanProcessor>[0]) {
+      super({ ...params, exporter: otel.exporter });
+    }
+    onStart(...args: Parameters<LangfuseSpanProcessor["onStart"]>) {
+      otel.beforeStart?.();
+      super.onStart(...args);
+    }
+    forceFlush() {
+      return otel.forceFlush?.() ?? super.forceFlush();
+    }
+  }
+  return {
+    ...actual,
+    LangfuseSpanProcessor: vi.fn(function (
+      params: ConstructorParameters<typeof actual.LangfuseSpanProcessor>[0],
+    ) {
+      return new InMemoryProcessor(params);
+    }),
+  };
 });
+
+/** Generations exported so far, decoded from their span attributes. */
+async function recordedGenerations() {
+  await flushObservability();
+  return otel.exporter!.getFinishedSpans().map((span) => {
+    const attrs = span.attributes;
+    const text = (key: string) => attrs[key] as string | undefined;
+    const json = (key: string) => {
+      const v = text(key);
+      return v === undefined ? undefined : JSON.parse(v);
+    };
+    const group = (prefix: string): Record<string, unknown> =>
+      Object.fromEntries(
+        Object.keys(attrs)
+          .filter((k) => k.startsWith(prefix))
+          .map((k) => [k.slice(prefix.length), json(k)]),
+      );
+    return {
+      name: span.name,
+      traceId: span.spanContext().traceId,
+      type: text("langfuse.observation.type"),
+      traceName: text("langfuse.trace.name"),
+      userId: text("user.id"),
+      tags: attrs["langfuse.trace.tags"] as string[],
+      traceMetadata: group("langfuse.trace.metadata."),
+      metadata: group("langfuse.observation.metadata."),
+      model: text("langfuse.observation.model.name"),
+      modelParameters: json("langfuse.observation.model.parameters"),
+      input: json("langfuse.observation.input"),
+      output: json("langfuse.observation.output"),
+      usageDetails: json("langfuse.observation.usage_details"),
+      costDetails: json("langfuse.observation.cost_details"),
+      level: text("langfuse.observation.level"),
+      statusMessage: text("langfuse.observation.status_message"),
+      promptName: text("langfuse.observation.prompt.name"),
+      promptVersion: attrs["langfuse.observation.prompt.version"],
+    };
+  });
+}
 
 // Hoisted Anthropic mock — replaces the default export so the Proxy in
 // `createObservedClaudeClient` wraps a stub instead of hitting the real
@@ -110,7 +172,11 @@ beforeEach(() => {
     delete process.env[k];
   }
   __resetForTests();
-  vi.mocked(Langfuse).mockClear();
+  vi.mocked(LangfuseClient).mockClear();
+  vi.mocked(LangfuseSpanProcessor).mockClear();
+  otel.exporter!.reset();
+  otel.beforeStart = undefined;
+  otel.forceFlush = undefined;
   mocks.mockCreate.mockReset();
   mocks.mockStream.mockReset();
 });
@@ -233,35 +299,6 @@ function makeRequest(
   };
 }
 
-/** Capture-the-calls Langfuse mock — used by the Proxy success-path test. */
-function installLangfuseSpyMock() {
-  const traceCalls: unknown[] = [];
-  const genCalls: unknown[] = [];
-  const endCalls: unknown[] = [];
-  vi.mocked(Langfuse).mockImplementationOnce(function (
-    this: {
-      flushAsync: () => Promise<void>;
-      trace: (b: unknown) => unknown;
-    },
-  ) {
-    this.flushAsync = vi.fn().mockResolvedValue(undefined);
-    this.trace = (body: unknown) => {
-      traceCalls.push(body);
-      return {
-        generation: (gbody: unknown) => {
-          genCalls.push(gbody);
-          return {
-            end: (ebody: unknown) => {
-              endCalls.push(ebody);
-            },
-          };
-        },
-      };
-    };
-  });
-  return { traceCalls, genCalls, endCalls };
-}
-
 describe("Anthropic Proxy — messages.create", () => {
   beforeEach(() => {
     process.env.LANGFUSE_PUBLIC_KEY = "pk";
@@ -269,7 +306,6 @@ describe("Anthropic Proxy — messages.create", () => {
   });
 
   it("emits a Langfuse generation with metadata, tags, and parsed tool_use output on success", async () => {
-    const spies = installLangfuseSpyMock();
     const mockResponse = {
       content: [
         {
@@ -307,28 +343,31 @@ describe("Anthropic Proxy — messages.create", () => {
     // language / cefrLevel / exerciseType appear in BOTH `metadata`
     // (for dashboard group-by — Req 9 AC 1) and `tags` (for filter-
     // search). The tag assertions below cover the latter.
-    expect(spies.traceCalls).toHaveLength(1);
-    expect(spies.traceCalls[0]).toMatchObject({
-      name: "evaluate",
+    const gens = await recordedGenerations();
+    expect(gens).toHaveLength(1);
+    const expectedMetadata = {
+      feature: "evaluate",
+      env: "dev",
+      promptVersion: ctx.promptVersion,
+      requestId: "req-1",
+      submissionId: "sub-xyz",
+      model: "claude-sonnet-4-6",
+      language: "es",
+      cefrLevel: "B1",
+      exerciseType: "cloze",
+    };
+    expect(gens[0]).toMatchObject({
+      type: "generation",
+      traceName: "evaluate",
       userId: "dev_user_001",
-      metadata: expect.objectContaining({
-        feature: "evaluate",
-        env: "dev",
-        promptVersion: ctx.promptVersion,
-        requestId: "req-1",
-        submissionId: "sub-xyz",
-        model: "claude-sonnet-4-6",
-        language: "es",
-        cefrLevel: "B1",
-        exerciseType: "cloze",
-      }),
+      traceMetadata: expectedMetadata,
+      metadata: expectedMetadata,
     });
     // v2 tag schema (`dimension:value`) — see `buildTraceTags` for why.
     // Each tag is a namespaced key:value pair so dashboards can both
     // filter (`tag matches language:*`) AND group by tag (each distinct
     // value becomes a breakdown bucket).
-    const tags = (spies.traceCalls[0] as { tags: string[] }).tags;
-    expect(tags).toEqual(
+    expect(gens[0].tags).toEqual(
       expect.arrayContaining([
         "feature:evaluate",
         "env:dev",
@@ -344,8 +383,7 @@ describe("Anthropic Proxy — messages.create", () => {
     );
 
     // Generation was created with the input payload.
-    expect(spies.genCalls).toHaveLength(1);
-    expect(spies.genCalls[0]).toMatchObject({
+    expect(gens[0]).toMatchObject({
       name: "evaluate",
       model: "claude-sonnet-4-6",
       input: {
@@ -358,12 +396,11 @@ describe("Anthropic Proxy — messages.create", () => {
       }),
     });
 
-    // Generation.end called with parsed tool_use output + four-bucket usage.
+    // The generation ended with parsed tool_use output + four-bucket usage.
     // `metadata.score` mirrors the numeric `score` from the tool input so
     // dashboards can compute `avg(metadata.score)` grouped by language
     // (user-progress metric — NOT a Langfuse Scores API value).
-    expect(spies.endCalls).toHaveLength(1);
-    expect(spies.endCalls[0]).toMatchObject({
+    expect(gens[0]).toMatchObject({
       output: { score: 0.8, feedback: "good" },
       usageDetails: {
         input: 100,
@@ -385,7 +422,6 @@ describe("Anthropic Proxy — messages.create", () => {
   });
 
   it("omits metadata.score when the tool input has no numeric `score` field (validate / generate / annotate)", async () => {
-    const spies = installLangfuseSpyMock();
     mocks.mockCreate.mockResolvedValueOnce({
       content: [
         {
@@ -408,14 +444,14 @@ describe("Anthropic Proxy — messages.create", () => {
         (client.messages.create as any)(makeRequest(VALIDATION_TOOL_NAME)),
     );
 
-    // `gen.end` is called but without a `metadata` key — confirms the
-    // guard `typeof === 'number'` doesn't fire on the absent field.
-    expect(spies.endCalls).toHaveLength(1);
-    expect(spies.endCalls[0]).not.toHaveProperty("metadata");
+    // Confirms the guard `typeof === 'number'` doesn't fire on the absent
+    // field.
+    const [gen] = await recordedGenerations();
+    expect(gen.output).toEqual({ ok: true, reason: null });
+    expect(gen.metadata).not.toHaveProperty("score");
   });
 
   it("disambiguates `feature` via TOOL_NAME_TO_FEATURE (validate tool inside generate scope)", async () => {
-    const spies = installLangfuseSpyMock();
     mocks.mockCreate.mockResolvedValueOnce({
       content: [{ type: "tool_use", id: "v", name: VALIDATION_TOOL_NAME, input: { ok: true } }],
       usage: { input_tokens: 1, output_tokens: 1 },
@@ -431,23 +467,21 @@ describe("Anthropic Proxy — messages.create", () => {
         (client.messages.create as any)(makeRequest(VALIDATION_TOOL_NAME)),
     );
 
-    expect(spies.traceCalls[0]).toMatchObject({ name: "validate" });
-    const tags = (spies.traceCalls[0] as { tags: string[] }).tags;
+    const [gen] = await recordedGenerations();
+    expect(gen.traceName).toBe("validate");
+    const tags = gen.tags;
     // v2 schema — namespaced. Also asserts cellKey landed as a tag so
     // dashboard 4 (per-cell rejection rate) can group by it.
     expect(tags).toContain("feature:validate");
     expect(tags).toContain("cellKey:es|B1|cloze");
     // Generate-side ALS metadata still passes through.
-    expect(spies.traceCalls[0]).toMatchObject({
-      metadata: expect.objectContaining({
-        jobId: "job-1",
-        cellKey: "es|B1|cloze",
-      }),
+    expect(gen.metadata).toMatchObject({
+      jobId: "job-1",
+      cellKey: "es|B1|cloze",
     });
   });
 
   it("finalizes with level=ERROR and re-throws when Claude throws", async () => {
-    const spies = installLangfuseSpyMock();
     mocks.mockCreate.mockRejectedValueOnce(new Error("upstream 503"));
 
     const client = createObservedClaudeClient("api-key");
@@ -459,26 +493,19 @@ describe("Anthropic Proxy — messages.create", () => {
       ),
     ).rejects.toThrow("upstream 503");
 
-    expect(spies.endCalls).toHaveLength(1);
-    expect(spies.endCalls[0]).toEqual({
+    const gens = await recordedGenerations();
+    expect(gens).toHaveLength(1);
+    expect(gens[0]).toMatchObject({
       level: "ERROR",
       statusMessage: "upstream 503",
     });
   });
 
   it("lets the Claude call resolve normally when the Langfuse SDK throws (Req 7 AC 2)", async () => {
-    // Trace creation throws — the Proxy must swallow and proceed.
-    vi.mocked(Langfuse).mockImplementationOnce(function (
-      this: {
-        flushAsync: () => Promise<void>;
-        trace: () => unknown;
-      },
-    ) {
-      this.flushAsync = vi.fn().mockResolvedValue(undefined);
-      this.trace = () => {
-        throw new Error("LF down");
-      };
-    });
+    // Starting the span throws — the Proxy must swallow and proceed.
+    otel.beforeStart = () => {
+      throw new Error("LF down");
+    };
     const ok = {
       content: [
         {
@@ -508,7 +535,6 @@ describe("Anthropic Proxy — messages.create", () => {
   });
 
   it("falls back to ALS feature and warns when tool name is unknown", async () => {
-    const spies = installLangfuseSpyMock();
     mocks.mockCreate.mockResolvedValueOnce({
       content: [],
       usage: { input_tokens: 1, output_tokens: 1 },
@@ -526,14 +552,13 @@ describe("Anthropic Proxy — messages.create", () => {
       }),
     );
 
-    expect(spies.traceCalls[0]).toMatchObject({ name: "evaluate" });
+    expect((await recordedGenerations())[0].traceName).toBe("evaluate");
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy.mock.calls[0][1]).toContain("submit_mystery_tool");
     warnSpy.mockRestore();
   });
 
   it("passes through when no ALS scope is set (no trace emitted)", async () => {
-    const spies = installLangfuseSpyMock();
     mocks.mockCreate.mockResolvedValueOnce({
       content: [],
       usage: { input_tokens: 1, output_tokens: 1 },
@@ -546,29 +571,14 @@ describe("Anthropic Proxy — messages.create", () => {
     const result = await (client.messages.create as any)(makeRequest());
 
     expect(result.usage.input_tokens).toBe(1);
-    expect(spies.traceCalls).toHaveLength(0);
+    expect(await recordedGenerations()).toHaveLength(0);
   });
 
   // -------------------------------------------------------------------------
   // Phase-2: onTraceCreated callback + promptFallback metadata
   // -------------------------------------------------------------------------
 
-  it("invokes onTraceCreated once with a non-null LangfuseTraceClient", async () => {
-    // Distinct mock that returns the trace object so we can compare
-    // identity. The callback should receive exactly this object.
-    const traceObj = {
-      id: "trace-abc",
-      generation: () => ({ end: () => {} }),
-    };
-    vi.mocked(Langfuse).mockImplementationOnce(function (
-      this: {
-        flushAsync: () => Promise<void>;
-        trace: () => unknown;
-      },
-    ) {
-      this.flushAsync = vi.fn().mockResolvedValue(undefined);
-      this.trace = () => traceObj;
-    });
+  it("invokes onTraceCreated once with the id of the exported trace", async () => {
     mocks.mockCreate.mockResolvedValueOnce({
       content: [
         {
@@ -590,11 +600,11 @@ describe("Anthropic Proxy — messages.create", () => {
     );
 
     expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback.mock.calls[0][0]).toBe(traceObj);
+    const [gen] = await recordedGenerations();
+    expect(callback).toHaveBeenCalledWith({ id: gen.traceId });
   });
 
   it("swallows a throwing onTraceCreated callback and warns once", async () => {
-    installLangfuseSpyMock();
     mocks.mockCreate.mockResolvedValueOnce({
       content: [
         {
@@ -629,7 +639,6 @@ describe("Anthropic Proxy — messages.create", () => {
   });
 
   it("surfaces ctx.promptFallback=true as trace metadata (Req 4 AC 2)", async () => {
-    const spies = installLangfuseSpyMock();
     mocks.mockCreate.mockResolvedValueOnce({
       content: [
         {
@@ -649,14 +658,11 @@ describe("Anthropic Proxy — messages.create", () => {
       (client.messages.create as any)(makeRequest()),
     );
 
-    expect(spies.traceCalls).toHaveLength(1);
-    expect(spies.traceCalls[0]).toMatchObject({
-      metadata: expect.objectContaining({ promptFallback: true }),
-    });
+    const [gen] = await recordedGenerations();
+    expect(gen.metadata).toMatchObject({ promptFallback: true });
   });
 
-  it("forwards ctx.promptClient to trace.generation as `prompt` so Langfuse links the prompt entry", async () => {
-    const spies = installLangfuseSpyMock();
+  it("links the generation to the prompt entry in ctx.promptClient", async () => {
     mocks.mockCreate.mockResolvedValueOnce({
       content: [
         {
@@ -670,8 +676,7 @@ describe("Anthropic Proxy — messages.create", () => {
       stop_reason: "tool_use",
     });
 
-    // Stub: any object satisfies the `prompt` slot (Langfuse SDK uses it
-    // for identity, not introspection). Cast keeps the test stub from
+    // Stub: the SDK only reads `name` + `version` (and `isFallback`). Cast keeps the test stub from
     // re-implementing TextPromptClient's full surface.
     const fakePromptClient = { name: "evaluate-system-prompt", version: 7 };
 
@@ -684,12 +689,13 @@ describe("Anthropic Proxy — messages.create", () => {
         (client.messages.create as any)(makeRequest()),
     );
 
-    expect(spies.genCalls).toHaveLength(1);
-    expect(spies.genCalls[0]).toMatchObject({ prompt: fakePromptClient });
+    expect((await recordedGenerations())[0]).toMatchObject({
+      promptName: "evaluate-system-prompt",
+      promptVersion: 7,
+    });
   });
 
-  it("omits the `prompt` field on the generation when ctx.promptClient is null (fallback / override path)", async () => {
-    const spies = installLangfuseSpyMock();
+  it("records no prompt link when ctx.promptClient is null (fallback / override path)", async () => {
     mocks.mockCreate.mockResolvedValueOnce({
       content: [
         {
@@ -709,10 +715,29 @@ describe("Anthropic Proxy — messages.create", () => {
       (client.messages.create as any)(makeRequest()),
     );
 
-    expect(spies.genCalls).toHaveLength(1);
-    // Langfuse rejects an explicit `null` for `prompt`; we must omit the
-    // key entirely. The fallback-path trace stays valid with no link.
-    expect(spies.genCalls[0]).not.toHaveProperty("prompt");
+    const gens = await recordedGenerations();
+    expect(gens).toHaveLength(1);
+    expect(gens[0].promptName).toBeUndefined();
+  });
+
+  it("records two calls in one scope as two separate traces", async () => {
+    const ok = {
+      content: [],
+      usage: { input_tokens: 1, output_tokens: 1 },
+      stop_reason: "end_turn",
+    };
+    mocks.mockCreate.mockResolvedValue(ok);
+    const client = createObservedClaudeClient("api-key");
+    await withLlmTrace(makeCtx(), async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const create = client.messages.create as any;
+      await create(makeRequest());
+      await create(makeRequest(VALIDATION_TOOL_NAME));
+    });
+
+    const gens = await recordedGenerations();
+    expect(gens.map((g) => g.traceName)).toEqual(["evaluate", "validate"]);
+    expect(gens[0].traceId).not.toBe(gens[1].traceId);
   });
 });
 
@@ -789,7 +814,6 @@ describe("Anthropic Proxy — messages.stream", () => {
   });
 
   it("yields events unchanged AND finalizes generation with collected items + usage", async () => {
-    const spies = installLangfuseSpyMock();
     const events = buildFlaggedDeltas(3);
     const finalMsg = {
       stop_reason: "tool_use",
@@ -821,14 +845,9 @@ describe("Anthropic Proxy — messages.stream", () => {
     expect(yielded).toEqual(events);
 
     // Exactly one generation finalized with the three items + usage.
-    expect(spies.endCalls).toHaveLength(1);
-    const endBody = spies.endCalls[0] as {
-      output: unknown[];
-      usageDetails: Record<string, number>;
-      costDetails: Record<string, number>;
-      metadata: { flaggedCount: number; stop_reason: string };
-      level?: string;
-    };
+    const gens = await recordedGenerations();
+    expect(gens).toHaveLength(1);
+    const endBody = gens[0];
     expect(endBody.output).toHaveLength(3);
     expect(endBody.usageDetails).toEqual({
       input: 100,
@@ -842,7 +861,6 @@ describe("Anthropic Proxy — messages.stream", () => {
   });
 
   it("finalizes with level=WARNING when stop_reason is max_tokens (Req 5 AC 2)", async () => {
-    const spies = installLangfuseSpyMock();
     const events = buildFlaggedDeltas(2);
     const finalMsg = {
       stop_reason: "max_tokens",
@@ -864,12 +882,9 @@ describe("Anthropic Proxy — messages.stream", () => {
       }
     });
 
-    expect(spies.endCalls).toHaveLength(1);
-    const endBody = spies.endCalls[0] as {
-      level: string;
-      metadata: { stop_reason: string; flaggedCount: number };
-      statusMessage?: string;
-    };
+    const gens = await recordedGenerations();
+    expect(gens).toHaveLength(1);
+    const endBody = gens[0];
     expect(endBody.level).toBe("WARNING");
     expect(endBody.metadata.stop_reason).toBe("max_tokens");
     expect(endBody.metadata.flaggedCount).toBe(2);
@@ -877,7 +892,6 @@ describe("Anthropic Proxy — messages.stream", () => {
   });
 
   it("finalizes with level=WARNING + client_disconnect on abort (design Scenario 4)", async () => {
-    const spies = installLangfuseSpyMock();
     const events = buildFlaggedDeltas(1);
     const abortError = Object.assign(new Error("Request aborted"), {
       name: "AbortError",
@@ -904,12 +918,9 @@ describe("Anthropic Proxy — messages.stream", () => {
       }),
     ).rejects.toThrow("Request aborted");
 
-    expect(spies.endCalls).toHaveLength(1);
-    const endBody = spies.endCalls[0] as {
-      level: string;
-      statusMessage: string;
-      metadata: { flaggedCount: number };
-    };
+    const gens = await recordedGenerations();
+    expect(gens).toHaveLength(1);
+    const endBody = gens[0];
     expect(endBody.level).toBe("WARNING");
     expect(endBody.statusMessage).toBe("client_disconnect");
     // Partial collected list — one item was teed before the abort.
@@ -917,7 +928,6 @@ describe("Anthropic Proxy — messages.stream", () => {
   });
 
   it("finalizes only once even when both iteration end AND finalMessage() are awaited", async () => {
-    const spies = installLangfuseSpyMock();
     const events = buildFlaggedDeltas(1);
     const finalMsg = {
       stop_reason: "tool_use",
@@ -941,7 +951,7 @@ describe("Anthropic Proxy — messages.stream", () => {
       await stream.finalMessage();
     });
 
-    expect(spies.endCalls).toHaveLength(1);
+    expect(await recordedGenerations()).toHaveLength(1);
   });
 });
 
@@ -954,41 +964,62 @@ describe("getLangfuse", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     expect(getLangfuse()).toBeNull();
     expect(warnSpy).not.toHaveBeenCalled();
-    expect(vi.mocked(Langfuse)).not.toHaveBeenCalled();
+    expect(vi.mocked(LangfuseClient)).not.toHaveBeenCalled();
     warnSpy.mockRestore();
   });
 
   it("returns null when only the public key is set", () => {
     process.env.LANGFUSE_PUBLIC_KEY = "pk-only";
     expect(getLangfuse()).toBeNull();
-    expect(vi.mocked(Langfuse)).not.toHaveBeenCalled();
+    expect(vi.mocked(LangfuseClient)).not.toHaveBeenCalled();
   });
 
-  it("constructs Langfuse with the right config when both keys are set", () => {
+  it("constructs the client and span processor with the right config when both keys are set", () => {
     process.env.LANGFUSE_PUBLIC_KEY = "pk-test";
     process.env.LANGFUSE_SECRET_KEY = "sk-test";
     process.env.LANGFUSE_BASE_URL = "https://lf.example.com";
-    process.env.LANGFUSE_SAMPLE_RATE = "0.5";
     const result = getLangfuse();
     expect(result).not.toBeNull();
-    expect(vi.mocked(Langfuse)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(Langfuse)).toHaveBeenCalledWith({
+    expect(vi.mocked(LangfuseClient)).toHaveBeenCalledTimes(1);
+    const connection = {
       publicKey: "pk-test",
       secretKey: "sk-test",
       baseUrl: "https://lf.example.com",
-      sampleRate: 0.5,
-      enabled: false,
-    });
+    };
+    expect(vi.mocked(LangfuseClient)).toHaveBeenCalledWith(connection);
+    expect(vi.mocked(LangfuseSpanProcessor)).toHaveBeenCalledWith(
+      expect.objectContaining({ ...connection, exportMode: "immediate" }),
+    );
   });
 
-  it("turns trace ingestion back on only with LANGFUSE_TRACING_ENABLED=true", () => {
+  it("LANGFUSE_TRACING_ENABLED=false turns off tracing but keeps the prompt client", async () => {
     process.env.LANGFUSE_PUBLIC_KEY = "pk-test";
     process.env.LANGFUSE_SECRET_KEY = "sk-test";
-    process.env.LANGFUSE_TRACING_ENABLED = "true";
-    getLangfuse();
-    expect(vi.mocked(Langfuse)).toHaveBeenCalledWith(
-      expect.objectContaining({ enabled: true }),
+    process.env.LANGFUSE_TRACING_ENABLED = "false";
+    mocks.mockCreate.mockResolvedValueOnce({ content: [] });
+
+    const client = createObservedClaudeClient("api-key");
+    await withLlmTrace(makeCtx(), () =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (client.messages.create as any)(makeRequest()),
     );
+
+    expect(getLangfuse()).not.toBeNull();
+    expect(vi.mocked(LangfuseSpanProcessor)).not.toHaveBeenCalled();
+    expect(await recordedGenerations()).toHaveLength(0);
+  });
+
+  it("keeps the prompt client and warns once when tracing setup throws", () => {
+    process.env.LANGFUSE_PUBLIC_KEY = "pk";
+    process.env.LANGFUSE_SECRET_KEY = "sk";
+    vi.mocked(LangfuseSpanProcessor).mockImplementationOnce(function () {
+      throw new Error("simulated tracing failure");
+    });
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(getLangfuse()).not.toBeNull();
+    expect(createObservedClaudeClient("x")).toBeInstanceOf(Anthropic);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    warnSpy.mockRestore();
   });
 
   it("memoizes — subsequent calls do not reconstruct", () => {
@@ -997,24 +1028,30 @@ describe("getLangfuse", () => {
     const a = getLangfuse();
     const b = getLangfuse();
     expect(a).toBe(b);
-    expect(vi.mocked(Langfuse)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(LangfuseClient)).toHaveBeenCalledTimes(1);
   });
 
   it("memoizes the keys-missing decision too (does not re-check env)", () => {
     // Two consecutive calls with no keys: still no Langfuse construction.
     expect(getLangfuse()).toBeNull();
     expect(getLangfuse()).toBeNull();
-    expect(vi.mocked(Langfuse)).not.toHaveBeenCalled();
+    expect(vi.mocked(LangfuseClient)).not.toHaveBeenCalled();
   });
 
-  it("ignores invalid LANGFUSE_SAMPLE_RATE values (falls back to SDK default)", () => {
+  it.each([
+    ["0", 0],
+    ["not-a-number", 1],
+  ])("LANGFUSE_SAMPLE_RATE=%s records %i of 1 traces", async (rate, count) => {
     process.env.LANGFUSE_PUBLIC_KEY = "pk";
     process.env.LANGFUSE_SECRET_KEY = "sk";
-    process.env.LANGFUSE_SAMPLE_RATE = "not-a-number";
-    getLangfuse();
-    expect(vi.mocked(Langfuse)).toHaveBeenCalledWith(
-      expect.objectContaining({ sampleRate: undefined }),
+    process.env.LANGFUSE_SAMPLE_RATE = rate;
+    mocks.mockCreate.mockResolvedValueOnce({ content: [] });
+    const client = createObservedClaudeClient("api-key");
+    await withLlmTrace(makeCtx(), () =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (client.messages.create as any)(makeRequest()),
     );
+    expect(await recordedGenerations()).toHaveLength(count);
   });
 
   it("returns null and warns once when the Langfuse constructor throws", () => {
@@ -1024,7 +1061,7 @@ describe("getLangfuse", () => {
     // "did not use 'function' or 'class'" console.warn (which would
     // inflate the spy count below). Same pattern in the __resetForTests
     // case further down.
-    vi.mocked(Langfuse).mockImplementationOnce(function () {
+    vi.mocked(LangfuseClient).mockImplementationOnce(function () {
       throw new Error("simulated init failure");
     });
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -1042,10 +1079,10 @@ describe("getLangfuse", () => {
     process.env.LANGFUSE_PUBLIC_KEY = "pk";
     process.env.LANGFUSE_SECRET_KEY = "sk";
     getLangfuse();
-    expect(vi.mocked(Langfuse)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(LangfuseClient)).toHaveBeenCalledTimes(1);
     __resetForTests();
     getLangfuse();
-    expect(vi.mocked(Langfuse)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(LangfuseClient)).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -1270,29 +1307,21 @@ describe("flushObservability", () => {
     expect(LANGFUSE_FLUSH_TIMEOUT_MS).toBe(200);
   });
 
-  it("calls Langfuse.flushAsync when the singleton exists", async () => {
-    const flushAsync = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(Langfuse).mockImplementationOnce(function (
-      this: { flushAsync: typeof flushAsync },
-    ) {
-      this.flushAsync = flushAsync;
-    });
+  it("flushes the span processor when tracing is on", async () => {
+    const forceFlush = vi.fn().mockResolvedValue(undefined);
+    otel.forceFlush = forceFlush;
     process.env.LANGFUSE_PUBLIC_KEY = "pk";
     process.env.LANGFUSE_SECRET_KEY = "sk";
-    getLangfuse(); // instantiate the singleton
+    getLangfuse(); // registers the provider
 
     await flushObservability();
-    expect(flushAsync).toHaveBeenCalledTimes(1);
+    expect(forceFlush).toHaveBeenCalledTimes(1);
   });
 
-  it("returns within `timeoutMs` even when flushAsync hangs (Req 6 AC 5)", async () => {
-    // flushAsync never resolves — `Promise.race` against the timeout
+  it("returns within `timeoutMs` even when the flush hangs (Req 6 AC 5)", async () => {
+    // The flush never resolves — `Promise.race` against the timeout
     // must still let `flushObservability` return.
-    vi.mocked(Langfuse).mockImplementationOnce(function (
-      this: { flushAsync: () => Promise<void> },
-    ) {
-      this.flushAsync = () => new Promise<void>(() => {});
-    });
+    otel.forceFlush = () => new Promise<void>(() => {});
     process.env.LANGFUSE_PUBLIC_KEY = "pk";
     process.env.LANGFUSE_SECRET_KEY = "sk";
     getLangfuse();
@@ -1304,12 +1333,8 @@ describe("flushObservability", () => {
     expect(elapsed).toBeLessThan(200);
   });
 
-  it("swallows flushAsync errors so observability never breaks the request (Req 7 AC 3)", async () => {
-    vi.mocked(Langfuse).mockImplementationOnce(function (
-      this: { flushAsync: () => Promise<void> },
-    ) {
-      this.flushAsync = vi.fn().mockRejectedValue(new Error("network down"));
-    });
+  it("swallows flush errors so observability never breaks the request (Req 7 AC 3)", async () => {
+    otel.forceFlush = () => Promise.reject(new Error("network down"));
     process.env.LANGFUSE_PUBLIC_KEY = "pk";
     process.env.LANGFUSE_SECRET_KEY = "sk";
     getLangfuse();
@@ -1320,8 +1345,36 @@ describe("flushObservability", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     await expect(flushObservability()).resolves.toBeUndefined();
     expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0][0]).toContain("flushAsync failed");
+    expect(warnSpy.mock.calls[0][1]).toContain("flush failed");
     warnSpy.mockRestore();
+  });
+});
+
+describe("export failures", () => {
+  it("warns once when Langfuse rejects spans", async () => {
+    process.env.LANGFUSE_PUBLIC_KEY = "pk";
+    process.env.LANGFUSE_SECRET_KEY = "sk";
+    mocks.mockCreate.mockResolvedValue({ content: [] });
+    const gone = new Error("410 Gone");
+    const exportSpy = vi
+      .spyOn(otel.exporter!, "export")
+      .mockImplementation((_spans, done) => done({ code: 1, error: gone }));
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const client = createObservedClaudeClient("api-key");
+    await withLlmTrace(makeCtx(), async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const create = client.messages.create as any;
+      await create(makeRequest());
+      await create(makeRequest());
+    });
+    await flushObservability();
+
+    expect(exportSpy).toHaveBeenCalledTimes(2);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0][1]).toContain("export failed");
+    warnSpy.mockRestore();
+    exportSpy.mockRestore();
   });
 });
 
@@ -1335,7 +1388,7 @@ describe("__resetForTests", () => {
     process.env.LANGFUSE_SECRET_KEY = "sk";
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
-    vi.mocked(Langfuse).mockImplementationOnce(function () {
+    vi.mocked(LangfuseClient).mockImplementationOnce(function () {
       throw new Error("first failure");
     });
     getLangfuse();
@@ -1343,7 +1396,7 @@ describe("__resetForTests", () => {
 
     __resetForTests();
 
-    vi.mocked(Langfuse).mockImplementationOnce(function () {
+    vi.mocked(LangfuseClient).mockImplementationOnce(function () {
       throw new Error("second failure");
     });
     getLangfuse();

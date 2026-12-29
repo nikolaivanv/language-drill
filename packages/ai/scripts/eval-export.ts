@@ -17,7 +17,7 @@
  *
  * Tag schema (set by Phase-1's `buildTraceMetadata`, dimension:value
  * convention): `feature:evaluate`, `language:<code>`, `cefrLevel:<level>`.
- * Langfuse `api.traceList({tags})` AND-matches the array, so optional
+ * The trace-tag filter AND-matches the array, so optional
  * --language / --cefr narrow the population without code branches.
  *
  * Sampling: uniform-random over the fetched population. `--seed` makes a
@@ -35,7 +35,7 @@ import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 
 import { eq } from "drizzle-orm";
-import type { Langfuse } from "langfuse";
+import type { LangfuseClient } from "@langfuse/client";
 
 import {
   type Db,
@@ -52,14 +52,14 @@ import { getLangfuse } from "../src/index.js";
 // ---------------------------------------------------------------------------
 
 /**
- * Build the tag filter for `api.traceList`. The exporter always pins
+ * Build the trace-tag filter. The exporter always pins
  * `feature:evaluate` so only the eval surface is sampled. `--language`
  * and `--cefr` are optional narrowing dimensions; absent → no extra
  * filter (the full evaluate population is the candidate pool).
  *
- * Tag values are normalised the same way Phase-1's `buildTraceMetadata`
- * emits them: language codes uppercased (`ES`, `DE`, `TR`); CEFR levels
- * uppercased (`A1`..`C2`). Mismatches between caller casing and trace
+ * Tag values are normalised the same way `buildTraceTags` in
+ * `observability.ts` emits them: language codes lowercased (`es`, `de`, `tr`);
+ * CEFR levels uppercased (`A1`..`C2`). Mismatches between caller casing and trace
  * casing would silently return zero traces.
  */
 export function buildTagFilter(opts: {
@@ -68,7 +68,7 @@ export function buildTagFilter(opts: {
 }): string[] {
   const tags: string[] = ["feature:evaluate"];
   if (opts.language !== undefined && opts.language !== "") {
-    tags.push(`language:${opts.language.toUpperCase()}`);
+    tags.push(`language:${opts.language.toLowerCase()}`);
   }
   if (opts.cefr !== undefined && opts.cefr !== "") {
     tags.push(`cefrLevel:${opts.cefr.toUpperCase()}`);
@@ -124,7 +124,7 @@ export function uniformSample<T>(
 }
 
 // ---------------------------------------------------------------------------
-// Trace fetch — paginated traceList
+// Trace fetch — paginated observations
 // ---------------------------------------------------------------------------
 
 /**
@@ -132,37 +132,41 @@ export function uniformSample<T>(
  * a stub without spinning up the full Langfuse client.
  */
 export type LangfuseTraceApi = {
-  api: Pick<Langfuse["api"], "traceList" | "datasetItemsList">;
+  api: {
+    observations: Pick<LangfuseClient["api"]["observations"], "getMany">;
+  };
 };
 
 /**
- * One fetched trace row from `api.traceList`. We rely only on `id` +
- * `metadata` + `timestamp` downstream; the rest is passed through as-is
- * to task 23's dataset-item builder.
+ * One evaluated submission, read from its generation row. `id` is the TRACE
+ * id. We rely only on `id` + `metadata` + `output` downstream.
  */
 export type FetchedTrace = {
   id: string;
-  timestamp?: string;
   metadata?: Record<string, unknown> | null;
-} & Record<string, unknown>;
+  output?: unknown;
+};
 
-// Langfuse Cloud caps `/api/public/traces?limit` server-side. Empirically
-// `limit=1000` returns HTTP 400 ("Bad Request") even though the SDK type
-// accepts it; the SDK's own `traceList` docstring hedges: "If you encounter
-// api issues due to too large page sizes, try to reduce the limit."
-// 100 matches the bootstrap-prompts list call and is well within accepted
-// bounds. The paginator below already loops, so the only cost of a smaller
-// page is one extra HTTP request per ~100 traces fetched.
-export const TRACE_LIST_PAGE_SIZE = 100;
+export const OBSERVATIONS_PAGE_SIZE = 100;
+
+/** The API returns input/output as raw strings; decode JSON where it is JSON. */
+function parseOutput(raw: unknown): unknown {
+  if (typeof raw !== "string") return raw;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+}
 
 /**
- * Walks `langfuse.api.traceList` from page 1 forward until the API stops
- * returning full pages. Returns the concatenated trace list — order is
- * whatever the API gave us (typically newest first), which is fine: the
- * sampler reorders.
+ * Fetch every generation whose trace carries all of `tags` in the window.
+ * Langfuse retired the trace-list endpoint (2026-11-16); each evaluate call
+ * records exactly one generation, so generations map 1:1 to traces.
  *
- * `meta.totalPages` is the documented truth but a short last page is the
- * tighter guarantee (and works if the API ever stops surfacing totals).
+ * Follows `meta.cursor` until it is absent — a page may be short or even
+ * empty while more pages remain. Order is whatever the API gave us, which is
+ * fine: the sampler reorders.
  */
 export async function fetchAllEvaluateTraces(opts: {
   langfuse: LangfuseTraceApi;
@@ -171,23 +175,36 @@ export async function fetchAllEvaluateTraces(opts: {
   toTimestamp: string;
 }): Promise<FetchedTrace[]> {
   const all: FetchedTrace[] = [];
-  let page = 1;
-  // Hard upper bound on pages so a misbehaving API can't loop us forever
-  // — 1_000_000 traces (1000 × 1000 pages) is way past anything the eval
-  // workflow would ever need.
+  let cursor: string | undefined;
+  // Hard upper bound on pages so a misbehaving API can't loop us forever.
   const MAX_PAGES = 1000;
-  while (page <= MAX_PAGES) {
-    const response = await opts.langfuse.api.traceList({
-      tags: opts.tags,
-      fromTimestamp: opts.fromTimestamp,
-      toTimestamp: opts.toTimestamp,
-      page,
-      limit: TRACE_LIST_PAGE_SIZE,
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const response = await opts.langfuse.api.observations.getMany({
+      fields: "core,basic,io,metadata",
+      type: "GENERATION",
+      fromStartTime: opts.fromTimestamp,
+      toStartTime: opts.toTimestamp,
+      filter: JSON.stringify([
+        {
+          type: "arrayOptions",
+          column: "traceTags",
+          operator: "all of",
+          value: opts.tags,
+        },
+      ]),
+      limit: OBSERVATIONS_PAGE_SIZE,
+      ...(cursor !== undefined ? { cursor } : {}),
     });
-    const data = (response.data ?? []) as FetchedTrace[];
-    all.push(...data);
-    if (data.length < TRACE_LIST_PAGE_SIZE) break;
-    page++;
+    for (const row of response.data) {
+      if (row.traceId === null) continue;
+      all.push({
+        id: row.traceId,
+        metadata: row.metadata,
+        output: parseOutput(row.output),
+      });
+    }
+    cursor = response.meta.cursor ?? undefined;
+    if (cursor === undefined) break;
   }
   return all;
 }
@@ -201,15 +218,25 @@ export async function fetchAllEvaluateTraces(opts: {
  * `LangfuseTraceApi` so a single test stub covers both fetch and write.
  */
 export type LangfuseDatasetApi = LangfuseTraceApi & {
-  createDataset: (
-    input: string | { name: string; description?: string; metadata?: unknown },
-  ) => Promise<unknown>;
-  createDatasetItem: (body: {
-    datasetName: string;
-    input?: unknown;
-    expectedOutput?: unknown;
-    metadata?: unknown;
-  }) => Promise<unknown>;
+  api: {
+    datasets: { create: (input: { name: string }) => Promise<unknown> };
+    datasetItems: {
+      list: (query: {
+        datasetName: string;
+        limit: number;
+        page: number;
+      }) => Promise<{
+        data: ReadonlyArray<{ metadata?: unknown }>;
+        meta: { totalPages: number };
+      }>;
+      create: (body: {
+        datasetName: string;
+        input?: unknown;
+        expectedOutput?: unknown;
+        metadata?: unknown;
+      }) => Promise<unknown>;
+    };
+  };
 };
 
 /**
@@ -321,7 +348,7 @@ export function extractTraceMetadata(trace: FetchedTrace): TraceMetadataPick {
 }
 
 /**
- * Cap on items-pagination loops. Same shape as `TRACE_LIST_PAGE_SIZE`: 100
+ * Cap on items-pagination loops. 100
  * per page (Langfuse Cloud's accepted bound) × a 50-page hard cap = 5000
  * items before we bail, far past any realistic eval dataset.
  */
@@ -332,22 +359,11 @@ const DATASET_ITEMS_PAGE_CAP = 50;
  * Get-or-create the named Langfuse dataset, returning every existing item
  * (or an empty list when freshly created).
  *
- * We deliberately do NOT use the SDK's `getDataset` helper to "check
- * existence" first. That method is buggy on missing datasets in
- * `langfuse-core@3.38.20`: when the dataset doesn't exist, the SDK logs
- * the 404 to stderr and then crashes downstream with
- * `TypeError: itemsResponse.data is not iterable` because it tries to
- * iterate `_getDatasetItems(...).data` on a path that already 404'd. See
- * `langfuse-core/lib/index.cjs.js:1910-1925`.
+ *   1. `datasets.create({name})` unconditionally — the endpoint upserts, so
+ *      it is safe to re-run.
+ *   2. Paginate `datasetItems.list({datasetName, …})`.
  *
- * Instead:
- *   1. `createDataset({name})` unconditionally. The SDK docs the endpoint
- *      as "Upserts the dataset if it already exists" — idempotent, safe
- *      to re-run.
- *   2. Paginate `api.datasetItemsList({datasetName, …})` directly, which
- *      throws cleanly on real errors.
- *
- * `createDataset` failures propagate (Scenario d — CLI exits non-zero).
+ * `datasets.create` failures propagate (Scenario d — CLI exits non-zero).
  * Item-fetch failures also propagate; we'd rather fail loudly than write
  * to a dataset we can't dedupe against.
  */
@@ -355,12 +371,12 @@ export async function getOrCreateDataset(
   langfuse: LangfuseDatasetApi,
   name: string,
 ): Promise<{ existingItems: ReadonlyArray<{ metadata?: unknown }> }> {
-  await langfuse.createDataset({ name });
+  await langfuse.api.datasets.create({ name });
 
   const items: Array<{ metadata?: unknown }> = [];
   let page = 1;
   for (let i = 0; i < DATASET_ITEMS_PAGE_CAP; i++) {
-    const resp = await langfuse.api.datasetItemsList({
+    const resp = await langfuse.api.datasetItems.list({
       datasetName: name,
       limit: DATASET_ITEMS_PAGE_SIZE,
       page,
@@ -503,7 +519,7 @@ export async function writeSampledTracesToDataset(opts: {
     };
 
     try {
-      await langfuse.createDatasetItem(datasetItemBody);
+      await langfuse.api.datasetItems.create(datasetItemBody);
       created.push(submissionId);
     } catch (err) {
       log(
@@ -532,7 +548,7 @@ export type EvalExportArgs = {
 };
 
 export type EvalExportSamplingResult = {
-  /** Total traces returned by `traceList` for the filter. */
+  /** Total traces fetched for the filter. */
   fetchedCount: number;
   /** Sampled subset (size = min(sample, fetched)). */
   sampled: FetchedTrace[];
@@ -620,7 +636,7 @@ export async function runEvalExport(opts: {
 }
 
 // ---------------------------------------------------------------------------
-// Date normalization — Langfuse's traceList expects ISO-8601 date-time
+// Date normalization — Langfuse's API expects ISO-8601 date-time
 // ---------------------------------------------------------------------------
 
 /**
@@ -780,32 +796,12 @@ async function main(): Promise<void> {
   }
 }
 
-/**
- * The Langfuse SDK throws a `Response` object on non-2xx replies. `Response`'s
- * default toString prints `[object Response]` and Node's util.inspect shows
- * the public getters (status, headers, etc.) but NOT the body — which is
- * where the actual error message lives. Read it once before exiting so the
- * operator sees something they can act on.
- */
-async function formatError(err: unknown): Promise<string> {
-  if (err instanceof Response) {
-    let body: string;
-    try {
-      body = await err.text();
-    } catch {
-      body = "<unable to read response body>";
-    }
-    return `HTTP ${err.status} ${err.statusText} from ${err.url}\n  body: ${body}`;
-  }
-  return err instanceof Error ? `${err.message}\n${err.stack ?? ""}` : String(err);
-}
-
 const isMain =
   process.argv[1] !== undefined &&
   fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
-  main().catch(async (err) => {
-    console.error("[eval-export] unhandled failure:", await formatError(err));
+  main().catch((err) => {
+    console.error("[eval-export] unhandled failure:", err);
     process.exit(1);
   });
 }

@@ -123,7 +123,7 @@ export async function pushDriftedPrompts(
     // failure here only costs us the log line.
     let priorVersion: number | string = "unknown";
     try {
-      const live = await langfuse.getPrompt(entry.name, undefined, {
+      const live = await langfuse.prompt.get(entry.name, {
         label: PROMPT_LABEL_PRODUCTION,
         cacheTtlSeconds: 0,
       });
@@ -151,7 +151,7 @@ export async function pushDriftedPrompts(
     }
 
     try {
-      await langfuse.createPrompt({
+      await langfuse.prompt.create({
         name: entry.name,
         prompt: entry.text,
         labels: [PROMPT_LABEL_PRODUCTION],
@@ -214,9 +214,6 @@ async function main(): Promise<void> {
   }
 
   const result = await pushDriftedPrompts({ langfuse: lf, dryRun });
-
-  // Flush buffered SDK events before the process exits.
-  await lf.flushAsync?.();
 
   console.log(
     `\nSummary: ${dryRun ? "would push" : "pushed"}=${result.pushed.length} ` +
