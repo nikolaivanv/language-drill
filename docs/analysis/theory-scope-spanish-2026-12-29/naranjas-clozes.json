@@ -1,0 +1,104 @@
+[
+ {
+  "id": "bf6b2ced-ba89-5597-9546-ea1b2fe70582",
+  "before_md5": "fc9142cd7932252d01da3fcbb532afd1",
+  "after_md5": "be24399632e1db1c7288d52741d2ab87",
+  "before": {
+   "type": "cloze",
+   "seedWord": "invariable-compound-colour-adjectives",
+   "instructions": "Fill in the blank with the correct form of the adjective in parentheses.",
+   "correctAnswer": "naranja",
+   "realizedVariant": "invariable-compound-colour-adjectives",
+   "glossEn": "I bought five orange T-shirts for my children at the shop.",
+   "sentence": "En la tienda compré cinco camisetas ___ para mis hijos. (naranja)",
+   "_dedupKey": "en la tienda compre cinco camisetas ___ para mis hijos. (naranja)",
+   "topicHint": "shopping"
+  },
+  "after": {
+   "type": "cloze",
+   "seedWord": "invariable-compound-colour-adjectives",
+   "instructions": "Fill in the blank with the correct form of the adjective in parentheses.",
+   "correctAnswer": "naranja",
+   "realizedVariant": "invariable-compound-colour-adjectives",
+   "glossEn": "I bought five orange T-shirts for my children at the shop.",
+   "sentence": "En la tienda compré cinco camisetas ___ para mis hijos. (naranja)",
+   "_dedupKey": "en la tienda compre cinco camisetas ___ para mis hijos. (naranja)",
+   "topicHint": "shopping",
+   "acceptableAnswers": [
+    "naranjas"
+   ]
+  }
+ },
+ {
+  "id": "b96b237b-bcc2-5121-8f46-e06d32204124",
+  "before_md5": "2a1efa4a1e92df53c24cc3fdddc91f19",
+  "after_md5": "ce073d14c2679a5381167753b6c57c0f",
+  "before": {
+   "type": "cloze",
+   "seedWord": "invariable-compound-colour-adjectives",
+   "instructions": "Fill in the blank with the correct form of the adjective in parentheses.",
+   "correctAnswer": "naranja",
+   "realizedVariant": "invariable-compound-colour-adjectives",
+   "glossEn": "The students have to buy three orange folders for the art class.",
+   "options": [
+    "naranja",
+    "naranjas",
+    "naranjal",
+    "naranjada"
+   ],
+   "sentence": "Los estudiantes tienen que comprar tres carpetas ___ para la clase de arte. (naranja)",
+   "_dedupKey": "los estudiantes tienen que comprar tres carpetas ___ para la clase de arte. (naranja)",
+   "topicHint": "education"
+  },
+  "after": {
+   "type": "cloze",
+   "seedWord": "invariable-compound-colour-adjectives",
+   "instructions": "Fill in the blank with the correct form of the adjective in parentheses.",
+   "correctAnswer": "naranja",
+   "realizedVariant": "invariable-compound-colour-adjectives",
+   "glossEn": "The students have to buy three orange folders for the art class.",
+   "options": [
+    "naranja",
+    "anaranjada",
+    "naranjal",
+    "naranjada"
+   ],
+   "sentence": "Los estudiantes tienen que comprar tres carpetas ___ para la clase de arte. (naranja)",
+   "_dedupKey": "los estudiantes tienen que comprar tres carpetas ___ para la clase de arte. (naranja)",
+   "topicHint": "education",
+   "acceptableAnswers": [
+    "naranjas"
+   ]
+  }
+ },
+ {
+  "id": "d8099fc8-a5e2-5656-8b2c-261a5e85fd0b",
+  "before_md5": "a7037861736ccfe5b8bfe3bb90011ef5",
+  "after_md5": "41895de74f83b7bb423972504e26a230",
+  "before": {
+   "type": "cloze",
+   "seedWord": "invariable-compound-colour-adjectives",
+   "instructions": "Fill in the blank with the correct form of the adjective in parentheses.",
+   "correctAnswer": "naranja",
+   "realizedVariant": "invariable-compound-colour-adjectives",
+   "glossEn": "In the living room there are two orange sofas that go very well with the walls.",
+   "sentence": "En el salón hay dos sofás ___ que combinan muy bien con las paredes. (naranja)",
+   "_dedupKey": "en el salon hay dos sofas ___ que combinan muy bien con las paredes. (naranja)",
+   "topicHint": "home"
+  },
+  "after": {
+   "type": "cloze",
+   "seedWord": "invariable-compound-colour-adjectives",
+   "instructions": "Fill in the blank with the correct form of the adjective in parentheses.",
+   "correctAnswer": "naranja",
+   "realizedVariant": "invariable-compound-colour-adjectives",
+   "glossEn": "In the living room there are two orange sofas that go very well with the walls.",
+   "sentence": "En el salón hay dos sofás ___ que combinan muy bien con las paredes. (naranja)",
+   "_dedupKey": "en el salon hay dos sofas ___ que combinan muy bien con las paredes. (naranja)",
+   "topicHint": "home",
+   "acceptableAnswers": [
+    "naranjas"
+   ]
+  }
+ }
+]
