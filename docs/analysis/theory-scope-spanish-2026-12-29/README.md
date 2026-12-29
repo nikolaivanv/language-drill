@@ -25,5 +25,8 @@ Rollback: set `content_json` to `content` from `before.json`, guarded on `after_
 
 - Fixed in the same PR: `*se le acercó` was listed as an error in all cases. Butt &
   Benjamin 14.6.1 rejects it for things but quotes it for people (colloquial).
-- Open: `*tres botones naranjas` is listed as an error. Butt & Benjamin 5.2.4 says the
-  plural exists but is generally avoided, especially in Spain.
+- Fixed in a follow-up PR: `*tres botones naranjas` was listed as an error. Butt &
+  Benjamin 5.2.4 says the plural exists but is generally avoided, especially in Spain.
+  Three approved clozes accepted only *naranja* after a plural noun. They now list
+  *naranjas* in `acceptableAnswers`, and one had it as a wrong option (now *anaranjada*).
+  `naranjas-clozes.json` holds the before/after content and md5s. **Rollback artifact.**
