@@ -418,8 +418,15 @@ const { A1, A2, B1, B2 } = CefrLevel;
  * for mere approach to a thing (se acercó a la mesa → se acercó a ella) but
  * attests it colloquially for people (Él se le acercó por la espalda), and the
  * answer evaluator reads commonErrors as authoritative.
+ *
+ * `2026-12-29b`: es-a1-gender-agreement — "tres botones naranjas" is no longer a
+ * commonError. Butt & Benjamin §5.2.4 attests the plural of noun-derived colours
+ * (generally avoided, especially in Spain), so the invariable form stays the one
+ * taught and the variant directive asks for the plural as an accepted answer.
+ * Compound colours (hojas verde oscuro, §5.2.5) are unchanged. Directive text
+ * only; the variant id and share are the same, so no relabel.
  */
-export const CURRICULUM_VERSION_ES = '2026-12-29';
+export const CURRICULUM_VERSION_ES = '2026-12-29b';
 
 type PhraseTopicSpec = Pick<
   GrammarPoint,
@@ -603,7 +610,7 @@ const esCurriculum: readonly GrammarPoint[] = [
       {
         id: 'invariable-compound-colour-adjectives',
         directive:
-          'a colour adjective that never agrees — a noun-derived colour (naranja, rosa, violeta) or a compound (verde oscuro, azul claro): Llevo una camisa verde oscuro; Compré tres botones naranja',
+          'a colour adjective normally kept in one form — a noun-derived colour (naranja, rosa, violeta) or a compound (verde oscuro, azul claro): Llevo una camisa verde oscuro; Compré tres botones naranja. The plurals naranjas, rosas, violetas also occur: after a plural noun, list that plural as an acceptable answer and never offer it as a wrong option',
         share: 2,
       },
       {
@@ -636,7 +643,7 @@ const esCurriculum: readonly GrammarPoint[] = [
       'Forgetting to add -a to gentilicios like español, inglés, or alemán in the feminine ("*una amiga español").',
       'Wrongly adding -a to invariable gentilicios ending in -í, such as marroquí ("*una amiga marroquía").',
       'Placing the adjective before the noun by analogy with English word order ("*una española amiga").',
-      'Pluralizing noun-derived or compound colour adjectives ("*tres botones naranjas", "*hojas verdes oscuras" instead of "tres botones naranja", "hojas verde oscuro").',
+      'Pluralizing compound colour adjectives ("*hojas verdes oscuras" instead of "hojas verde oscuro"). (Noun-derived colours such as naranja, rosa and violeta are best left unchanged, "tres botones naranja", but the plural "tres botones naranjas" also occurs and is not an error.)',
       'Giving a collective noun plural agreement ("*la gente son amables" instead of "la gente es amable").',
     ],
   },
