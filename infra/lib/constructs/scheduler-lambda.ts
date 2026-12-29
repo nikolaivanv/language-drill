@@ -56,6 +56,11 @@ export interface SchedulerLambdaConstructProps {
    * default (8).
    */
   finishingReserveSlots?: number;
+  /**
+   * Which cells the scheduler refills, injected as `SCHEDULER_SCOPE`:
+   * `phrases` limits every run to phrase topics. Omit for the whole pool.
+   */
+  scope?: 'all' | 'phrases';
 }
 
 export class SchedulerLambdaConstruct extends Construct {
@@ -108,6 +113,7 @@ export class SchedulerLambdaConstruct extends Construct {
         ...(props.additionalEnv ?? {}),
         DATABASE_URL: databaseUrl.secretValue.unsafeUnwrap(),
         GENERATION_QUEUE_URL: props.queue.queueUrl,
+        ...(props.scope !== undefined ? { SCHEDULER_SCOPE: props.scope } : {}),
         ...(props.maxCellsPerRun !== undefined
           ? { SCHEDULER_MAX_CELLS_PER_RUN: String(props.maxCellsPerRun) }
           : {}),

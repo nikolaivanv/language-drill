@@ -35,6 +35,9 @@ export interface LanguageDrillStackProps extends StackProps {
   // a stack explicitly opts out. Lets us pause exercise refill independently of
   // the weekly theory-generation cron (which stays on `enableScheduledJobs`).
   enableScheduledExerciseGeneration?: boolean;
+  // Which cells the exercise-generation cron refills. `phrases` limits it to
+  // phrase topics; unset means the whole pool.
+  exerciseGenerationScope?: "all" | "phrases";
   // Comma-separated list of Clerk user IDs allowed to call /admin/* routes
   // (Phase 5). Plain env var, not a Secrets Manager secret — values are user
   // IDs, not credentials.
@@ -174,6 +177,7 @@ export class LanguageDrillStack extends Stack {
       // Exercise refill can be paused independently of theory generation.
       enableScheduledJobs:
         props.enableScheduledExerciseGeneration ?? props.enableScheduledJobs,
+      scope: props.exerciseGenerationScope,
     });
 
     // more-responsive-reading — streaming-annotate Lambda + Function URL.

@@ -202,6 +202,11 @@ the user's decision (2026-12-11): **delete the
 `infra/bin/app.ts`**, merge, let CDK deploy. That restores only the exercise
 refill EventBridge rule.
 
+**Phrases only (2026-12-29):** prod sets `exerciseGenerationScope: "phrases"`,
+so the nightly run refills phrase topics and leaves the rest of the pool alone.
+Delete that line to refill everything; to stop the cron, set
+`enableScheduledExerciseGeneration: false`.
+
 How phrase cells behave once it is on:
 
 - A cell with **zero approved phrases never generates** (so un-reviewed topics
