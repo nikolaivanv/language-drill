@@ -1,0 +1,686 @@
+{
+ "id": "73d50797-654f-5b9f-a129-35f3498ac166",
+ "key": "es-a2-direct-object-pronouns",
+ "md5": "a816b78f3e128fc2c8e03d7287c2e93c",
+ "content": {
+  "id": "es-a2-direct-object-pronouns",
+  "cefr": "A2",
+  "title": "Direct object pronouns",
+  "sections": [
+   {
+    "id": "what-is-it",
+    "body": [
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "A direct object pronoun replaces a noun that receives the action of the verb directly — the thing you see, buy, read, or call. In Spanish the pronouns are "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "lo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (masculine singular), "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "la"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (feminine singular), "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "los"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (masculine plural), and "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "las"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " (feminine plural). There is also a neuter "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "lo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " that stands for an entire idea or clause rather than a specific noun. All four forms must agree in gender and number with the noun they replace."
+       }
+      ]
+     }
+    ],
+    "title": "what is it?"
+   },
+   {
+    "id": "when-to-use-it",
+    "body": [
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Replacing a specific noun already mentioned."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " Once the noun is established in context, repeat it with the matching pronoun: «Tengo el libro» → «Lo tengo»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Avoiding repetition."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " When the direct object is clear from context, use the pronoun instead of restating the full noun phrase."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Referring to a whole idea or clause (neuter lo)."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " When the «object» is not a noun but an entire statement — «¿Sabes que llegó tarde?» «Sí, lo sé» — use neuter "
+          },
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "lo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "."
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    "title": "when to use it"
+   },
+   {
+    "id": "formation",
+    "body": [
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "Choose the pronoun that matches the gender and number of the noun being replaced."
+       }
+      ]
+     },
+     {
+      "head": [
+       "noun replaced",
+       "pronoun",
+       "example"
+      ],
+      "kind": "conjugation-table",
+      "rows": [
+       [
+        "el libro (m. sg.)",
+        "lo",
+        "Lo leo."
+       ],
+       [
+        "la revista (f. sg.)",
+        "la",
+        "La leo."
+       ],
+       [
+        "los libros (m. pl.)",
+        "los",
+        "Los leo."
+       ],
+       [
+        "las revistas (f. pl.)",
+        "las",
+        "Las leo."
+       ],
+       [
+        "a whole idea or clause (neuter)",
+        "lo",
+        "Lo sé."
+       ]
+      ]
+     },
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "Placement depends on the verb form that governs the object:"
+       }
+      ]
+     },
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Before a conjugated verb (proclisis)."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " The pronoun goes immediately before the finite verb form: "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Lo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " veo."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Attached to an infinitive (enclisis)."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " When the pronoun belongs to an infinitive, attach it to the end: Quiero ver"
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "lo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Attached to a gerund (enclisis)."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " Same rule with the gerund: Estoy leyénd"
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "olo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Attached to a positive imperative (enclisis)."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " With affirmative commands, attach the pronoun: Cómpr"
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "alo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Periphrastic shift (verb + infinitive constructions)."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " With constructions like "
+          },
+          {
+           "kind": "em",
+           "children": [
+            {
+             "kind": "text",
+             "text": "ir a + infinitive"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ", the pronoun may go before the conjugated verb or attach to the infinitive — both are correct: "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Lo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " voy a comprar = Voy a comprar"
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "lo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "."
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    "title": "formation"
+   },
+   {
+    "id": "examples-in-context",
+    "body": [
+     {
+      "en": "I bought the book and read it in one day.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "«el libro» is masculine singular, so the pronoun is "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "lo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "; it sits before the conjugated verb «leí»."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Compré el libro y "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "lo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " leí en un día."
+       }
+      ]
+     },
+     {
+      "en": "I want to see it tomorrow.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "The pronoun attaches to the infinitive «ver» because that is the verb governing the object."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Quiero ver"
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "lo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " mañana."
+       }
+      ]
+     },
+     {
+      "en": "I want to see it tomorrow.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "The periphrastic shift: the same pronoun moves before the conjugated verb «quiero». Both positions are correct."
+       }
+      ],
+      "target": [
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "Lo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " quiero ver mañana."
+       }
+      ]
+     },
+     {
+      "en": "Buy it if you like it.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "Positive imperative: the pronoun is always attached to the end of the command form."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Cómpr"
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "alo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " si te gusta."
+       }
+      ]
+     }
+    ],
+    "title": "examples in context"
+   },
+   {
+    "id": "common-pitfalls",
+    "body": [
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Attaching the pronoun to a conjugated verb."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " Enclisis is only valid on infinitives, gerunds, and positive imperatives. With a finite verb the pronoun must precede it. «*veolo» is not Spanish; the correct form is «"
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "lo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " veo»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Gender mismatch between pronoun and noun."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " The pronoun must reflect the gender of the noun it replaces, not the gender of the subject or any other word. For «la revista» (feminine), the correct pronoun is «"
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "la"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": "»: «no "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "la"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " leí», not «*no lo leí»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "Confusing neuter lo with masculine lo."
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " When «lo» refers to a whole clause or idea — «¿Sabes que llegó tarde?» «Sí, "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "lo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " sé» — it is neuter and has no gender. It does not mean there is a masculine noun hiding in the sentence; it stands for the entire proposition."
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    "title": "common pitfalls"
+   }
+  ],
+  "subtitle": "lo, la, los, las — replacing the thing you act on"
+ }
+}

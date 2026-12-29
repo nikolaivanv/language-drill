@@ -1,0 +1,605 @@
+{
+ "id": "499127f9-2e13-5e8d-a9e0-b831c2c7b9fc",
+ "key": "es-a2-tonic-pronouns-prepositions",
+ "md5": "8bb00909b35adf6e5833185052a180da",
+ "content": {
+  "id": "es-a2-tonic-pronouns-prepositions",
+  "cefr": "A2",
+  "title": "Tonic pronouns after prepositions",
+  "sections": [
+   {
+    "id": "what-is-it",
+    "body": [
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "Spanish has a dedicated set of pronouns — called "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "tonic"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " or "
+       },
+       {
+        "kind": "strong",
+        "children": [
+         {
+          "kind": "text",
+          "text": "prepositional"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " pronouns — that are used after most prepositions (de, para, sin, sobre, etc.). For the first and second person singular, these forms are "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "mí"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " and "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "ti"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " — not the subject pronouns yo or tú. The preposition "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "con"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " is irregular: it fuses with mí and ti to produce the mandatory forms "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "conmigo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " and "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "contigo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": ". For all other persons, the tonic pronoun is identical to the subject pronoun (él, ella, nosotros, vosotros, ellos, ellas, usted/ustedes)."
+       }
+      ]
+     }
+    ],
+    "title": "what is it?"
+   },
+   {
+    "id": "when-to-use-it",
+    "body": [
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "After most prepositions"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " — use mí or ti wherever a preposition governs a first- or second-person singular pronoun: «para mí», «sin ti», «de mí», «sobre ti». The exceptions are con (below) and "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "entre, según, excepto, salvo, menos, incluso"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " and hasta («even»), which take the subject forms yo and tú: «entre tú y yo», «según tú», «excepto yo»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "After con"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " — the preposition con fuses with mí and ti. Use "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "conmigo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " and "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "contigo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " — never «con mí» or «con ti»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "For emphasis or contrast with a clitic"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " — the pattern "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "a mí"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " / "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "a ti"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " appears alongside an unstressed object clitic (me, te) to highlight who is affected or to contrast two people: «A mí me gusta el café, pero a ti no.»"
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    "title": "when to use it"
+   },
+   {
+    "id": "formation",
+    "body": [
+     {
+      "kind": "paragraph",
+      "text": [
+       {
+        "kind": "text",
+        "text": "The table below shows the tonic pronoun for each person after a typical preposition (para) and after con."
+       }
+      ]
+     },
+     {
+      "head": [
+       "person",
+       "after most prepositions",
+       "after con"
+      ],
+      "kind": "conjugation-table",
+      "rows": [
+       [
+        "1st singular (yo)",
+        "mí — para mí",
+        "conmigo"
+       ],
+       [
+        "2nd singular (tú)",
+        "ti — para ti",
+        "contigo"
+       ],
+       [
+        "3rd singular (él/ella/usted)",
+        "él / ella / usted — para él",
+        "con él / con ella / con usted"
+       ],
+       [
+        "1st plural (nosotros)",
+        "nosotros — para nosotros",
+        "con nosotros"
+       ],
+       [
+        "2nd plural (vosotros)",
+        "vosotros — para vosotros",
+        "con vosotros"
+       ],
+       [
+        "3rd plural (ellos/ellas/ustedes)",
+        "ellos / ellas / ustedes — para ellos",
+        "con ellos / con ellas / con ustedes"
+       ]
+      ]
+     },
+     {
+      "kind": "callout",
+      "variant": "default",
+      "children": [
+       {
+        "kind": "paragraph",
+        "text": [
+         {
+          "kind": "text",
+          "text": "Apart from the reflexive "
+         },
+         {
+          "kind": "strong",
+          "children": [
+           {
+            "kind": "text",
+            "text": "sí"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": " («himself / herself / themselves»), only the 1st and 2nd person singular have special tonic forms. All other persons use the same pronoun as the subject. The fusion with con happens only with mí, ti and reflexive sí: "
+         },
+         {
+          "kind": "hilite",
+          "children": [
+           {
+            "kind": "text",
+            "text": "consigo"
+           }
+          ]
+         },
+         {
+          "kind": "text",
+          "text": " («lo lleva consigo» — he takes it with him)."
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "title": "formation"
+   },
+   {
+    "id": "examples-in-context",
+    "body": [
+     {
+      "en": "This gift is for you.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "The preposition para governs the tonic pronoun ti, not the subject pronoun tú."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Este regalo es para "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "ti"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": "."
+       }
+      ]
+     },
+     {
+      "en": "Do you want to come with me to the cinema?",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "Con fuses with mí to form conmigo. The separate form «con mí» does not exist."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "¿Quieres venir "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "conmigo"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " al cine?"
+       }
+      ]
+     },
+     {
+      "en": "I love chocolate, but you don't.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "A mí and a ti add emphasis and contrast; the clitic me still appears in its normal position."
+       }
+      ],
+      "target": [
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "A mí"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " me encanta el chocolate, pero "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "a ti"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " no."
+       }
+      ]
+     },
+     {
+      "en": "They talk about me a lot in class.",
+      "kind": "example",
+      "note": [
+       {
+        "kind": "text",
+        "text": "The preposition de requires the tonic form mí (with accent), not the possessive mi."
+       }
+      ],
+      "target": [
+       {
+        "kind": "text",
+        "text": "Hablan mucho de "
+       },
+       {
+        "kind": "hilite",
+        "children": [
+         {
+          "kind": "text",
+          "text": "mí"
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "text": " en la clase."
+       }
+      ]
+     }
+    ],
+    "title": "examples in context"
+   },
+   {
+    "id": "common-pitfalls",
+    "body": [
+     {
+      "kind": "list",
+      "items": [
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "«para tú» → para ti"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " — After a preposition, the subject pronoun tú cannot be used. The correct tonic form is "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "ti"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ". This applies after most prepositions: sin ti, de ti, sobre ti, etc. The exceptions are entre, según, excepto, salvo, menos, incluso and hasta («even»), which keep tú and yo: «entre tú y yo», not «entre ti y mí»."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "«con mí» / «con ti» → conmigo / contigo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " — Con does not simply precede mí or ti. It fuses with them to form "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "conmigo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " and "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "contigo"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ". The unfused versions are ungrammatical in standard Spanish."
+          }
+         ]
+        }
+       ],
+       [
+        {
+         "kind": "paragraph",
+         "text": [
+          {
+           "kind": "strong",
+           "children": [
+            {
+             "kind": "text",
+             "text": "«de mi» (no accent) → de mí"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": " — Without the written accent, mi is a possessive adjective meaning «my» (mi libro — my book). The prepositional pronoun always carries an accent: "
+          },
+          {
+           "kind": "hilite",
+           "children": [
+            {
+             "kind": "text",
+             "text": "mí"
+            }
+           ]
+          },
+          {
+           "kind": "text",
+           "text": ". Omitting the accent changes the meaning entirely."
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    ],
+    "title": "common pitfalls"
+   }
+  ],
+  "subtitle": "mí, ti, conmigo, contigo, and the a mí / a ti emphasis pattern"
+ }
+}
