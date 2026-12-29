@@ -5,11 +5,11 @@
  * so neither the Langfuse SDK nor Anthropic spin up. Covers the four
  * spec-required scenarios:
  *
- *   (a) 3-item dataset, file candidate → 3 evals, 3 `item.link` calls, 3 results
+ *   (a) 3-item dataset, file candidate → 3 evals in one experiment, 3 results
  *   (b) LANGFUSE_ENV=prod without --allow-prod → throws before any call
  *   (c) Per-item evaluator throws on item 2 → 3 results, one with `error`,
  *       no early termination
- *   (d) item.link throws → warning logged; eval data still in summary
+ *   (d) the Langfuse experiment fails → warning logged; every item still evaluated once
  *
  * Plus targeted coverage of the helper functions exported for the CLI:
  * argv parsing, candidate resolution (file: + langfuse:), runName
@@ -292,7 +292,7 @@ describe("resolveCandidate", () => {
   it("reads a file: candidate via the injected readFile", async () => {
     const readFile = vi.fn().mockReturnValue("FILE CANDIDATE BODY");
     const stub: LangfusePromptFetcher = {
-      getPrompt: vi.fn(),
+      prompt: { get: vi.fn() },
     };
     const resolved = await resolveCandidate(
       "file:./fixtures/candidate.txt",
@@ -308,16 +308,14 @@ describe("resolveCandidate", () => {
 
   it("fetches a langfuse:<name>@<label> candidate via getPrompt", async () => {
     const getPrompt = vi.fn().mockResolvedValue({ prompt: "LANGFUSE BODY" });
-    const stub: LangfusePromptFetcher = { getPrompt };
+    const stub: LangfusePromptFetcher = { prompt: { get: getPrompt } };
     const resolved = await resolveCandidate(
       "langfuse:evaluate-system-prompt@candidate-2026-05-20",
       stub,
     );
     expect(resolved.text).toBe("LANGFUSE BODY");
     expect(getPrompt).toHaveBeenCalledWith(
-      "evaluate-system-prompt",
-      undefined,
-      { label: "candidate-2026-05-20" },
+      "evaluate-system-prompt", { label: "candidate-2026-05-20" },
     );
   });
 
@@ -325,24 +323,22 @@ describe("resolveCandidate", () => {
     const getPrompt = vi.fn().mockResolvedValue({ prompt: "x" });
     await resolveCandidate(
       "langfuse:evaluate-system-prompt",
-      { getPrompt },
+      { prompt: { get: getPrompt } },
     );
     expect(getPrompt).toHaveBeenCalledWith(
-      "evaluate-system-prompt",
-      undefined,
-      { label: "candidate" },
+      "evaluate-system-prompt", { label: "candidate" },
     );
   });
 
   it("throws on an unsupported candidate prefix", async () => {
     await expect(
-      resolveCandidate("http://oops", { getPrompt: vi.fn() }),
+      resolveCandidate("http://oops", { prompt: { get: vi.fn() } }),
     ).rejects.toThrow(/unsupported --candidate/);
   });
 
   it("throws when langfuse: name part is empty", async () => {
     await expect(
-      resolveCandidate("langfuse:@candidate", { getPrompt: vi.fn() }),
+      resolveCandidate("langfuse:@candidate", { prompt: { get: vi.fn() } }),
     ).rejects.toThrow(/invalid candidate/);
   });
 });
@@ -405,27 +401,32 @@ function makeValidInput(suffix: string): {
   };
 }
 
-function makeDatasetItem(
-  id: string,
-  link: ReturnType<typeof vi.fn> = vi.fn().mockResolvedValue({ id: `link-${id}` }),
-): EvalRunDatasetItem {
+function makeDatasetItem(id: string): EvalRunDatasetItem {
   return {
     id,
     input: makeValidInput(id),
     expectedOutput: { score: 0.5, feedback: `expected-${id}` },
     metadata: { submissionId: `sub-${id}` },
-    link,
   };
 }
 
+type RunExperiment = LangfuseDatasetIterator["experiment"]["run"];
+
 function makeDatasetStub(
   items: EvalRunDatasetItem[],
-): { langfuse: LangfuseDatasetIterator; getDataset: ReturnType<typeof vi.fn> } {
-  const getDataset = vi.fn().mockResolvedValue({ name: "eval-smoke", items });
-  return {
-    langfuse: { getDataset, getPrompt: vi.fn() },
-    getDataset,
+  // Default: behave like the SDK — run the task on every item, in order.
+  runExperiment: RunExperiment = async ({ data, task }) => {
+    for (const item of data) await task(item);
+    return {};
+  },
+) {
+  const run = vi.fn<RunExperiment>(runExperiment);
+  const langfuse: LangfuseDatasetIterator = {
+    dataset: { get: vi.fn().mockResolvedValue({ items }) },
+    experiment: { run },
+    prompt: { get: vi.fn() },
   };
+  return { langfuse, run };
 }
 
 const silentLog = (): void => {
@@ -433,13 +434,13 @@ const silentLog = (): void => {
 };
 
 // ---------------------------------------------------------------------------
-// (a) 3-item dataset → 3 evals, 3 link calls, 3 results
+// (a) 3-item dataset → 3 evals in one experiment, 3 results
 // ---------------------------------------------------------------------------
 
 describe("runEvalRun — case (a) happy path", () => {
-  it("evaluates every item, links each captured trace, collects per-item results", async () => {
+  it("evaluates every item inside one Langfuse experiment and collects per-item results", async () => {
     const items = ["i1", "i2", "i3"].map((id) => makeDatasetItem(id));
-    const { langfuse } = makeDatasetStub(items);
+    const { langfuse, run } = makeDatasetStub(items);
 
     // Stub executor: fixed EvaluationResult per item, fresh fake trace.
     const executor = vi.fn<EvalRunItemExecutor>(async (params) => ({
@@ -453,9 +454,7 @@ describe("runEvalRun — case (a) happy path", () => {
         estimatedCefrEvidence: "B1",
       },
       latencyMs: 100,
-      itemTrace: {
-        id: `trace-${params.itemId}`,
-      } as unknown as Parameters<EvalRunItemExecutor>[0] extends { itemTrace: infer T } ? T : never,
+      itemTrace: { id: `trace-${params.itemId}` },
     }));
 
     const result = await runEvalRun({
@@ -480,15 +479,15 @@ describe("runEvalRun — case (a) happy path", () => {
       promptSha: "abc12345",
     });
 
-    // 3 link calls, each carrying the trace + runName + metadata.
-    for (const item of items) {
-      expect(item.link).toHaveBeenCalledTimes(1);
-      expect(item.link).toHaveBeenCalledWith(
-        { id: `trace-${item.id}` },
-        "test-run",
-        { metadata: { promptSha: "abc12345", candidateSource: "file:./candidate.txt" } },
-      );
-    }
+    // One dataset run, carrying the run name + candidate metadata, one item
+    // at a time.
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0][0]).toMatchObject({
+      runName: "test-run",
+      metadata: { promptSha: "abc12345", candidateSource: "file:./candidate.txt" },
+      maxConcurrency: 1,
+      data: items,
+    });
 
     // Per-item result shape: submissionId pulled from metadata, traceId
     // pulled from the captured trace, actual surfaced verbatim.
@@ -566,7 +565,7 @@ describe("runEvalRun — case (c) per-item executor error", () => {
           estimatedCefrEvidence: "B1",
         },
         latencyMs: 100,
-        itemTrace: { id: `trace-${params.itemId}` } as never,
+        itemTrace: { id: `trace-${params.itemId}` },
       };
     });
 
@@ -589,28 +588,21 @@ describe("runEvalRun — case (c) per-item executor error", () => {
     expect(errorItem?.itemId).toBe("i2");
     expect(errorItem?.error).toBe("Claude API timed out");
     expect(errorItem?.actual).toBeUndefined();
-
-    // i2 had no captured trace → its link should NOT have been called.
-    expect(items[1].link).not.toHaveBeenCalled();
-    // i1 + i3 still linked normally.
-    expect(items[0].link).toHaveBeenCalledTimes(1);
-    expect(items[2].link).toHaveBeenCalledTimes(1);
   });
 });
 
 // ---------------------------------------------------------------------------
-// (d) item.link throws → warning logged, eval data still in summary
+// (d) Langfuse experiment fails → warning logged, eval data still in summary
 // ---------------------------------------------------------------------------
 
-describe("runEvalRun — case (d) link() failure", () => {
-  it("warns + continues; per-item result is preserved", async () => {
-    const linkErr = new Error("dataset run not found");
-    const items = [
-      makeDatasetItem("i1", vi.fn().mockRejectedValue(linkErr)),
-      makeDatasetItem("i2"),
-    ];
-    const { langfuse } = makeDatasetStub(items);
-
+describe("runEvalRun — case (d) experiment failure", () => {
+  it("warns, keeps finished items, and evaluates the rest exactly once", async () => {
+    const items = [makeDatasetItem("i1"), makeDatasetItem("i2")];
+    // Dies after the first item.
+    const { langfuse } = makeDatasetStub(items, async ({ data, task }) => {
+      await task(data[0]);
+      throw new Error("langfuse 503");
+    });
     const executor = vi.fn<EvalRunItemExecutor>(async (params) => ({
       actual: {
         score: 0.9,
@@ -622,7 +614,7 @@ describe("runEvalRun — case (d) link() failure", () => {
         estimatedCefrEvidence: "B1",
       },
       latencyMs: 100,
-      itemTrace: { id: `trace-${params.itemId}` } as never,
+      itemTrace: { id: `trace-${params.itemId}` },
     }));
 
     const log = vi.fn();
@@ -638,23 +630,17 @@ describe("runEvalRun — case (d) link() failure", () => {
       log,
     });
 
-    // i1's link threw — but eval data is still in the summary.
-    expect(result.items).toHaveLength(2);
-    expect(result.items[0].itemId).toBe("i1");
-    expect(result.items[0].actual?.feedback).toBe("eval-i1");
-    // No `error` field set — the link failure is soft.
-    expect(result.items[0].error).toBeUndefined();
-
-    // A warning log mentioning the failing item should fire so the
-    // operator can investigate the broken link without losing the data.
-    const linkWarn = log.mock.calls.find(
-      (args) => typeof args[0] === "string" && args[0].includes("item.link failed"),
-    );
-    expect(linkWarn).toBeDefined();
-    expect(String(linkWarn![0])).toContain("i1");
-
-    // i2 still linked normally.
-    expect(items[1].link).toHaveBeenCalledTimes(1);
+    expect(executor.mock.calls.map(([p]) => p.itemId)).toEqual(["i1", "i2"]);
+    expect(result.items.map((i) => i.actual?.feedback)).toEqual([
+      "eval-i1",
+      "eval-i2",
+    ]);
+    expect(result.items.every((i) => i.error === undefined)).toBe(true);
+    expect(
+      log.mock.calls.some((args) =>
+        String(args[0]).includes("Langfuse experiment failed"),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -678,7 +664,7 @@ describe("runEvalRun — --limit", () => {
         estimatedCefrEvidence: "B1",
       },
       latencyMs: 100,
-      itemTrace: { id: "t" } as never,
+      itemTrace: { id: "t" },
     }));
 
     const result = await runEvalRun({
@@ -695,10 +681,6 @@ describe("runEvalRun — --limit", () => {
 
     expect(result.items).toHaveLength(2);
     expect(executor).toHaveBeenCalledTimes(2);
-    // Items past the limit must NOT have been linked.
-    expect(items[2].link).not.toHaveBeenCalled();
-    expect(items[3].link).not.toHaveBeenCalled();
-    expect(items[4].link).not.toHaveBeenCalled();
   });
 });
 
@@ -713,7 +695,6 @@ describe("runEvalRun — malformed item.input", () => {
       id: "bad",
       input: { exercise: null /* userAnswer missing */ },
       expectedOutput: {},
-      link: vi.fn().mockResolvedValue({ id: "x" }),
     };
     const { langfuse } = makeDatasetStub([goodItem, badItem]);
 
@@ -728,7 +709,7 @@ describe("runEvalRun — malformed item.input", () => {
         estimatedCefrEvidence: "B1",
       },
       latencyMs: 100,
-      itemTrace: { id: "t-good" } as never,
+      itemTrace: { id: "t-good" },
     }));
 
     const result = await runEvalRun({
@@ -746,7 +727,6 @@ describe("runEvalRun — malformed item.input", () => {
     expect(executor).toHaveBeenCalledTimes(1); // only the good item
     expect(result.items[1].itemId).toBe("bad");
     expect(result.items[1].error).toMatch(/does not match EvaluateAnswerInput/);
-    expect(badItem.link).not.toHaveBeenCalled();
   });
 });
 

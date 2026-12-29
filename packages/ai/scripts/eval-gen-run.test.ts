@@ -83,7 +83,7 @@ vi.mock("../src/index.js", async () => {
 describe("resolveGenerationPromptSource", () => {
   it("resolves `repo` to the in-repo template with its sha8", async () => {
     const resolved = await resolveGenerationPromptSource("repo", {
-      getPrompt: vi.fn(),
+      prompt: { get: vi.fn() },
     });
     expect(resolved).toEqual({
       templateBody: GENERATION_SYSTEM_PROMPT_TEMPLATE,
@@ -94,7 +94,7 @@ describe("resolveGenerationPromptSource", () => {
 
   it("reads a file: source via the injected readFile", async () => {
     const readFile = vi.fn().mockReturnValue("FILE TEMPLATE BODY");
-    const stub: LangfusePromptFetcher = { getPrompt: vi.fn() };
+    const stub: LangfusePromptFetcher = { prompt: { get: vi.fn() } };
     const resolved = await resolveGenerationPromptSource(
       "file:./fixtures/candidate.txt",
       stub,
@@ -110,7 +110,7 @@ describe("resolveGenerationPromptSource", () => {
 
   it("fetches a langfuse:<name>@<label> source via getPrompt", async () => {
     const getPrompt = vi.fn().mockResolvedValue({ prompt: "LANGFUSE BODY" });
-    const stub: LangfusePromptFetcher = { getPrompt };
+    const stub: LangfusePromptFetcher = { prompt: { get: getPrompt } };
     const resolved = await resolveGenerationPromptSource(
       "langfuse:generation-system-prompt@candidate-2026-06-02",
       stub,
@@ -121,9 +121,7 @@ describe("resolveGenerationPromptSource", () => {
     );
     expect(resolved.sha).toBe(sha8("LANGFUSE BODY"));
     expect(getPrompt).toHaveBeenCalledWith(
-      "generation-system-prompt",
-      undefined,
-      { label: "candidate-2026-06-02" },
+      "generation-system-prompt", { label: "candidate-2026-06-02" },
     );
   });
 
@@ -131,25 +129,23 @@ describe("resolveGenerationPromptSource", () => {
     const getPrompt = vi.fn().mockResolvedValue({ prompt: "x" });
     await resolveGenerationPromptSource(
       "langfuse:generation-system-prompt",
-      { getPrompt },
+      { prompt: { get: getPrompt } },
     );
     expect(getPrompt).toHaveBeenCalledWith(
-      "generation-system-prompt",
-      undefined,
-      { label: "candidate" },
+      "generation-system-prompt", { label: "candidate" },
     );
   });
 
   it("throws on an unsupported source prefix", async () => {
     await expect(
-      resolveGenerationPromptSource("http://oops", { getPrompt: vi.fn() }),
+      resolveGenerationPromptSource("http://oops", { prompt: { get: vi.fn() } }),
     ).rejects.toThrow(/unsupported prompt source/);
   });
 
   it("throws when the langfuse: name part is empty", async () => {
     await expect(
       resolveGenerationPromptSource("langfuse:@candidate", {
-        getPrompt: vi.fn(),
+        prompt: { get: vi.fn() },
       }),
     ).rejects.toThrow(/empty name/);
   });

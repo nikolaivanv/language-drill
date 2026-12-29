@@ -400,6 +400,7 @@ export type {
   LlmFeature,
   LlmEnv,
   LlmTraceContext,
+  LlmTraceRef,
 } from "./observability.js";
 
 // ---------------------------------------------------------------------------

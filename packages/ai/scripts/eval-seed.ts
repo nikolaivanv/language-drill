@@ -114,25 +114,29 @@ export function parseSeedFixture(raw: unknown): SeedFixture {
 // ---------------------------------------------------------------------------
 
 export type SeedDatasetApi = {
-  createDataset: (input: {
-    name: string;
-    description?: string;
-  }) => Promise<unknown>;
-  createDatasetItem: (body: {
-    datasetName: string;
-    input?: unknown;
-    expectedOutput?: unknown;
-    metadata?: unknown;
-  }) => Promise<unknown>;
   api: {
-    datasetItemsList: (query: {
-      datasetName: string;
-      limit: number;
-      page: number;
-    }) => Promise<{
-      data: ReadonlyArray<{ metadata?: unknown }>;
-      meta: { totalPages: number };
-    }>;
+    datasets: {
+      create: (input: {
+        name: string;
+        description?: string;
+      }) => Promise<unknown>;
+    };
+    datasetItems: {
+      create: (body: {
+        datasetName: string;
+        input?: unknown;
+        expectedOutput?: unknown;
+        metadata?: unknown;
+      }) => Promise<unknown>;
+      list: (query: {
+        datasetName: string;
+        limit: number;
+        page: number;
+      }) => Promise<{
+        data: ReadonlyArray<{ metadata?: unknown }>;
+        meta: { totalPages: number };
+      }>;
+    };
   };
 };
 
@@ -149,9 +153,9 @@ export async function seedDatasetFromFixture(
   fixture: SeedFixture,
   log: (...args: unknown[]) => void = (...a) => console.log(...a),
 ): Promise<SeedResult> {
-  // createDataset upserts — safe to call unconditionally (same rationale as
+  // datasets.create upserts — safe to call unconditionally (same rationale as
   // eval-export's getOrCreateDataset).
-  await langfuse.createDataset({
+  await langfuse.api.datasets.create({
     name: fixture.dataset,
     description: fixture.description,
   });
@@ -159,7 +163,7 @@ export async function seedDatasetFromFixture(
   const existingKeys = new Set<string>();
   let page = 1;
   for (let i = 0; i < PAGE_CAP; i++) {
-    const resp = await langfuse.api.datasetItemsList({
+    const resp = await langfuse.api.datasetItems.list({
       datasetName: fixture.dataset,
       limit: PAGE_SIZE,
       page,
@@ -182,7 +186,7 @@ export async function seedDatasetFromFixture(
       log(`[eval-seed] skip (exists): ${item.seedKey}`);
       continue;
     }
-    await langfuse.createDatasetItem({
+    await langfuse.api.datasetItems.create({
       datasetName: fixture.dataset,
       input: item.input,
       expectedOutput: item.expectedOutput,
@@ -241,9 +245,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  await seedDatasetFromFixture(lf as unknown as SeedDatasetApi, fixture);
-  // Flush the SDK's buffered events before the process exits.
-  await (lf as unknown as { flushAsync?: () => Promise<void> }).flushAsync?.();
+  await seedDatasetFromFixture(lf, fixture);
 }
 
 const isMain =

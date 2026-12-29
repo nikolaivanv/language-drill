@@ -5,7 +5,7 @@
  * project. Bootstrap flow:
  *
  *   1. LIST every prompt that currently carries the `production` label
- *      (one paginated call, `langfuse.api.promptsList`). Build a set of
+ *      (one paginated call, `langfuse.api.prompts.list`). Build a set of
  *      names.
  *   2. For each manifest entry: skip if its name is in the set; otherwise
  *      CREATE from the in-repo fallback string/template, stamping
@@ -14,7 +14,7 @@
  *   3. If the list call fails (network, auth, 500), abort with no writes —
  *      we won't blindly create when we can't tell what's already there.
  *
- * The list-first strategy avoids the per-prompt `getPrompt` probes the old
+ * The list-first strategy avoids the per-prompt `prompt.get` probes the old
  * implementation used, which generated noisy SDK-level stderr stack traces
  * on first-run (the SDK logs every 404 before the throw reaches us).
  *
@@ -26,7 +26,7 @@
  * `--check` is the operator's "is Langfuse out of sync with main?" command.
  * For each prompt, it fetches the live `production` body and compares it
  * byte-for-byte to the in-repo source. Any mismatch prints a unified diff
- * and exits 1; an all-match run exits 0. `--check` still uses `getPrompt`
+ * and exits 1; an all-match run exits 0. `--check` still uses `prompt.get`
  * per prompt because there a 404 IS a meaningful signal (drift), unlike
  * the bootstrap path where it just means "needs creating."
  *
@@ -293,33 +293,36 @@ export const PROMPTS: readonly PromptManifestEntry[] = [
 /**
  * The narrow surface of the Langfuse client this script consumes.
  * Defining the port lets tests inject a stub without spinning up the full
- * SDK or mocking the `Langfuse` constructor. `api.promptsList` is used by
- * the bootstrap path; `getPrompt` is used by `--check` (where a 404 is a
- * drift signal, not a "create me" cue); `createPrompt` writes new prompts.
+ * SDK or mocking the `LangfuseClient` constructor. `api.prompts.list` is used by
+ * the bootstrap path; `prompt.get` is used by `--check` (where a 404 is a
+ * drift signal, not a "create me" cue); `prompt.create` writes new prompts.
  */
 export type LangfusePromptClient = {
   api: {
-    promptsList: (query: {
-      label?: string;
-      limit?: number;
-      page?: number;
-    }) => Promise<{
-      data: ReadonlyArray<{ name: string }>;
-      meta: { totalPages: number; page: number };
-    }>;
+    prompts: {
+      list: (query: {
+        label?: string;
+        limit?: number;
+        page?: number;
+      }) => Promise<{
+        data: ReadonlyArray<{ name: string }>;
+        meta: { totalPages: number; page: number };
+      }>;
+    };
   };
-  getPrompt: (
-    name: string,
-    version?: number,
-    options?: { label?: string; cacheTtlSeconds?: number },
-  ) => Promise<unknown>;
-  createPrompt: (input: {
-    name: string;
-    prompt: string;
-    labels?: string[];
-    config?: unknown;
-    type?: "text";
-  }) => Promise<unknown>;
+  prompt: {
+    get: (
+      name: string,
+      options?: { label?: string; cacheTtlSeconds?: number },
+    ) => Promise<unknown>;
+    create: (input: {
+      name: string;
+      prompt: string;
+      labels?: string[];
+      config?: unknown;
+      type?: "text";
+    }) => Promise<unknown>;
+  };
 };
 
 // ---------------------------------------------------------------------------
@@ -341,7 +344,7 @@ async function fetchProductionPromptNames(
   const names = new Set<string>();
   let page = 1;
   for (let i = 0; i < PROMPTS_LIST_PAGE_CAP; i++) {
-    const resp = await langfuse.api.promptsList({
+    const resp = await langfuse.api.prompts.list({
       label: PROMPT_LABEL_PRODUCTION,
       limit: PROMPTS_LIST_PAGE_SIZE,
       page,
@@ -399,7 +402,7 @@ export async function bootstrapPrompts(
   const skipped: string[] = [];
   const errors: Array<{ name: string; error: unknown }> = [];
 
-  // One list call up front replaces N per-prompt `getPrompt` probes. The
+  // One list call up front replaces N per-prompt `prompt.get` probes. The
   // old approach generated a 404 stack trace on stderr from the Langfuse
   // SDK for every missing prompt on first-run, which looked alarming even
   // though our caller handled the throw correctly.
@@ -411,7 +414,7 @@ export async function bootstrapPrompts(
     // entry is recorded as errored so the CLI exits non-zero and the
     // operator sees which surfaces were affected.
     log(
-      `✗ promptsList failed; refusing to create blind. Run again after the API recovers.`,
+      `✗ prompts.list failed; refusing to create blind. Run again after the API recovers.`,
       err,
     );
     return {
@@ -444,7 +447,7 @@ export async function bootstrapPrompts(
       continue;
     }
     try {
-      await langfuse.createPrompt({
+      await langfuse.prompt.create({
         name: entry.name,
         prompt: entry.text,
         labels: [PROMPT_LABEL_PRODUCTION],
@@ -575,7 +578,7 @@ export async function checkPrompts(
   for (const entry of prompts) {
     let live: unknown;
     try {
-      live = await langfuse.getPrompt(entry.name, undefined, {
+      live = await langfuse.prompt.get(entry.name, {
         label: PROMPT_LABEL_PRODUCTION,
         cacheTtlSeconds: 0,
       });

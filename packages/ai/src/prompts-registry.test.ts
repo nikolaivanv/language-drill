@@ -10,7 +10,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Langfuse } from "langfuse";
+import { LangfuseClient } from "@langfuse/client";
 import { CefrLevel, ExerciseType, Language } from "@language-drill/shared";
 
 import {
@@ -31,21 +31,19 @@ import {
 } from "./prompts-registry.js";
 
 // Hoisted mock for the Langfuse SDK constructor. Each test installs a
-// per-case `getPrompt` impl via `vi.mocked(Langfuse).mockImplementationOnce`.
+// per-case `getPrompt` impl via `vi.mocked(LangfuseClient).mockImplementationOnce`.
 // Pattern mirrors `observability.test.ts` so behavior across both suites
 // stays consistent.
-vi.mock("langfuse", () => {
+vi.mock("@langfuse/client", () => {
   const LangfuseMock = vi.fn(function (this: {
-    flushAsync: () => Promise<void>;
-    getPrompt: ReturnType<typeof vi.fn>;
+    prompt: { get: ReturnType<typeof vi.fn> };
   }) {
-    this.flushAsync = vi.fn().mockResolvedValue(undefined);
     // Default: any test that doesn't supply its own getPrompt impl will
     // see a Langfuse instance whose getPrompt rejects with "not configured"
     // — surfaces unwired tests loudly.
-    this.getPrompt = vi.fn().mockRejectedValue(new Error("getPrompt not configured for this test"));
+    this.prompt = { get: vi.fn().mockRejectedValue(new Error("getPrompt not configured for this test")) };
   });
-  return { Langfuse: LangfuseMock };
+  return { LangfuseClient: LangfuseMock };
 });
 
 // ---------------------------------------------------------------------------
@@ -69,7 +67,7 @@ beforeEach(() => {
   }
   __resetRegistryForTests();
   __resetObservabilityForTests();
-  vi.mocked(Langfuse).mockClear();
+  vi.mocked(LangfuseClient).mockClear();
 });
 
 afterEach(() => {
@@ -373,14 +371,12 @@ function installLangfuseGetPromptMock(impl: {
   version: number;
 }): { getPrompt: ReturnType<typeof vi.fn> } {
   const getPrompt = vi.fn().mockResolvedValue(impl);
-  vi.mocked(Langfuse).mockImplementationOnce(function (
+  vi.mocked(LangfuseClient).mockImplementationOnce(function (
     this: {
-      flushAsync: () => Promise<void>;
-      getPrompt: typeof getPrompt;
+      prompt: { get: typeof getPrompt };
     },
   ) {
-    this.flushAsync = vi.fn().mockResolvedValue(undefined);
-    this.getPrompt = getPrompt;
+    this.prompt = { get: getPrompt };
   });
   return { getPrompt };
 }
@@ -411,7 +407,6 @@ describe("getPromptOrFallback (real fetch)", () => {
     expect(getPrompt).toHaveBeenCalledTimes(1);
     expect(getPrompt).toHaveBeenCalledWith(
       "evaluate-system-prompt",
-      undefined,
       { label: PROMPT_LABEL_PRODUCTION, cacheTtlSeconds: 0 },
     );
   });
@@ -435,14 +430,12 @@ describe("getPromptOrFallback (real fetch)", () => {
   });
 
   it("falls back + warns once when getPrompt throws", async () => {
-    vi.mocked(Langfuse).mockImplementationOnce(function (
+    vi.mocked(LangfuseClient).mockImplementationOnce(function (
       this: {
-        flushAsync: () => Promise<void>;
-        getPrompt: ReturnType<typeof vi.fn>;
+        prompt: { get: ReturnType<typeof vi.fn> };
       },
     ) {
-      this.flushAsync = vi.fn().mockResolvedValue(undefined);
-      this.getPrompt = vi.fn().mockRejectedValue(new Error("LF 503"));
+      this.prompt = { get: vi.fn().mockRejectedValue(new Error("LF 503")) };
     });
 
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -462,14 +455,12 @@ describe("getPromptOrFallback (real fetch)", () => {
     // refetch, then confirm warn-once still holds across the second
     // failed fetch.
     __resetRegistryForTests();
-    vi.mocked(Langfuse).mockImplementationOnce(function (
+    vi.mocked(LangfuseClient).mockImplementationOnce(function (
       this: {
-        flushAsync: () => Promise<void>;
-        getPrompt: ReturnType<typeof vi.fn>;
+        prompt: { get: ReturnType<typeof vi.fn> };
       },
     ) {
-      this.flushAsync = vi.fn().mockResolvedValue(undefined);
-      this.getPrompt = vi.fn().mockRejectedValue(new Error("LF 503 again"));
+      this.prompt = { get: vi.fn().mockRejectedValue(new Error("LF 503 again")) };
     });
     __resetObservabilityForTests();
     const b = await getPromptOrFallback(
@@ -490,14 +481,12 @@ describe("getPromptOrFallback (real fetch)", () => {
   it("warns exactly once across multiple in-the-same-cold-start failures", async () => {
     // Both calls fail; warnedNames persists across the cache eviction,
     // so the second failure does NOT re-warn.
-    vi.mocked(Langfuse).mockImplementationOnce(function (
+    vi.mocked(LangfuseClient).mockImplementationOnce(function (
       this: {
-        flushAsync: () => Promise<void>;
-        getPrompt: ReturnType<typeof vi.fn>;
+        prompt: { get: ReturnType<typeof vi.fn> };
       },
     ) {
-      this.flushAsync = vi.fn().mockResolvedValue(undefined);
-      this.getPrompt = vi.fn().mockRejectedValue(new Error("LF 503"));
+      this.prompt = { get: vi.fn().mockRejectedValue(new Error("LF 503")) };
     });
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -516,17 +505,15 @@ describe("getPromptOrFallback (real fetch)", () => {
 
   it("falls back when getPrompt exceeds LANGFUSE_PROMPT_FETCH_TIMEOUT_MS", async () => {
     process.env.LANGFUSE_PROMPT_FETCH_TIMEOUT_MS = "50";
-    vi.mocked(Langfuse).mockImplementationOnce(function (
+    vi.mocked(LangfuseClient).mockImplementationOnce(function (
       this: {
-        flushAsync: () => Promise<void>;
-        getPrompt: ReturnType<typeof vi.fn>;
+        prompt: { get: ReturnType<typeof vi.fn> };
       },
     ) {
-      this.flushAsync = vi.fn().mockResolvedValue(undefined);
       // Hangs forever — race against the 50 ms timeout.
-      this.getPrompt = vi.fn().mockImplementation(
-        () => new Promise(() => {}),
-      );
+      this.prompt = {
+        get: vi.fn().mockImplementation(() => new Promise(() => {})),
+      };
     });
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -569,14 +556,12 @@ describe("getPromptOrFallback (real fetch)", () => {
       .fn()
       .mockResolvedValueOnce({ prompt: "live-v7", version: 7 })
       .mockResolvedValueOnce({ prompt: "live-v8", version: 8 });
-    vi.mocked(Langfuse).mockImplementationOnce(function (
+    vi.mocked(LangfuseClient).mockImplementationOnce(function (
       this: {
-        flushAsync: () => Promise<void>;
-        getPrompt: typeof getPrompt;
+        prompt: { get: typeof getPrompt };
       },
     ) {
-      this.flushAsync = vi.fn().mockResolvedValue(undefined);
-      this.getPrompt = getPrompt;
+      this.prompt = { get: getPrompt };
     });
 
     const a = await getPromptOrFallback("evaluate-system-prompt", "fb", "v1");
@@ -594,19 +579,17 @@ describe("getPromptOrFallback (real fetch)", () => {
     const getPrompt = vi
       .fn()
       .mockImplementation(
-        async (_name: string, _version: unknown, opts: { label: string }) =>
+        async (_name: string, opts: { label: string }) =>
           opts.label === PROMPT_LABEL_PRODUCTION
             ? { prompt: "prod-text", version: 7 }
             : { prompt: "candidate-text", version: 8 },
       );
-    vi.mocked(Langfuse).mockImplementationOnce(function (
+    vi.mocked(LangfuseClient).mockImplementationOnce(function (
       this: {
-        flushAsync: () => Promise<void>;
-        getPrompt: typeof getPrompt;
+        prompt: { get: typeof getPrompt };
       },
     ) {
-      this.flushAsync = vi.fn().mockResolvedValue(undefined);
-      this.getPrompt = getPrompt;
+      this.prompt = { get: getPrompt };
     });
 
     const prod = await getPromptOrFallback(
@@ -660,14 +643,12 @@ function installLangfuseTemplatedMock(impl: {
     compile,
   };
   const getPrompt = vi.fn().mockResolvedValue(promptClient);
-  vi.mocked(Langfuse).mockImplementationOnce(function (
+  vi.mocked(LangfuseClient).mockImplementationOnce(function (
     this: {
-      flushAsync: () => Promise<void>;
-      getPrompt: typeof getPrompt;
+      prompt: { get: typeof getPrompt };
     },
   ) {
-    this.flushAsync = vi.fn().mockResolvedValue(undefined);
-    this.getPrompt = getPrompt;
+    this.prompt = { get: getPrompt };
   });
   return { getPrompt, compile };
 }
@@ -927,14 +908,12 @@ describe("prompt fallback reason", () => {
   it("tags reason=fetch_error and warns with a stable marker when the SDK throws", async () => {
     process.env.LANGFUSE_PUBLIC_KEY = "pk-test";
     process.env.LANGFUSE_SECRET_KEY = "sk-test";
-    vi.mocked(Langfuse).mockImplementationOnce(function (
+    vi.mocked(LangfuseClient).mockImplementationOnce(function (
       this: {
-        flushAsync: () => Promise<void>;
-        getPrompt: ReturnType<typeof vi.fn>;
+        prompt: { get: ReturnType<typeof vi.fn> };
       },
     ) {
-      this.flushAsync = vi.fn().mockResolvedValue(undefined);
-      this.getPrompt = vi.fn().mockRejectedValue(new Error("LF 503"));
+      this.prompt = { get: vi.fn().mockRejectedValue(new Error("LF 503")) };
     });
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 
@@ -957,14 +936,14 @@ describe("prompt fallback reason", () => {
     process.env.LANGFUSE_PUBLIC_KEY = "pk-test";
     process.env.LANGFUSE_SECRET_KEY = "sk-test";
     process.env.LANGFUSE_PROMPT_FETCH_TIMEOUT_MS = "50";
-    vi.mocked(Langfuse).mockImplementationOnce(function (
+    vi.mocked(LangfuseClient).mockImplementationOnce(function (
       this: {
-        flushAsync: () => Promise<void>;
-        getPrompt: ReturnType<typeof vi.fn>;
+        prompt: { get: ReturnType<typeof vi.fn> };
       },
     ) {
-      this.flushAsync = vi.fn().mockResolvedValue(undefined);
-      this.getPrompt = vi.fn().mockImplementation(() => new Promise(() => {}));
+      this.prompt = {
+        get: vi.fn().mockImplementation(() => new Promise(() => {})),
+      };
     });
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 

@@ -30,7 +30,7 @@
 
 import { createHash } from "node:crypto";
 
-import type { TextPromptClient } from "langfuse";
+import type { TextPromptClient } from "@langfuse/client";
 import {
   getLangfuse,
   setResolvedPromptClient,
@@ -56,7 +56,7 @@ import {
 export const LANGFUSE_PROMPT_CACHE_TTL_MS = 300_000;
 
 /**
- * Hard cap on a single Langfuse `getPrompt` round trip. Beyond this, the
+ * Hard cap on a single Langfuse `prompt.get` round trip. Beyond this, the
  * registry returns the in-repo fallback and warns once per surface per
  * cold start. Override via `LANGFUSE_PROMPT_FETCH_TIMEOUT_MS`.
  *
@@ -230,7 +230,7 @@ function getFetchTimeoutMs(): number {
  * Race a promise against a `setTimeout(reject, ms)`. The losing side is
  * not cancelled — if the SDK call eventually resolves, the result is
  * dropped. This is intentional: the SDK has no AbortSignal hook for
- * `getPrompt`, and silently retaining the in-flight network call costs
+ * `prompt.get`, and silently retaining the in-flight network call costs
  * nothing on a successful late resolve.
  *
  * Exported only for tests; surface code should use `getPromptOrFallback`
@@ -298,11 +298,11 @@ export async function fetchOrFallback(
     };
   }
   try {
-    const fetched = (await raceWithTimeout(
-      lf.getPrompt(name, undefined, { label, cacheTtlSeconds: 0 }),
+    const fetched = await raceWithTimeout(
+      lf.prompt.get(name, { label, cacheTtlSeconds: 0 }),
       getFetchTimeoutMs(),
       `prompt-fetch:${name}@${label}`,
-    )) as TextPromptClient;
+    );
     return {
       resolved: {
         text: fetched.prompt,

@@ -75,9 +75,9 @@ function makeListResp(
 }
 
 function makeStubClient(impl: {
-  promptsList?: LangfusePromptClient["api"]["promptsList"];
-  getPrompt?: LangfusePromptClient["getPrompt"];
-  createPrompt?: LangfusePromptClient["createPrompt"];
+  promptsList?: LangfusePromptClient["api"]["prompts"]["list"];
+  getPrompt?: LangfusePromptClient["prompt"]["get"];
+  createPrompt?: LangfusePromptClient["prompt"]["create"];
 } = {}): {
   client: LangfusePromptClient;
   promptsList: ReturnType<typeof vi.fn>;
@@ -95,7 +95,10 @@ function makeStubClient(impl: {
     impl.createPrompt ?? (async () => ({ id: "ok" })),
   );
   return {
-    client: { api: { promptsList }, getPrompt, createPrompt },
+    client: {
+      api: { prompts: { list: promptsList } },
+      prompt: { get: getPrompt, create: createPrompt },
+    },
     promptsList,
     getPrompt,
     createPrompt,
@@ -482,9 +485,7 @@ describe("checkPrompts — all match (case a)", () => {
     // Every fetch goes to the `production` label with the SDK's own cache
     // disabled — bootstrap is the source of truth, not the SDK's cache.
     expect(getPrompt).toHaveBeenCalledWith(
-      "prompt-a",
-      undefined,
-      { label: "production", cacheTtlSeconds: 0 },
+      "prompt-a", { label: "production", cacheTtlSeconds: 0 },
     );
     // No mismatch log fired.
     for (const call of log.mock.calls) {

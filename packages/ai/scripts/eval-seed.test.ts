@@ -132,20 +132,22 @@ describe("fixtures/eval-cloze-gloss-binding.json", () => {
 // Seeding — idempotent writes
 // ---------------------------------------------------------------------------
 
-function makeApi(existingSeedKeys: string[]): SeedDatasetApi & {
-  createDataset: ReturnType<typeof vi.fn>;
-  createDatasetItem: ReturnType<typeof vi.fn>;
-} {
-  return {
-    createDataset: vi.fn().mockResolvedValue({}),
-    createDatasetItem: vi.fn().mockResolvedValue({}),
+function makeApi(existingSeedKeys: string[]) {
+  const createDataset = vi.fn().mockResolvedValue({});
+  const createDatasetItem = vi.fn().mockResolvedValue({});
+  const langfuse: SeedDatasetApi = {
     api: {
-      datasetItemsList: vi.fn().mockResolvedValue({
-        data: existingSeedKeys.map((k) => ({ metadata: { seedKey: k } })),
-        meta: { totalPages: 1 },
-      }),
+      datasets: { create: createDataset },
+      datasetItems: {
+        create: createDatasetItem,
+        list: vi.fn().mockResolvedValue({
+          data: existingSeedKeys.map((k) => ({ metadata: { seedKey: k } })),
+          meta: { totalPages: 1 },
+        }),
+      },
     },
   };
+  return { langfuse, createDataset, createDatasetItem };
 }
 
 describe("seedDatasetFromFixture", () => {
@@ -159,7 +161,7 @@ describe("seedDatasetFromFixture", () => {
 
   it("creates the dataset and writes all items when none exist", async () => {
     const api = makeApi([]);
-    const result = await seedDatasetFromFixture(api, fixture, () => {});
+    const result = await seedDatasetFromFixture(api.langfuse, fixture, () => {});
     expect(api.createDataset).toHaveBeenCalledWith(
       expect.objectContaining({ name: "eval-hard-morphology" }),
     );
@@ -175,7 +177,7 @@ describe("seedDatasetFromFixture", () => {
 
   it("skips items whose seedKey already exists (idempotent re-run)", async () => {
     const api = makeApi(["case-01"]);
-    const result = await seedDatasetFromFixture(api, fixture, () => {});
+    const result = await seedDatasetFromFixture(api.langfuse, fixture, () => {});
     expect(api.createDatasetItem).toHaveBeenCalledTimes(1);
     expect(result.created).toEqual(["case-02"]);
     expect(result.skipped).toEqual(["case-01"]);

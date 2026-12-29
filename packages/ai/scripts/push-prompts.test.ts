@@ -40,8 +40,8 @@ const FIXED_NOW = new Date("2026-05-24T12:00:00.000Z");
  */
 function makeStubClient(opts: {
   bodies?: Record<string, { version: number; prompt: string }>;
-  getPrompt?: LangfusePromptClient["getPrompt"];
-  createPrompt?: LangfusePromptClient["createPrompt"];
+  getPrompt?: LangfusePromptClient["prompt"]["get"];
+  createPrompt?: LangfusePromptClient["prompt"]["create"];
 }): {
   client: LangfusePromptClient;
   getPrompt: ReturnType<typeof vi.fn>;
@@ -57,7 +57,10 @@ function makeStubClient(opts: {
   );
   const createPrompt = vi.fn(opts.createPrompt ?? (async () => ({ id: "ok" })));
   return {
-    client: { api: { promptsList: vi.fn() }, getPrompt, createPrompt },
+    client: {
+      api: { prompts: { list: vi.fn() } },
+      prompt: { get: getPrompt, create: createPrompt },
+    },
     getPrompt,
     createPrompt,
   };

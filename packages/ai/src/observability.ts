@@ -8,20 +8,31 @@
  * generation; when it's unset, it returns a vanilla Anthropic client
  * (zero added latency, zero behavior change — Req 1 AC 2).
  *
- * This file currently locks in the public API as a no-op so call-site
- * tasks (10–16) can compile against it. The Langfuse singleton lands in
- * Task 7; the Anthropic Proxy lands in Tasks 8–9.
+ * Traces travel over OpenTelemetry (`@langfuse/tracing` + `@langfuse/otel`);
+ * prompts, datasets and experiments use the REST client (`@langfuse/client`).
+ * `@langfuse/otel` caps its OTLP exporter peers below 0.300, so
+ * `@opentelemetry/exporter-trace-otlp-http` and `otlp-exporter-base` stay on
+ * the 0.2xx line until Langfuse raises that range.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import Anthropic from "@anthropic-ai/sdk";
 import type { CefrLevel, ExerciseType, Language } from "@language-drill/shared";
+import { LangfuseClient, type TextPromptClient } from "@langfuse/client";
+import { LangfuseSpanProcessor } from "@langfuse/otel";
 import {
-  Langfuse,
-  type LangfuseGenerationClient,
-  type LangfuseTraceClient,
-  type TextPromptClient,
-} from "langfuse";
+  propagateAttributes,
+  startObservation,
+  type LangfuseGeneration,
+  type LangfuseGenerationAttributes,
+} from "@langfuse/tracing";
+import { context, propagation, trace } from "@opentelemetry/api";
+import { setGlobalErrorHandler } from "@opentelemetry/core";
+import {
+  NodeTracerProvider,
+  ParentBasedSampler,
+  TraceIdRatioBasedSampler,
+} from "@opentelemetry/sdk-trace-node";
 import { extractNewItems } from "./annotate.js";
 import { SONNET_4_5_PRICING } from "./cost-model.js";
 
@@ -71,6 +82,9 @@ export type LlmEnv = "prod" | "dev";
  */
 export type PromptFallbackReason = 'keys_unset' | 'timeout' | 'fetch_error';
 
+/** Identifies the Langfuse trace a Claude call was recorded in. */
+export type LlmTraceRef = { id: string };
+
 export interface LlmTraceContext {
   feature: LlmFeature;
   env: LlmEnv;
@@ -99,18 +113,16 @@ export interface LlmTraceContext {
   seedWord?: string;
   seedRank?: number;
   /**
-   * Phase-2: invoked once per Claude call after the Langfuse trace object
-   * is created. Receives the live `LangfuseTraceClient` so callers (the
-   * Phase-2 eval runner) can pass the trace directly to
-   * `datasetItem.link(trace, runName)` — the SDK's `LinkDatasetItem`
-   * accepts a `LangfuseObjectClient`, not a bare id.
+   * Phase-2: invoked once per Claude call, right after its generation has
+   * started, with the id of the trace it belongs to. The eval runner uses it
+   * to record which trace each dataset item produced.
    *
    * The Proxy invokes this synchronously while still inside the ALS scope
    * — no escape from the surrounding `withLlmTrace`. Errors thrown inside
    * the callback are swallowed via the module-scope `warnOnce` so a buggy
    * caller can't fail a user request.
    */
-  onTraceCreated?: (trace: LangfuseTraceClient) => void;
+  onTraceCreated?: (trace: LlmTraceRef) => void;
   /**
    * Phase-2: set by `prompts-registry`'s `setResolvedPromptVersion` when
    * the registry took the fallback path (Langfuse outage, timeout, keys
@@ -129,7 +141,7 @@ export interface LlmTraceContext {
   /**
    * Phase-2: live `TextPromptClient` for the resolved Langfuse prompt,
    * set by `prompts-registry`'s `setResolvedPromptClient` after a
-   * successful fetch. When passed to `trace.generation({ prompt })`,
+   * successful fetch. When set as the generation's `prompt`,
    * Langfuse links the generation to the prompt entry — the trace UI
    * shows a clickable "Prompt: <name>@v<n>" pill and dataset-run metrics
    * roll up per-prompt.
@@ -264,7 +276,7 @@ export function setResolvedPromptVersion(
 /**
  * Phase-2: stash the live `TextPromptClient` on the current ALS frame
  * after `prompts-registry` has resolved a prompt. `startLangfuseGeneration`
- * reads this and passes it to `trace.generation({ prompt })` so Langfuse
+ * reads this and sets it as the generation's `prompt` so Langfuse
  * links the generation to the prompt entry (clickable prompt-name pill in
  * the trace UI + per-prompt dataset-run metrics).
  *
@@ -288,7 +300,10 @@ export function setResolvedPromptClient(
 // distinguishes "not tried yet" from "tried and got null" so we don't retry
 // a failed construction on every getLangfuse() call. Tests reset both via
 // __resetForTests so they can toggle env vars across cases.
-let langfuseSingleton: Langfuse | null = null;
+let langfuseSingleton: LangfuseClient | null = null;
+// Null when tracing is off (keys absent, LANGFUSE_TRACING_ENABLED=false, or
+// init failed). Prompt fetching only needs `langfuseSingleton`.
+let tracerProvider: NodeTracerProvider | null = null;
 let initialized = false;
 // Module-scope flag — at most one console.warn per cold start for either
 // the Langfuse init path OR the flush path (Req 7 AC 2: "one log per
@@ -308,7 +323,7 @@ function parseSampleRate(raw: string | undefined): number | undefined {
  * Returns `null` when:
  *   - `LANGFUSE_PUBLIC_KEY` or `LANGFUSE_SECRET_KEY` is unset (Req 1 AC 2 —
  *     normal "no-op" mode, no warn).
- *   - the `Langfuse` constructor threw (Req 7 AC 1 — warn once per cold
+ *   - the `LangfuseClient` constructor threw (Req 7 AC 1 — warn once per cold
  *     start, then graceful no-op).
  *
  * Memoizes its result so subsequent calls in the same Lambda invocation
@@ -318,7 +333,7 @@ function parseSampleRate(raw: string | undefined): number | undefined {
  * Exported for the Anthropic Proxy (Task 8) and the observability test
  * suite. Surface code SHOULD use `createObservedClaudeClient` instead.
  */
-export function getLangfuse(): Langfuse | null {
+export function getLangfuse(): LangfuseClient | null {
   if (initialized) return langfuseSingleton;
   initialized = true;
   const publicKey = process.env.LANGFUSE_PUBLIC_KEY;
@@ -327,28 +342,14 @@ export function getLangfuse(): Langfuse | null {
     // Keys-missing is the documented zero-config path — no warn.
     return null;
   }
+  const baseUrl = process.env.LANGFUSE_BASE_URL;
   try {
-    langfuseSingleton = new Langfuse({
-      publicKey,
-      secretKey,
-      // Both optional; passing `undefined` lets the SDK apply its defaults
-      // (cloud URL, sampleRate=1.0).
-      baseUrl: process.env.LANGFUSE_BASE_URL,
-      sampleRate: parseSampleRate(process.env.LANGFUSE_SAMPLE_RATE),
-      // Trace ingestion is OFF by default. Langfuse Cloud shut the v3
-      // ingestion API (POST /api/public/ingestion) on 2026-11-19, and this
-      // SDK (`langfuse` v3) only speaks that API: every batch now answers
-      // 410 and the SDK retries it (3 × 3 s), which kept each Lambda
-      // invocation alive ~10 s past its response — billed time and held
-      // concurrency for traces that are dropped anyway. Prompt fetching
-      // (`getPrompt`, the v2 prompts API) is unaffected by this flag.
-      // Set LANGFUSE_TRACING_ENABLED=true once the SDK is migrated to
-      // Langfuse v4 / OpenTelemetry ingestion.
-      enabled: process.env.LANGFUSE_TRACING_ENABLED === "true",
-      // SDK defaults (flushAt=15, flushInterval=10s) are intentionally
-      // unchanged — design.md §Component 1 explains why lowering them
-      // would inflate the p95 latency budget (Req 6 AC 4).
-    });
+    // `baseUrl` is optional; `undefined` lets the SDK apply its cloud default.
+    langfuseSingleton = new LangfuseClient({ publicKey, secretKey, baseUrl });
+    // On unless explicitly switched off. `false` keeps prompt fetching.
+    if (process.env.LANGFUSE_TRACING_ENABLED !== "false") {
+      startTracing({ publicKey, secretKey, baseUrl });
+    }
     return langfuseSingleton;
   } catch (err) {
     if (!warnedOnce) {
@@ -360,6 +361,48 @@ export function getLangfuse(): Langfuse | null {
     }
     langfuseSingleton = null;
     return null;
+  }
+}
+
+/**
+ * Register the OpenTelemetry provider that ships spans to Langfuse. A failure
+ * here only costs tracing: it warns once and leaves prompt fetching working.
+ */
+function startTracing(opts: {
+  publicKey: string;
+  secretKey: string;
+  baseUrl: string | undefined;
+}): void {
+  try {
+    const provider = new NodeTracerProvider({
+      sampler: new ParentBasedSampler({
+        root: new TraceIdRatioBasedSampler(
+          parseSampleRate(process.env.LANGFUSE_SAMPLE_RATE) ?? 1,
+        ),
+      }),
+      spanProcessors: [
+        new LangfuseSpanProcessor({
+          ...opts,
+          // Lambda freezes between invocations, so each span is sent when it
+          // ends rather than on a timer. The export then overlaps the
+          // handler's remaining work, which leaves the end-of-request flush
+          // little to wait for.
+          exportMode: "immediate",
+          // Prompts and answers are text; skip the base64 media scan.
+          mediaUploadEnabled: false,
+        }),
+      ],
+    });
+    // OpenTelemetry swallows export errors by default. Surface the first one:
+    // a silent rejection is how traces went missing after Langfuse retired
+    // the v3 ingestion API.
+    setGlobalErrorHandler((err) => warnOnce("Langfuse trace export failed", err));
+    // Global registration also installs the AsyncLocalStorage context manager
+    // that `propagateAttributes` and Langfuse experiments rely on.
+    provider.register();
+    tracerProvider = provider;
+  } catch (err) {
+    warnOnce("Langfuse tracing init failed; tracing disabled", err);
   }
 }
 
@@ -379,7 +422,7 @@ type AnthropicUsageLike = {
 };
 
 /**
- * Convert an Anthropic `usage` block into the Langfuse v3 `usageDetails`
+ * Convert an Anthropic `usage` block into the Langfuse `usageDetails`
  * map (bucket name → token count). Keys are deliberately aligned with
  * `ClaudeUsageBreakdown` for dashboard intuitiveness.
  */
@@ -499,10 +542,7 @@ function resolveFeature(
  * a "cost broken down by language" chart needs `metadata.language` to
  * exist (Req 9 AC 1 dashboard).
  */
-// Langfuse SDK v3 narrows metadata values to `string | number | boolean |
-// string[] | null`. The builder's return type matches so the call sites
-// type-check without a cast.
-type LangfuseMetadataValue = string | number | boolean | string[] | null;
+type LangfuseMetadataValue = string | number | boolean;
 
 function buildTraceMetadata(
   ctx: LlmTraceContext,
@@ -583,13 +623,12 @@ function buildTraceTags(
 /**
  * Capture useful per-request knobs as Langfuse `modelParameters`.
  * `tool_choice` (an object in the Anthropic SDK) is rendered as a short
- * string so it fits Langfuse's `MapValue` (string | number | boolean |
- * string[] | null) field type.
+ * string so it fits Langfuse's `string | number` field type.
  */
 function extractModelParameters(
   request: MessagesCreateRequest,
-): Record<string, LangfuseMetadataValue> {
-  const out: Record<string, LangfuseMetadataValue> = {};
+): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
   if (request.temperature !== undefined) out.temperature = request.temperature;
   if (request.max_tokens !== undefined) out.max_tokens = request.max_tokens;
   if (request.tool_choice !== undefined) {
@@ -600,55 +639,69 @@ function extractModelParameters(
 }
 
 /**
- * Open a Langfuse trace + generation for one outgoing Claude call. Wraps
- * every SDK call in try/catch so a Langfuse outage cannot fail the
- * underlying request (Req 7 AC 2). Returns `null` when init fails —
- * callers must skip subsequent `gen.end()` calls on null.
+ * Start a Langfuse generation for one outgoing Claude call. With no enclosing
+ * span it becomes the root of its own trace; inside a Langfuse experiment it
+ * joins that item's trace. Wraps every SDK call in try/catch so a Langfuse
+ * outage cannot fail the underlying request (Req 7 AC 2). Returns `null` when
+ * the start fails — callers must skip `endGeneration` on null.
  */
 function startLangfuseGeneration(
-  lf: Langfuse,
   ctx: LlmTraceContext,
   request: MessagesCreateRequest,
   feature: LlmFeature,
-): LangfuseGenerationClient | null {
-  const traceMetadata = buildTraceMetadata(ctx, feature, request.model);
-  const traceTags = buildTraceTags(ctx, feature, request.model);
+): LangfuseGeneration | null {
+  const metadata = buildTraceMetadata(ctx, feature, request.model);
   try {
-    const trace = lf.trace({
-      name: feature,
-      userId: ctx.userId,
-      tags: traceTags,
-      metadata: traceMetadata,
-    });
+    // Trace-level fields are read off the span at start, so the generation
+    // has to be created inside this callback.
+    const gen = propagateAttributes(
+      {
+        traceName: feature,
+        userId: ctx.userId,
+        tags: buildTraceTags(ctx, feature, request.model),
+        metadata,
+      },
+      () =>
+        startObservation(
+          feature,
+          {
+            model: request.model,
+            input: {
+              system: request.system,
+              messages: request.messages,
+            },
+            modelParameters: extractModelParameters(request),
+            metadata,
+            // Links this generation to the resolved Langfuse prompt entry —
+            // the trace UI shows a clickable prompt pill and dataset-run
+            // metrics roll up per prompt. Fallback / override paths leave
+            // `ctx.promptClient` null; `promptFallback=true` on the metadata
+            // already tells dashboards why the link is missing.
+            ...(ctx.promptClient ? { prompt: ctx.promptClient } : {}),
+          },
+          { asType: "generation" },
+        ),
+    );
     if (ctx.onTraceCreated) {
       try {
-        ctx.onTraceCreated(trace);
+        ctx.onTraceCreated({ id: gen.traceId });
       } catch (cbErr) {
         warnOnce("onTraceCreated callback threw", cbErr);
       }
     }
-    // `prompt: <TextPromptClient>` links this generation to the resolved
-    // Langfuse prompt entry — trace UI shows a clickable "Prompt:
-    // <name>@v<n>" pill, and dataset-run metrics roll up per-prompt.
-    // Fallback / override paths leave `ctx.promptClient` null, in which
-    // case we omit the field entirely (Langfuse complains if we pass
-    // `null`). `promptFallback=true` on the metadata already tells
-    // dashboards why the link is missing.
-    return trace.generation({
-      name: feature,
-      model: request.model,
-      input: {
-        system: request.system,
-        messages: request.messages,
-      },
-      modelParameters: extractModelParameters(request),
-      metadata: traceMetadata,
-      ...(ctx.promptClient ? { prompt: ctx.promptClient } : {}),
-    });
+    return gen;
   } catch (err) {
-    warnOnce("Langfuse trace/generation start failed", err);
+    warnOnce("Langfuse generation start failed", err);
     return null;
   }
+}
+
+/** Record the outcome on a generation and close it. */
+function endGeneration(
+  gen: LangfuseGeneration,
+  attributes: LangfuseGenerationAttributes,
+): void {
+  gen.update(attributes).end();
 }
 
 /**
@@ -674,14 +727,14 @@ function isAbortError(err: unknown): boolean {
  *
  * Finalization is idempotent — whichever of (iteration end, finalMessage
  * resolve, iteration throw, finalMessage reject) happens first calls
- * `gen.end` exactly once. `max_tokens` stop_reason is recorded as level
+ * `endGeneration` exactly once. `max_tokens` stop_reason is recorded as level
  * `WARNING` so dashboards can split truncations from clean completions
  * (Req 5 AC 2). Aborts are recorded as level `WARNING` with
  * `statusMessage: "client_disconnect"` (design Scenario 4).
  */
 function wrapStream(
   innerStream: unknown,
-  maybeGen: LangfuseGenerationClient | null,
+  maybeGen: LangfuseGeneration | null,
 ): unknown {
   if (!maybeGen) return innerStream;
   const gen = maybeGen;
@@ -706,7 +759,7 @@ function wrapStream(
       extras.statusMessage ??
       (stopReason === "max_tokens" ? "stop_reason: max_tokens" : undefined);
     try {
-      gen.end({
+      endGeneration(gen, {
         output: collected,
         usageDetails: extras.usage ? mapUsageDetails(extras.usage) : undefined,
         costDetails: extras.usage ? buildCostDetails(extras.usage) : undefined,
@@ -828,7 +881,7 @@ function wrapStream(
  *
  * Other Anthropic SDK methods pass through transparently.
  */
-function wrapAnthropic(inner: Anthropic, lf: Langfuse): Anthropic {
+function wrapAnthropic(inner: Anthropic): Anthropic {
   const innerMessages = inner.messages;
 
   const messagesProxy = new Proxy(innerMessages, {
@@ -849,7 +902,7 @@ function wrapAnthropic(inner: Anthropic, lf: Langfuse): Anthropic {
           }
 
           const feature = resolveFeature(request, ctx);
-          const gen = startLangfuseGeneration(lf, ctx, request, feature);
+          const gen = startLangfuseGeneration(ctx, request, feature);
 
           let response: MessagesCreateResponse;
           try {
@@ -862,7 +915,7 @@ function wrapAnthropic(inner: Anthropic, lf: Langfuse): Anthropic {
           } catch (err) {
             if (gen) {
               try {
-                gen.end({
+                endGeneration(gen, {
                   level: "ERROR",
                   statusMessage:
                     err instanceof Error ? err.message : String(err),
@@ -895,7 +948,7 @@ function wrapAnthropic(inner: Anthropic, lf: Langfuse): Anthropic {
                 endMetadata.score = scoreOnInput;
               }
 
-              gen.end({
+              endGeneration(gen, {
                 output: toolUseBlock?.input ?? response.content,
                 usageDetails: mapUsageDetails(response.usage),
                 costDetails: buildCostDetails(response.usage),
@@ -918,7 +971,7 @@ function wrapAnthropic(inner: Anthropic, lf: Langfuse): Anthropic {
           const inner = (target.stream as any).call(target, request, options);
           if (!ctx) return inner;
           const feature = resolveFeature(request, ctx);
-          const gen = startLangfuseGeneration(lf, ctx, request, feature);
+          const gen = startLangfuseGeneration(ctx, request, feature);
           return wrapStream(inner, gen);
         };
       }
@@ -936,7 +989,7 @@ function wrapAnthropic(inner: Anthropic, lf: Langfuse): Anthropic {
 
 /**
  * Drop-in replacement for `createClaudeClient`. Returns a vanilla
- * `Anthropic` instance when Langfuse is disabled (Req 1 AC 2); otherwise
+ * `Anthropic` instance when tracing is disabled (Req 1 AC 2); otherwise
  * returns a Proxy that records each `messages.create` call as a Langfuse
  * generation (Req 1 AC 3).
  *
@@ -953,26 +1006,26 @@ export function createObservedClaudeClient(
   opts?: { timeout?: number; maxRetries?: number },
 ): Anthropic {
   const inner = new Anthropic({ apiKey, ...opts });
-  const lf = getLangfuse();
-  if (!lf) return inner;
-  return wrapAnthropic(inner, lf);
+  getLangfuse(); // starts tracing on first use
+  if (!tracerProvider) return inner;
+  return wrapAnthropic(inner);
 }
 
 // ---------------------------------------------------------------------------
-// Flush (stub)
+// Flush
 // ---------------------------------------------------------------------------
 
 /**
- * Hard cap on `flushAsync`. Lambda handlers race the flush against this
+ * Hard cap on the trace flush. Lambda handlers race the flush against this
  * timeout so trace-buffer drains never dominate tail latency (Req 6 AC 4).
  */
 export const LANGFUSE_FLUSH_TIMEOUT_MS = 200;
 
 /**
- * Drain any buffered Langfuse traces. Races `flushAsync()` against
+ * Wait for pending trace exports. Races the flush against
  * `timeoutMs` and swallows errors so a Langfuse outage cannot fail a
  * request (Req 7 AC 3). Safe to call from any handler `finally`
- * whether or not Langfuse is enabled — when the singleton is null
+ * whether or not Langfuse is enabled — when no provider is registered
  * (keys absent OR never instantiated by a Claude call) this is a
  * synchronous no-op.
  */
@@ -981,18 +1034,20 @@ export async function flushObservability(
 ): Promise<void> {
   // Read the variable directly (not via getLangfuse) — `finally`-style
   // callers must not trigger first-init from inside a flush.
-  const lf = langfuseSingleton;
-  if (!lf) return;
+  const provider = tracerProvider;
+  if (!provider) return;
+  let timer: NodeJS.Timeout | undefined;
   try {
     await Promise.race([
-      lf.flushAsync(),
-      new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+      provider.forceFlush(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
     ]);
   } catch (err) {
-    if (!warnedOnce) {
-      warnedOnce = true;
-      console.warn("[observability] flushAsync failed", err);
-    }
+    warnOnce("Langfuse trace flush failed", err);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -1007,6 +1062,12 @@ export async function flushObservability(
  * first cold-start decision and subsequent env-var changes are invisible.
  */
 export function __resetForTests(): void {
+  if (tracerProvider) {
+    trace.disable();
+    context.disable();
+    propagation.disable();
+  }
+  tracerProvider = null;
   langfuseSingleton = null;
   initialized = false;
   warnedOnce = false;
