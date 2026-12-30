@@ -387,7 +387,7 @@ describe("buildGenerationSystemPrompt", () => {
     // 14 polarity-slot rows in the live es-b1-superlatives-comparisons pool were
     // undetermined this way. Cure is an in-stem evaluative anchor, never
     // enumeration (más/menos are antonyms, not alternants).
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-15");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-30");
     // Polarity-determinacy rule pinned in the cached template prefix.
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain(
       "Polarity determinacy on comparative/superlative blanks",
@@ -561,7 +561,7 @@ describe("buildGenerationSystemPrompt", () => {
   it("bumps the generation prompt version to 2026-10-20", () => {
     // 2026-10-07: cell-history ("Already in this cell") prompt section for
     // cloze / translation / sentence_construction. Prompt edit → Langfuse push per env.
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-15");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-30");
   });
 
   it("pins the substitute-back rule in the cached template prefix", () => {
@@ -1948,7 +1948,7 @@ describe("historyStem", () => {
 
 describe("vocab_recall citation forms (2026-10-17)", () => {
   it("teaches vocab_recall citation forms for non-nouns", () => {
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-15");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-30");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain("vocab_recall citation forms");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toContain("acordarse de");
     expect(GENERATION_SYSTEM_PROMPT_TEMPLATE).toMatch(/feminine.*acceptableAnswers/);
@@ -2007,7 +2007,7 @@ describe("phrase-mode translation prompts", () => {
   };
 
   it("bumps GENERATION_PROMPT_VERSION", () => {
-    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-15");
+    expect(GENERATION_PROMPT_VERSION).toBe("generate@2026-12-30");
   });
 
   it("user prompt carries the phrase, display form, gloss, variants and the natural-rendering instruction", () => {
@@ -2026,6 +2026,21 @@ describe("phrase-mode translation prompts", () => {
     expect(prompt).not.toContain(seed.targetId);
     expect(prompt).not.toContain("Build this exercise around the word");
     expect(prompt).toContain("submit_translation_exercise");
+  });
+
+  it("A2 prompts rule out structures above the level; B1 prompts do not carry the line", () => {
+    const a2 = buildGenerationUserPrompt(
+      { ...phraseInputs, cefrLevel: CefrLevel.A2 },
+      0,
+      null,
+      seed.targetId,
+      undefined,
+      seed,
+    );
+    const b1 = buildGenerationUserPrompt(phraseInputs, 0, null, seed.targetId, undefined, seed);
+    expect(a2).toMatch(/Keep the whole sentence at A2/);
+    expect(a2).toMatch(/never what someone was told to do/);
+    expect(b1).not.toMatch(/Keep the whole sentence at/);
   });
 
   it("two occurrences of one phrase get different context directives (each draft is its own call)", () => {
