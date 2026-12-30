@@ -190,7 +190,7 @@ describe("buildValidationSystemPrompt", () => {
     // grew a sub-bullet clarifying that ANY construction described in the
     // point's description is on-target (see the dedicated describe block
     // below for the exact prose assertions).
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-15");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-30");
 
     // R3.A — the three contextSpoilsAnswer triples added in task 8.
     expect(prompt).toContain("çocuk");
@@ -428,7 +428,7 @@ describe("buildValidationSystemPrompt", () => {
   });
 
   it("pins the bumped validation prompt version", () => {
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-15");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-30");
   });
 });
 
@@ -690,6 +690,8 @@ describe("buildValidationUserPrompt", () => {
     expect(withTp).toContain("tirar el trapo");
     expect(withTp).toContain("gave up");
     expect(withTp).toContain("target-phrase-unnatural");
+    // A curated phrase is on topic by definition; the description is not a full list.
+    expect(withTp).toContain("a person approved this phrase for this topic");
     // The router rejects only on a LEADING tag, so the prompt asks for one and
     // forbids hedged mentions.
     expect(withTp).toContain("starts with the tag");
@@ -838,7 +840,7 @@ describe("self-revealing / vocab_recall scoring notes", () => {
   });
 
   it("accepts word-class groups and citation-form variants for vocab_recall (2026-10-17)", () => {
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-15");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-30");
     const vocabSpec: GenerationSpec = {
       ...baseSpec,
       grammarPoint: { ...baseSpec.grammarPoint, kind: "vocab" as const },
@@ -1183,7 +1185,7 @@ describe("multi-construction grammarPointMatch guidance", () => {
   });
 
   it("bumps the prompt version to today", () => {
-    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-15");
+    expect(VALIDATION_PROMPT_VERSION).toBe("validate@2026-12-30");
   });
 });
 

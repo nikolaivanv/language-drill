@@ -384,7 +384,14 @@ function renderRecentStems(recentStems: readonly string[]): string {
 // molestias"), which is ungrammatical, and was rejected every night. The phrase
 // user prompt now says to quote such a formula directly. User prompt only; no
 // Langfuse push needed.
-export const GENERATION_PROMPT_VERSION = "generate@2026-12-15";
+// Bumped 2026-12-30 — keep the rest of a phrase sentence at the learner's level.
+// On the first A2 night, 7 of 25 held-back drafts needed a subjunctive the level
+// has not reached, mostly via reported commands ("the doctor told me to…") from
+// the recounting directive. At A1/A2 the phrase user prompt now rules those
+// structures out, and at every level it asks for English that makes sense on its
+// own ("I don't have a knife at my place" passed for "me falta un cuchillo").
+// User prompt only; no Langfuse push needed.
+export const GENERATION_PROMPT_VERSION = "generate@2026-12-30";
 
 /**
  * True for a translation cell of a `kind: 'phrases'` umbrella: the one shape
@@ -1162,12 +1169,16 @@ function buildPhraseUserPrompt(
     existing.length > 0
       ? `This phrase already has an approved exercise. Write a different situation than: ${quoteList(existing)}.\n`
       : "";
+  const levelLine =
+    inputs.cefrLevel === "A1" || inputs.cefrLevel === "A2"
+      ? `Keep the whole sentence at ${inputs.cefrLevel}, not only the phrase: someone telling, asking or wanting another person to do something, a "when" clause about the future, and doubt about a fact all force ${inputs.language} grammar above this level. Recount what happened or what someone said, never what someone was told to do.\n`
+      : "";
   return `Produce exercise #${ordinal + 1}.
 
 This exercise tests the ${inputs.language} phrase "${seed.phrase}"${shownAs}, meaning: ${seed.gloss}.
 ${variantsLine}${avoidLine}
-${contextLine}${existingLine}
-Write an English sentence in which "${seed.phrase}" is the most natural rendering of one span — the expression a native ${inputs.language} translator would choose for it — at CEFR ${inputs.cefrLevel} and inside the topic's situation. The English must be natural, not a word-for-word gloss of the phrase. If the phrase is a fixed formula said directly to someone (an apology, a greeting, a thanks, a question), keep it in direct speech — when the context is a recount, quote what was said — never turn it into reported speech. \`referenceTranslation\` must use the phrase or one of its variants; \`acceptableAnswers\` must list the renderings with each variant. Set \`targetPhraseSpan\` to that span, copied verbatim from \`sourceText\`.
+${contextLine}${levelLine}${existingLine}
+Write an English sentence in which "${seed.phrase}" is the most natural rendering of one span — the expression a native ${inputs.language} translator would choose for it — at CEFR ${inputs.cefrLevel} and inside the topic's situation. The English must be natural, not a word-for-word gloss of the phrase, and must make sense in the situation on its own, with no detail that \`referenceTranslation\` leaves out. If the phrase is a fixed formula said directly to someone (an apology, a greeting, a thanks, a question), keep it in direct speech — when the context is a recount, quote what was said — never turn it into reported speech. \`referenceTranslation\` must use the phrase or one of its variants; \`acceptableAnswers\` must list the renderings with each variant. Set \`targetPhraseSpan\` to that span, copied verbatim from \`sourceText\`.
 
 Use the ${toolName} tool.`;
 }
