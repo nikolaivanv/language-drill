@@ -1,5 +1,6 @@
 import { CefrLevel, ExerciseType, Language } from '@language-drill/shared';
 
+import { phraseTopics } from './phrase-topics';
 import type { GrammarPoint } from './types';
 
 // TR curriculum aligned to Yedi İklim A1+A2 parity (2026-05-28) plus B1
@@ -273,7 +274,10 @@ const { A1, A2, B1, B2 } = CefrLevel;
 // takes 3sg -(s)I (onların kapısı, G&K §14.4 ex. 112-114). The 3pl cloze rows
 // keyed only on -lArI after onların marked the usual form wrong (learner report,
 // 2026-11-11). tr-a1-genitive-possessive gains the plural-possessor example.
-export const CURRICULUM_VERSION_TR = '2026-11-11';
+//
+// `2026-12-31`: +6 A2 phrase topics (kind 'phrases'). They generate nothing
+// until their phrases are approved in the database.
+export const CURRICULUM_VERSION_TR = '2026-12-31';
 
 const trCurriculum: readonly GrammarPoint[] = [
   // ---------------------------------------------------------------------------
@@ -5882,6 +5886,103 @@ const trCurriculum: readonly GrammarPoint[] = [
       ],
     },
   },
+  // ---------------------------------------------------------------------------
+  // Phrases umbrellas — kind: 'phrases' (curated collocations / situational
+  // phrases, drilled as translation). A2 only so far; no theory page — the
+  // phrase list is the study material.
+  // ---------------------------------------------------------------------------
+  ...phraseTopics(TR, [
+    {
+      slug: 'restaurant-cafe',
+      level: A2,
+      description:
+        'Eating out basics: ordering food and drinks, asking for a table or the bill, saying how you want something or what you do not eat, paying, breakfast and other meals, and the set phrases Turkish uses to praise a dish or thank the cook. Short everyday phrases that differ from word-for-word English.',
+      examplesPositive: [
+        'sipariş vermek — to order',
+        'üstü kalsın — keep the change',
+      ],
+      examplesNegative: ['*Bir kahveye sahip olabilir miyim? — calque of "Can I have a coffee?" (use Bir kahve alabilir miyim?)'],
+      commonErrors: [
+        'Using sahip olmak for "to have" food, drink or a meal instead of almak, içmek or yapmak (kahvaltı yapmak).',
+        'Saying sıcak for "hot" in the sense of spicy; that is acı.',
+      ],
+    },
+    {
+      slug: 'travel-transport',
+      level: A2,
+      description:
+        'Getting around at A2: buying tickets, getting on and off buses and trains, asking about times and platforms, taxis and minibuses, asking the way and simple directions, being late or in a hurry, holidays, hotels and packing. The case each verb takes is part of the phrase.',
+      examplesPositive: [
+        'otobüse binmek — to get on the bus',
+        'treni kaçırmak — to miss the train',
+      ],
+      examplesNegative: ['*otobüsü binmek — binmek takes the dative (otobüse binmek)'],
+      commonErrors: [
+        'Using the accusative with binmek and inmek instead of the dative (otobüse binmek) and the ablative (otobüsten inmek).',
+        'Using özlemek for missing a train; özlemek is for missing a person or place.',
+      ],
+    },
+    {
+      slug: 'shopping-returns',
+      level: A2,
+      description:
+        'Shopping at A2: asking prices, sizes and colours, trying clothes on and saying whether they fit or suit, paying in cash or by card, small change, discounts and bargaining, buying online, saving and spending money, and what to say about a new purchase.',
+      examplesPositive: [
+        'sadece bakıyorum — I am just looking',
+        'bana büyük geldi — it is too big for me',
+      ],
+      examplesNegative: ['*Reçete alabilir miyim? — reçete is a prescription (use Fiş alabilir miyim?)'],
+      commonErrors: [
+        'Using the accusative instead of the dative for the person with yakışmak and büyük / dar gelmek (sana yakışmış, bana dar geldi).',
+        'Calquing "to spend money" and "to save money" instead of para harcamak and para biriktirmek.',
+      ],
+    },
+    {
+      slug: 'health-doctor',
+      level: A2,
+      description:
+        'Health at A2: saying what hurts and naming symptoms, colds and flu, injuries, appointments, prescriptions and taking medicine, allergies, hygiene and healthy habits, feeling well or unwell, and the set phrases said to someone who is ill or sneezes.',
+      examplesPositive: [
+        'başım ağrıyor — I have a headache',
+        'randevu almak — to make an appointment',
+      ],
+      examplesNegative: ['*randevu yapmak — calque of "to make an appointment" (use randevu almak)'],
+      commonErrors: [
+        'Using sahip olmak for symptoms instead of the possessive pattern (başım ağrıyor, ateşim var).',
+        'Leaving the possessive off the body part (baş ağrıyor for başım ağrıyor).',
+      ],
+    },
+    {
+      slug: 'home-renting',
+      level: A2,
+      description:
+        'Home at A2: looking for and renting a flat, rent and bills, where a home is and which floor you live on, moving, coming home and leaving, and everyday housework and routines at home. Everyday collocations with a fixed verb or case.',
+      examplesPositive: [
+        'üçüncü katta oturmak — to live on the third floor',
+        'bulaşık yıkamak — to wash the dishes',
+      ],
+      examplesNegative: ['*ışığı döndürmek — calque of "to turn on the light" (use ışığı açmak)'],
+      commonErrors: [
+        'Confusing the cases of ev: eve gitmek, evde olmak, evden çıkmak.',
+        'Saying ev ödevi (homework) for ev işi (housework).',
+      ],
+    },
+    {
+      slug: 'social-plans',
+      level: A2,
+      description:
+        'Making plans at A2: asking whether someone is free, suggesting a time or an activity, accepting and declining politely, inviting people home, celebrations and good wishes, apologising, passing on greetings, and saying you miss someone.',
+      examplesPositive: [
+        'yarın boş musun? — are you free tomorrow?',
+        'kusura bakma — sorry about that',
+      ],
+      examplesNegative: ['*benim için çalışır — calque of "it works for me" (use bana uyar)'],
+      commonErrors: [
+        'Using the accusative with buluşmak instead of ile / -(y)lA (arkadaşlarla buluşmak).',
+        'Using söz yapmak instead of söz vermek for "to promise".',
+      ],
+    },
+  ]),
 ];
 
 export { trCurriculum };

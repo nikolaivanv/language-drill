@@ -570,6 +570,15 @@ describe('phrases invariants', () => {
     expect(phraseTopics.map((e) => e.key).sort()).toEqual(expected.sort());
   });
 
+  it('has one TR entry per skeleton slug at each level shipped so far', () => {
+    const shippedLevels = ['A2'];
+    const expected = PHRASE_TOPIC_SKELETON.flatMap((t) =>
+      t.levels.filter((l) => shippedLevels.includes(l)).map((l) => phraseTopicKey('tr', l, t.slug)),
+    );
+    const actual = trCurriculum.filter((e) => e.kind === 'phrases').map((e) => e.key);
+    expect(actual.sort()).toEqual(expected.sort());
+  });
+
   it('every scenarioKey exists with matching language and level', () => {
     for (const topic of phraseTopics) {
       for (const key of topic.phrases?.scenarioKeys ?? []) {

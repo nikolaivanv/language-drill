@@ -1,12 +1,6 @@
-import {
-  CefrLevel,
-  ExerciseType,
-  Language,
-  PHRASE_TOPIC_SKELETON,
-  phraseTopicKey,
-  type PhraseTopicSlug,
-} from '@language-drill/shared';
+import { CefrLevel, ExerciseType, Language } from '@language-drill/shared';
 
+import { phraseTopics } from './phrase-topics';
 import type { GrammarPoint } from './types';
 
 // ES A1/A2 restored at full PCIC parity (2026-07-06): level placement follows
@@ -427,27 +421,6 @@ const { A1, A2, B1, B2 } = CefrLevel;
  * only; the variant id and share are the same, so no relabel.
  */
 export const CURRICULUM_VERSION_ES = '2026-12-29b';
-
-type PhraseTopicSpec = Pick<
-  GrammarPoint,
-  'description' | 'examplesPositive' | 'examplesNegative' | 'commonErrors'
-> & { slug: PhraseTopicSlug; level: CefrLevel; scenarioKeys?: readonly string[] };
-
-/** Expands compact specs into `kind: 'phrases'` entries (key and name derived from the skeleton). */
-function phraseTopics(specs: readonly PhraseTopicSpec[]): GrammarPoint[] {
-  return specs.map(({ slug, level, scenarioKeys, ...content }) => {
-    const nameEn = PHRASE_TOPIC_SKELETON.find((t) => t.slug === slug)?.nameEn ?? slug;
-    return {
-      key: phraseTopicKey(ES, level, slug),
-      kind: 'phrases',
-      name: `${nameEn} (${level})`,
-      cefrLevel: level,
-      language: ES,
-      ...content,
-      phrases: { skeletonSlug: slug, ...(scenarioKeys ? { scenarioKeys } : {}) },
-    } as GrammarPoint;
-  });
-}
 
 const esCurriculum: readonly GrammarPoint[] = [
   // ---------------------------------------------------------------------------
@@ -8432,7 +8405,7 @@ const esCurriculum: readonly GrammarPoint[] = [
   // phrases, drilled as translation). One per (skeleton slug × level); no theory
   // page — the phrase list is the study material.
   // ---------------------------------------------------------------------------
-  ...phraseTopics([
+  ...phraseTopics(ES, [
     {
       slug: 'restaurant-cafe',
       level: A2,
