@@ -18,6 +18,7 @@
     "eval:fw-dedup-judge": "tsx scripts/fw-dedup-judge-eval.ts",
     "eval:fw-dedup": "tsx scripts/fw-dedup-eval.ts",
     "eval:conversation": "tsx scripts/eval-conversation.ts",
+    "eval:transcription": "tsx scripts/eval-transcription.ts",
     "eval:phrase-use": "tsx scripts/eval-phrase-use.ts",
     "sample:topic-reading": "tsx scripts/sample-topic-reading.ts",
     "propose:coverage-spec": "tsx scripts/propose-coverage-spec.ts",
@@ -51,6 +52,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@aws-sdk/client-transcribe": "^3.1199.0",
     "tsx": "^4.23.5",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
